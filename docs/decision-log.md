@@ -4,7 +4,12 @@ Records: [1 Python first](adr/0001-python-first.md) · [2 Contracts](adr/0002-co
 [3 Analytic truth first](adr/0003-analytic-truth-first.md) ·
 [4 Bracketed convexification](adr/0004-bracketed-convexification.md) ·
 [5 Verification](adr/0005-verification.md) · [6 Bevy viewer](adr/0006-bevy-viewer.md) ·
-[7 Entry points](adr/0007-entry-points.md)
+[7 Entry points](adr/0007-entry-points.md) ·
+[8 Workstation frontend](adr/0008-workstation-frontend.md) ·
+[9 Rust host, Basilisk worker](adr/0009-rust-host-basilisk-worker.md) ·
+[10 Library first](adr/0010-library-first.md)
+
+Superseded: 1 by 9, 6 by 8, 9 by 10. ADR 8 is narrowed by 10 to showing recorded runs.
 
 Smaller decisions, all 2026-12-23:
 
@@ -18,6 +23,12 @@ Smaller decisions, all 2026-12-23:
 | Final time is searched on propellant *needed*, with the dry-mass floor lowered | The published case is feasible for only a second or so; searching on feasibility missed it |
 | Time search lives in the lab, not in G-FOLD | It works for any algorithm |
 | One outcome, `target_reached`, whether or not the ground event fired | On target, contact falls microns either side of the end; two labels flipped on noise |
+| Target macOS and Linux; no Windows work | Owner's choice |
+| Keep Basilisk as the main physics backend | Owner's choice, confirmed by the stepping and native spikes |
+| Exports are zips of Markdown, YAML, CSV, JSON and PNG | Readable without this project installed |
+| No Rust MuJoCo crate | Basilisk's layer already calls MuJoCo. See [architecture](architecture.md#mujoco) |
+| Linux deferred; UI built alongside the problems | Owner's choice |
+| Exports never overwrite | An export may be the only copy of a result |
 | `run.json` rather than Parquet | One small file both languages read. Revisit for Monte Carlo |
 | Exponential-cone and CVXPY internals pinned by exact version | Residuals come from below CVXPY's public API |
 
@@ -28,3 +39,6 @@ Smaller decisions, all 2026-12-23:
   scale factor included, and ours differed. The two now share one value.
 - `gfold` appeared to disagree with us by 0.2%. Both converge at first order from opposite sides;
   the extrapolated limits agree.
+- The first Basilisk comparison looked good to 14 nm because it was closed loop: feedback hid a
+  gravity error. Replaying fixed commands showed 0.1 mm. The spike imitates uniform gravity with a
+  distant planet, and the planet was too close. Compare plants open loop.

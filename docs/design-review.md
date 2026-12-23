@@ -1,5 +1,9 @@
 # Design review of the handoff pack
 
+> Written before the workstation direction. Since then [ADR 8](adr/0008-workstation-frontend.md)
+> chose Tauri and React over Bevy for any interface, and [ADR 10](adr/0010-library-first.md)
+> made the library the product, with Basilisk linked into Rust and the interface optional. The mathematical findings are unaffected.
+
 23 December 2026. Upstream code was read and run, not taken from documentation.
 
 ## Verdict
@@ -42,7 +46,7 @@ which would have produced convincing wrong results.
 | `WrenchCommand` then allocation then `ActuatorCommand` | `ThrustCommand` | A point mass with an ideal engine has nothing to allocate |
 | Vehicle as a graph of bodies, frames and joints | A small typed schema | One body. Answers the pack's first review question |
 | Nine or more packages | Three | Split where a dependency must be prevented |
-| Rerun for playback, avoid a 3D engine | Bevy, read-only | [ADR 6](adr/0006-bevy-viewer.md) |
+| Rerun for playback, avoid a 3D engine | Bevy, read-only | [ADR 6](adr/0006-bevy-viewer.md), since superseded |
 | Seed in the scenario | None yet | Nothing is random; an unused seed would imply otherwise |
 | Graph compiler, manifests | Python entry points | Two plugins prove interchangeability. The graph is MVP work |
 
@@ -66,14 +70,14 @@ expiry, structured failure, analytic truth first, Basilisk behind an adapter.
 
 | Project | Examined | Licence | Finding | Use |
 |---|---|---|---|---|
-| [Basilisk](https://github.com/AVSLab/basilisk) | `afdd5e7`; wheel `bsk` 2.13.0 run | ISC | Native arm64 wheel, **with** the MuJoCo integration. Matches the rocket equation to about 1e-9 m. Upstream docking and asteroid-landing scripts ran without error; their physics was not checked. Also carries Rust module templates | Next truth backend, through an adapter. No fork |
+| [Basilisk](https://github.com/AVSLab/basilisk) | `afdd5e7`; wheel `bsk` 2.13.0 run | ISC | Native arm64 wheel, **with** the MuJoCo integration. Matches the rocket equation to about 1e-9 m. Upstream docking and asteroid-landing scripts ran without error; their physics was not checked. Also carries Rust module templates | Main physics backend, C++ linked into Rust. No fork |
 | [MuJoCo](https://github.com/google-deepmind/mujoco) | `f24856e`, 4.2.0 | Apache-2.0 | Basilisk pins its own 3.17.0 | Through Basilisk, when contact is needed |
 | [Clarabel](https://github.com/oxfordcontrol/Clarabel.rs) | `e9dbd5a`, 0.11.1 | Apache-2.0 | Second-order **and exponential** cones, Rust and Python | Adopted |
 | [samutoljamo/g-fold](https://github.com/samutoljamo/g-fold) | `92be5b6`, 0.3.2 | MIT | Sound first-order-hold implementation, tested against CVXPY. Constraints at nodes only; errors are strings; accepts `AlmostSolved` silently | Independent oracle in tests. Candidate base for a Rust package |
 | [jonnyhyman/G-FOLD-Python](https://github.com/jonnyhyman/G-FOLD-Python) | Licence only | GPL-3.0 | Incompatible with permissive reuse | Not read, not used |
 | [EmbersArc/SCvx](https://github.com/EmbersArc/SCvx) | `6476c39` | MIT | Dormant since 2020, readable | Reference for 6-DOF later |
 | [rocket_hover_land_sim](https://github.com/lzyang2000/rocket_hover_land_sim) | `43894a5` | **None** | No permission to reuse | Ideas only |
-| [Bevy](https://bevy.org) | 0.19.1 | MIT or Apache-2.0 | 0.20 needs Rust 1.97.1; 0.19 builds on 1.95 | Viewer |
+| [Bevy](https://bevy.org) | 0.19.1 | MIT or Apache-2.0 | 0.20 needs Rust 1.97.1; 0.19 builds on 1.95 | Interim viewer |
 
 Not examined, because nothing here needs them yet: Chrono, Drake, Trick, JEOD, 42, ANISE,
 SPICE, acados, React Flow.

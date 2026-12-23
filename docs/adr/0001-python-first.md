@@ -1,6 +1,7 @@
 # 1. Python for reference mathematics, Rust only for the viewer
 
-**Accepted, 2026-12-23.**
+**Superseded by [ADR 10](0010-library-first.md), 2026-12-23.** Still true: Python is the
+reference implementation. The performance argument stands; the reason for Rust is the product.
 
 A guidance solve takes about 40 ms, most of it inside Clarabel, which is already Rust. A Rust
 guidance package would buy little today and cost a parity suite. The workspace is Python 3.13,

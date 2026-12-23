@@ -3,7 +3,7 @@
 Measured 2026-12-23. Apple M5 Pro, macOS 27.2 arm64, Python 3.13.13, CVXPY 1.10.0, Clarabel 0.11.1
 (tolerances 1e-9), SciPy 1.18.1, NumPy 2.5.4. Solve times are single samples, not benchmarks.
 
-    uv run pytest                      79 passed
+    uv run pytest                      85 passed
     (cd viewer && cargo test)          3 passed
     uv run ruff check . ; uv run mypy packages      clean
 
@@ -35,6 +35,53 @@ only one with a model mismatch.
 
 The polynomial's 1.3 mm comes from interpolating log-mass linearly, which is exact only for held
 controls.
+
+## Basilisk
+
+**Linked into Rust, open loop.** Recorded forces replayed through Basilisk's C++ and compared with the
+analytic plant at every tick, using [the native spike](../spikes/basilisk-native):
+
+| Run | Ticks | Position | Velocity | Mass |
+|---|---|---|---|---|
+| `mars_descent` | 2499 | 1.1e-7 m | 3.4e-9 m/s | 1.0e-11 kg |
+| `blackmore2010_case1` | 3915 | 2.9e-7 m | 5.9e-9 m/s | 5.9e-12 kg |
+
+About 2 µs per tick; 0.83 MB program linking only system libraries.
+
+**Stepped from Python, closed loop.**
+`uv run --with bsk==2.13.0 python spikes/basilisk/step_through.py`: 1.3e-11 m at most on both
+`mars_descent` and its off-nominal version; touchdown speeds 0.0006 and 0.0992 m/s, against 0.0006 and
+0.0995 analytic. One pipe round trip: median 64 µs, 99th percentile 103 µs.
+
+The closed-loop figure was first 1.4e-8 m. The spike makes uniform gravity from a distant planet, and
+moving that planet from 1e11 to 1e14 m removed most of the difference. Closed-loop agreement is weak
+evidence, because feedback corrects model errors.
+
+Both ran on macOS only.
+
+**Contact, from Rust.** A 1000 kg lander dropped 1.5 m onto four feet through Basilisk's MuJoCo layer,
+in the same spike (`--features contact --bin contact`, 1 ms steps, Mars gravity):
+
+| Quantity | Simulated | By hand |
+|---|---|---|
+| Height during free fall | | within 6.2e-15 m |
+| First contact | 0.900 s | 0.899 s |
+| Force at rest | 3711.0000 N | 3711 N |
+| Speed after 10 s | 2.7e-14 m/s | 0 |
+
+About 13 µs per step. The peak force, 88 times weight, reflects MuJoCo's default contact settings.
+
+## Rendezvous benchmark
+
+`uv run python spikes/rendezvous/published_cases.py`, two cases of Carter (1991) as restated in
+[arXiv:1110.3674](https://arxiv.org/abs/1110.3674):
+
+| Case | Ours | Paper |
+|---|---|---|
+| 1 | 0.10610, equal to 1/(3π) | 0.1061 |
+| 3 | 0.29735 | 0.2964, summed from impulses printed to three figures |
+
+Unchanged from 49 to 800 intervals.
 
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 

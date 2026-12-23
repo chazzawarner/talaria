@@ -18,28 +18,33 @@ Results in [test-results.md](test-results.md).
 | Infeasible case flies nothing | | Met |
 | Replay reproduces telemetry | 1e-6 | Met, bit for bit on one machine |
 
-## Phase 2: closed-loop realism
+Reordered the same day: the [first five problems](problems.md), built in order, with the UI alongside.
+Linux waits. Shape: [architecture](architecture.md). Limits below are proposals until measured.
 
-1. **Terminal phase.** Gate: 1 cm to 1 m of height error leaves touchdown under 1 m/s.
-2. **Replanning** at a set rate, with a defined action on failure. Gate: an injected solver failure
-   never leads to an expired command being flown.
-3. **Noisy navigation**, seeded. Truth and estimate logged separately.
-4. **Dispersions** over state, mass, thrust and gravity. Gate: 1000 runs, success fraction with a
-   confidence interval, every failure explained, repeatable from the seed.
+## Phase 2: common ground
 
-## Phase 3: Basilisk
+1. **Run records and export** (done).
+2. **`talaria verify`**, from the [verification framework](verification.md), for landing first. Gate:
+   every known fault is caught by a check.
+3. **Basilisk as a real backend,** finishing what the spike left out: partial last ticks, propellant
+   running out mid-tick, locating ground contact. Gate: every scenario within 1 mm and 1 mm/s of the
+   analytic plant, commands replayed open loop.
 
-Adapter behind `SimulationBackend`. Gate: flat-gravity case within 1 mm and 1 mm/s of the analytic
-plant; the central-gravity difference reported separately; one owner for each integrated state.
+## Phase 3: problems 2 to 5
 
-## Phase 4: MVP
+One at a time, each to its "done means" and all five verification steps. Rendezvous first. The Rust
+library grows with them: each piece moves once, against Python.
 
-1. Typed ports and a small graph, once navigation and control are also interchangeable. Gate: wrong
-   type, missing input, two writers and zero-delay loop are each rejected with a clear message.
-2. Node editor over the same file the CLI runs. Gate: identical telemetry from both.
-3. Viewer: overlay several runs, show dispersions, jump to failures.
+Landing gains replanning, seeded noise and dispersions along the way. Gates: 1 cm to 1 m of height
+error leaves touchdown under 1 m/s; a failed replan never leads to an expired command being flown;
+1000 seeded runs with every failure explained.
 
-## Later, each needing its own benchmark
+## Alongside: the UI
 
-6-DOF with successive convexification; touchdown contact through Basilisk's MuJoCo; rendezvous;
-capture; booster recovery; hardware in the loop.
+[ADR 8](adr/0008-workstation-frontend.md). Reads recorded runs and adds nothing to them. Gates: a
+failed run cannot be mistaken for a pass; viewport, plots and timeline always show the same instant;
+the largest run opens within 1 s. It replaces the Bevy viewer once it shows the same things.
+
+## Later
+
+Linux, booster recovery, hardware in the loop.

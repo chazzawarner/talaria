@@ -1,6 +1,10 @@
 # 6. A Bevy viewer that only replays
 
-**Accepted, 2026-12-23.** Replaces the handoff's suggestion of Rerun.
+**Superseded by [ADR 8](0008-workstation-frontend.md), 2026-12-23.** A Bevy scene does not embed
+cleanly in a web-based interface. The viewer stays until its replacement matches it. The rules below
+on replaying only recorded data carry over.
+
+Replaced the handoff's suggestion of Rerun.
 
 Visualisation was missing from the slice, and seeing a trajectory against its constraints is worth
 having early. Bevy gives a scene we control, builds natively on macOS, and can grow into the

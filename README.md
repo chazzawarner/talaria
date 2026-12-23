@@ -1,8 +1,11 @@
 # Talaria
 
-A modular testbed for spacecraft guidance. So far: one vertical slice, Mars powered descent.
+A library for posing, running and checking spacecraft guidance problems. So far: one vertical
+slice, Mars powered descent. Next: four [more problems](docs/problems.md) and Basilisk's physics, called from Rust
+([plan](docs/plan.md)).
+
 A declared lander, a standalone G-FOLD-style guidance package, an independent truth
-simulation, checks on every run, and a 3D replay viewer.
+simulation, checks and exportable records for every run, and an optional 3D replay viewer.
 
 ![Published large-divert case, replayed](docs/images/overview.png)
 
@@ -18,6 +21,7 @@ uv sync --all-groups
 uv run talaria run scenarios/mars_descent_min_fuel.yaml     # solve, fly, check, record
 uv run talaria run scenarios/mars_descent_min_fuel.yaml --guidance polynomial
 uv run talaria replay runs/<run>                            # re-execute and compare
+uv run talaria export runs/* --out results.zip              # everything, in open formats
 uv run talaria view runs/<run>                              # 3D replay (first build: minutes)
 uv run talaria view runs/<run> -- --at 20 --screenshot out.png   # headless, opens no window
 uv run pytest
@@ -26,7 +30,18 @@ uv run pytest
 
 `run` exits 0 only if every check passes, 1 if the flight or the plan failed, 2 for bad input.
 Each run directory holds `run.json` (everything replay and the viewer need), `manifest.json`
-(commit, lockfile hash, versions) and `plots.png`.
+(commit, lockfile hash, versions) and `plots.png`. An export adds `report.md` (the physics simulated, its assumptions, every check),
+`telemetry.csv`, `plan.csv`, `checks.csv`, the inputs, and a `summary.csv` across runs.
+
+The same from Python:
+
+```python
+from pathlib import Path
+import talaria_lab as lab
+
+run = lab.execute(*lab.load(Path("scenarios/mars_descent.yaml")))
+lab.export([lab.save(run, Path("runs"))], Path("results.zip"))
+```
 
 ## Layout
 
@@ -44,6 +59,7 @@ vehicle file names a guidance package.
 
 ## Documents
 
-[Design review](docs/design-review.md) · [Mathematics](docs/math/pdg.md) ·
+[Problems](docs/problems.md) · [Architecture](docs/architecture.md) ·
+[Verification](docs/verification.md) · [Design review](docs/design-review.md) · [Mathematics](docs/math/pdg.md) ·
 [Decisions](docs/decision-log.md) · [Plan](docs/plan.md) · [Results](docs/test-results.md) ·
 [Open questions](docs/open-questions.md) · [Original handoff](docs/handoff/README.md)

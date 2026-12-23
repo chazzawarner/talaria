@@ -1,6 +1,7 @@
 # 3. Analytic truth now, Basilisk next, no co-simulation
 
-**Accepted, 2026-12-23.**
+**Accepted, 2026-12-23. Extended by [ADR 10](0010-library-first.md):** Basilisk becomes the
+main backend, and the analytic plant its cross-check.
 
 The point-mass plant is small and is checked against closed-form solutions. It is written
 in physical variables and shares no code with guidance.
