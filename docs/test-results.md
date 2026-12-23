@@ -3,9 +3,13 @@
 Measured 2026-12-23. Apple M5 Pro, macOS 27.2 arm64, Python 3.13.13, CVXPY 1.10.0, Clarabel 0.11.1
 (tolerances 1e-9), SciPy 1.18.1, NumPy 2.5.4. Solve times are single samples, not benchmarks.
 
-    uv run pytest                      85 passed
+    uv run pytest                      110 passed
     (cd viewer && cargo test)          3 passed
     uv run ruff check . ; uv run mypy packages      clean
+
+**Planted bugs.** 27 deliberate bugs, one at a time, across the plant, tracker, checks, run logic and
+schemas. A suite of 92 tests, covering about 94% of the code, caught 16. It now catches all 27. The
+bugs were chosen by hand, so this shows those gaps are closed, not that none remain.
 
 ## Scenarios
 

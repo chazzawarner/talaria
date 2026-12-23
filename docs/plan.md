@@ -24,20 +24,20 @@ Linux waits. Shape: [architecture](architecture.md). Limits below are proposals 
 ## Phase 2: common ground
 
 1. **Run records and export** (done).
-2. **`talaria verify`**, from the [verification framework](verification.md), for landing first. Gate:
-   every known fault is caught by a check.
+2. **Ordinary testing of our own code** (done): [what every change must meet](verification.md).
+   `talaria verify`, Monte Carlo, TLA+ and Lean come later.
 3. **Basilisk as a real backend,** finishing what the spike left out: partial last ticks, propellant
    running out mid-tick, locating ground contact. Gate: every scenario within 1 mm and 1 mm/s of the
    analytic plant, commands replayed open loop.
 
 ## Phase 3: problems 2 to 5
 
-One at a time, each to its "done means" and all five verification steps. Rendezvous first. The Rust
+One at a time, each to its "done means". Rendezvous first. The Rust
 library grows with them: each piece moves once, against Python.
 
 Landing gains replanning, seeded noise and dispersions along the way. Gates: 1 cm to 1 m of height
-error leaves touchdown under 1 m/s; a failed replan never leads to an expired command being flown;
-1000 seeded runs with every failure explained.
+error leaves touchdown under 1 m/s; a failed replan never leads to an expired command being flown,
+modelled in TLA+ before it is coded; 1000 seeded runs with every failure explained.
 
 ## Alongside: the UI
 

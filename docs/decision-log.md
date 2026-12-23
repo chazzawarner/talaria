@@ -34,6 +34,11 @@ Smaller decisions, all 2026-12-23:
 
 ## Mistakes worth remembering
 
+- ADR 5 said a plan that fails its checks is not flown. The code flew it. The run was still marked
+  failed, so no result was wrong, and every test passed because G-FOLD checks itself and never
+  returned a bad plan. Found by giving Talaria guidance that lies. A rule in a document needs a test.
+- A lander with no propellant hung in mid-air: the "tank empty" event fired again at once and time
+  never advanced. Runs end when the tank empties, so no result was affected. Generated inputs found it.
 - Viewer screenshots came out black. Hidden windows and shader warm-up were both blamed and both
   wrong for the headless case. Bevy matches a screenshot to a camera by the whole render target,
   scale factor included, and ours differed. The two now share one value.
