@@ -47,7 +47,21 @@ class PointMassPlant:
         self._state: TruthState | None = None
 
     def describe(self) -> dict[str, Any]:
-        return dict(backend="analytic_point_mass", integrator="scipy DOP853", rtol=RTOL, atol=ATOL)
+        return dict(
+            backend="analytic_point_mass",
+            integrator="scipy DOP853",
+            rtol=RTOL,
+            atol=ATOL,
+            equations=["r' = v", "v' = g + F/m", "m' = -|F_commanded| / (Isp g0)"],
+            gravity_m_s2=self._gravity.tolist(),
+            thrust_scale=self._scale,
+            assumptions=[
+                "point mass: no attitude, no rotation, no slosh",
+                "flat, non-rotating ground; constant gravity; no atmosphere",
+                "thrust takes any direction and any allowed magnitude instantly",
+                "ground contact ends the run; touchdown forces are not modelled",
+            ],
+        )
 
     def reset(self, state: TruthState) -> None:
         self._state = state

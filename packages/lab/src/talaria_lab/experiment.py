@@ -250,6 +250,9 @@ def artefact(run: Run) -> dict[str, Any]:
             position_m=t.position_m.tolist(),
             velocity_m_s=t.velocity_m_s.tolist(),
             mass_kg=t.mass_kg.tolist(),
+            # Thrust acceleration at both ends of each interval, linear between them.
+            thrust_accel_start_m_s2=t.thrust_accel_start.tolist(),
+            thrust_accel_end_m_s2=t.thrust_accel_end.tolist(),
         )
     d = run.solution.diagnostics
     return dict(

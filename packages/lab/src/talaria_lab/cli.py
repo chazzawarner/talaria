@@ -12,6 +12,7 @@ from pydantic import ValidationError
 
 from .config import Scenario, Vehicle, load
 from .experiment import Run, execute, guidance_names, make_guidance, save
+from .export import export
 
 REPLAY_TOLERANCE = 1e-6  # SI units, for replay on a different machine or library build
 
@@ -82,6 +83,12 @@ def _replay(args: argparse.Namespace) -> int:
     return 0 if same else 1
 
 
+def _export(args: argparse.Namespace) -> int:
+    export(args.runs, args.out)
+    print(f"exported {len(args.runs)} run(s) to {args.out}")
+    return 0
+
+
 def _view(args: argparse.Namespace) -> int:
     manifest = args.viewer / "Cargo.toml"
     if not manifest.exists():
@@ -121,6 +128,11 @@ def main(argv: list[str] | None = None) -> int:
     p = commands.add_parser("replay", help="re-execute a recorded run and compare telemetry")
     p.add_argument("run", type=Path)
     p.set_defaults(handler=_replay)
+
+    p = commands.add_parser("export", help="bundle recorded runs into one zip of open formats")
+    p.add_argument("runs", type=Path, nargs="+")
+    p.add_argument("--out", type=Path, required=True)
+    p.set_defaults(handler=_export)
 
     p = commands.add_parser("view", help="open a recorded run in the 3D viewer")
     p.add_argument("run", type=Path)
