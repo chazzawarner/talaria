@@ -132,6 +132,8 @@ def execute(scenario: Scenario, vehicle: Vehicle, plant: SimulationBackend | Non
     if reference is None:
         return run  # Nothing is flown without a valid plan.
     run.checks = constraint_checks(problem, reference) + propagation_checks(problem, reference)
+    if not all(c.passed for c in run.checks):
+        return run  # Nor with a plan that fails our checks, whatever guidance claims.
 
     plant.reset(truth)
     tracker = Tracker(reference, capability(vehicle, 0.0), scenario.control)

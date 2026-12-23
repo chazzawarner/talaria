@@ -63,7 +63,9 @@ def test_propellant_exhaustion_stops_the_engine(vehicle):
     assert result.state.mass_kg == pytest.approx(1000, abs=1e-9)
     dry = PointMassPlant(vehicle, G)
     dry.reset(TruthState(0, (0, 0, 100), (0, 0, 0), 1000.0))
-    assert not dry.advance(ThrustCommand((0, 0, 22000), 0, S), S).applied_force_n.any()
+    after = dry.advance(ThrustCommand((0, 0, 22000), 0, S), S)
+    assert not after.applied_force_n.any()
+    assert after.state.position_m[2] == pytest.approx(100 - 3.711 / 2)  # and it falls
 
 
 @pytest.mark.parametrize("asked, got", [(50_000.0, 22_000.0), (10.0, 1000.0), (0.0, 0.0)])
@@ -86,6 +88,14 @@ def test_stale_and_future_commands_are_rejected(vehicle):
     for start, end in ((0, 5 * S), (6 * S, 9 * S), (5 * S, 5 * S + 1)):
         with pytest.raises(CommandRejected):
             plant.advance(ThrustCommand((0, 0, 9000), start, end), 6 * S)
+
+
+@pytest.mark.parametrize("until", [0, 5 * S])
+def test_time_must_move_forward(vehicle, until):
+    plant = PointMassPlant(vehicle, G)
+    plant.reset(TruthState(5 * S, (0, 0, 100), (0, 0, 0), 1800.0))
+    with pytest.raises(ValueError, match="future"):
+        plant.advance(ThrustCommand((0, 0, 9000), 0, 9 * S), until)
 
 
 def test_unknown_vehicle_fields_are_refused(vehicle):

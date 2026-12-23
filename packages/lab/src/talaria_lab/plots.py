@@ -15,8 +15,8 @@ PLAN, TRUTH, LIMIT = "#8a8f98", "#1f6feb", "#c2410c"
 
 def save_plots(run: Run, path: Path) -> None:
     ref = run.solution.trajectory
-    if ref is None:
-        return
+    if ref is None or not run.telemetry:
+        return  # nothing was flown
     log = {k: np.array(v) for k, v in run.telemetry.items()}
     t, r, v, m = log["time_s"], log["position_m"], log["velocity_m_s"], log["mass_kg"]
     target, engine = run.problem.target_position_m, run.vehicle.engine

@@ -4,14 +4,17 @@ import json
 import re
 import subprocess
 import sys
+from dataclasses import replace
 
 import numpy as np
 import pytest
 from conftest import ROOT
 from talaria_contracts import GuidanceStatus
-from talaria_lab import cli
+from talaria_lab import cli, experiment
 from talaria_lab.experiment import execute, guidance_names
+from talaria_lab.export import export
 from talaria_lab.plant import PointMassPlant
+from talaria_lab.plots import save_plots
 
 
 @pytest.mark.parametrize(
@@ -29,6 +32,25 @@ def test_time_search_finds_the_published_optimum(scenario):
     assert run.problem.final_time_s == pytest.approx(78.4, abs=1.0)
 
 
+def test_time_search_returns_the_cheapest_plan(scenario):
+    s, v = scenario("mars_descent_min_fuel")
+    run = execute(s, v)
+    best = run.problem.final_time_s
+    assert run.solution.trajectory.duration_s == pytest.approx(best)
+    guidance = experiment.make_guidance(s.guidance.algorithm, s.guidance.config)
+    for tf in (best - 0.3, best + 0.3):
+        other = guidance.solve(replace(run.problem, final_time_s=tf)).trajectory
+        assert other is None or other.mass_kg[-1] <= run.solution.trajectory.mass_kg[-1]
+
+
+def test_running_dry_is_reported_as_such(scenario):
+    """A plant that burns faster than guidance believed empties the tank before landing."""
+    s, v = scenario("mars_descent")
+    thirsty = v.model_copy(update={"engine": v.engine.model_copy(update={"isp_s": 40.0})})
+    run = execute(s, v, PointMassPlant(thirsty, s.truth.gravity_m_s2))
+    assert run.outcome == "propellant_exhausted" and not run.passed
+
+
 def test_nothing_flies_without_a_plan(scenario):
     class Grounded(PointMassPlant):
         def reset(self, state):
@@ -38,6 +60,37 @@ def test_nothing_flies_without_a_plan(scenario):
     run = execute(s, v, Grounded(v, s.truth.gravity_m_s2))
     assert run.solution.status is GuidanceStatus.INFEASIBLE
     assert run.outcome == "guidance_failed" and not run.passed and not run.telemetry
+
+
+def test_a_plan_that_fails_its_checks_is_not_flown(scenario, monkeypatch, tmp_path):
+    """Guidance may claim success wrongly. Talaria must act on its own checks, not the claim."""
+
+    class Overconfident:
+        def __init__(self, real):
+            self.real = real
+
+        def solve(self, problem):
+            solution = self.real.solve(problem)
+            plan = solution.trajectory
+            buried = replace(plan, position_m=plan.position_m - [0, 0, 5.0])
+            return replace(solution, trajectory=buried)
+
+    class Grounded(PointMassPlant):
+        def reset(self, state):
+            raise AssertionError("the plant was started")
+
+    real = experiment.make_guidance
+    monkeypatch.setattr(
+        experiment, "make_guidance", lambda name, config: Overconfident(real(name, config))
+    )
+    s, v = scenario("mars_descent")
+    run = execute(s, v, Grounded(v, s.truth.gravity_m_s2))
+    assert run.solution.status is GuidanceStatus.SOLVED
+    assert run.outcome == "guidance_failed" and not run.passed and not run.telemetry
+    assert "plan: depth below target plane" in [c.name for c in run.checks if not c.passed]
+    out = experiment.save(run, tmp_path)  # still recorded in full
+    save_plots(run, out / "plots.png")
+    export([out], tmp_path / "out.zip")
 
 
 def test_feedback_is_what_rescues_the_off_nominal_case(scenario):
@@ -100,6 +153,11 @@ def test_cli_run_replay_and_tamper_detection(tmp_path, capsys):
 
     document = json.loads((out / "run.json").read_text())
     document["telemetry"]["position_m"][100][2] += 0.01
+    (out / "run.json").write_text(json.dumps(document))
+    assert cli.main(["replay", str(out)]) == 1
+
+    document["telemetry"]["position_m"][100][2] -= 0.01
+    document["outcome"] = "crashed"
     (out / "run.json").write_text(json.dumps(document))
     assert cli.main(["replay", str(out)]) == 1
 

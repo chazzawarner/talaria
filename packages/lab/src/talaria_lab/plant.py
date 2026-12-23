@@ -71,7 +71,8 @@ class PointMassPlant:
         if magnitude == 0 or mass <= self._vehicle.dry_mass_kg:
             return np.zeros(3)
         engine = self._vehicle.engine
-        return command / magnitude * np.clip(magnitude, engine.min_thrust_n, engine.max_thrust_n)
+        allowed = float(np.clip(magnitude, engine.min_thrust_n, engine.max_thrust_n))
+        return command / magnitude * allowed
 
     def advance(self, command: ThrustCommand, until_ns: int) -> AdvanceResult:
         if self._state is None:
@@ -104,7 +105,8 @@ class PointMassPlant:
             method="DOP853",
             rtol=RTOL,
             atol=ATOL,
-            events=(ground, empty),
+            # With the engine off nothing can run out, and a dry vehicle must still fall.
+            events=(ground, empty) if force.any() else (ground,),
         )
         if not result.success:
             raise RuntimeError(f"plant integration failed: {result.message}")
