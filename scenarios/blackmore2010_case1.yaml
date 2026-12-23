@@ -1,0 +1,15 @@
+schema: talaria.scenario/1
+name: blackmore2010_case1
+description: Published large divert. Paper reports 399.4 kg at 78.4 s with 400 kg on board.
+frame: mars_local_enu
+vehicle: ../assets/vehicles/blackmore2010.yaml
+# Paper axes are (up, y, z); here east = z, north = y.
+initial: {position_m: [2000, 500, 1500], velocity_m_s: [100, 0, -75]}
+target: {position_m: [0, 0, 0], velocity_m_s: [0, 0, 0]}
+constraints: {glide_slope_half_angle_deg: 86}
+final_time: {search_s: [60, 100]}
+guidance:
+  algorithm: gfold
+  config: {intervals: 54}
+  gravity_m_s2: [0, 0, -3.7114]
+truth: {gravity_m_s2: [0, 0, -3.7114]}

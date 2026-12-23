@@ -1,0 +1,35 @@
+[project]
+name = "talaria-workspace"
+version = "0.1.0"
+requires-python = ">=3.13,<3.14"
+dependencies = ["talaria-contracts", "talaria-gfold", "talaria-lab"]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv.sources]
+talaria-contracts = { workspace = true }
+talaria-gfold = { workspace = true }
+talaria-lab = { workspace = true }
+
+[dependency-groups]
+dev = ["pytest>=9", "pytest-xdist>=3", "ruff", "mypy", "types-PyYAML"]
+# Independent implementations used only as numerical cross-checks in tests.
+oracles = ["gfold==0.3.2", "casadi==3.8.2"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q -n 6"
+
+[tool.ruff]
+line-length = 100
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.13"
+strict_optional = true
+ignore_missing_imports = true

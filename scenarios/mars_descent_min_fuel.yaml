@@ -1,0 +1,15 @@
+schema: talaria.scenario/1
+name: mars_descent_min_fuel
+description: The nominal case with the final time chosen for least propellant.
+frame: mars_local_enu
+vehicle: ../assets/vehicles/mars_demo_v1.yaml
+initial: {position_m: [300, -150, 1500], velocity_m_s: [-10, 5, -65]}
+target: {position_m: [0, 0, 0], velocity_m_s: [0, 0, 0]}
+constraints: {glide_slope_half_angle_deg: 45}
+final_time: {search_s: [20, 80]}
+guidance:
+  algorithm: gfold
+  config: {intervals: 100}
+  gravity_m_s2: [0, 0, -3.711]
+  thrust_reserve_fraction: 0.05
+truth: {gravity_m_s2: [0, 0, -3.711]}

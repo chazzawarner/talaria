@@ -1,0 +1,12 @@
+# Fictional lander from the handoff pack. Not a model of any real spacecraft.
+schema: talaria.vehicle/1
+id: mars_demo_v1
+fidelity: point_mass
+dry_mass_kg: 1000
+initial_propellant_kg: 800
+engine:
+  type: ideal_thrust_vector
+  min_thrust_n: 1000
+  max_thrust_n: 22000
+  isp_s: 300
+visual: {body_radius_m: 1.6, body_height_m: 2.2}

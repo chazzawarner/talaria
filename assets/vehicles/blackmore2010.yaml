@@ -1,0 +1,16 @@
+# Blackmore, Acikmese & Scharf (2010), doi 10.2514/1.47202, Eq. 72.
+# Isp here is 225 s x cos(27 deg): the paper's thrust bounds equal 6 x 3.1 kN x cos(27 deg)
+# x {0.3, 0.8}, i.e. net thrust of canted engines, so flow per NET newton needs the same
+# factor. Its printed alpha (4.53e-4 s/m) omits it and does not reproduce its own fuel
+# figures. This is our inference: see docs/math/pdg.md.
+schema: talaria.vehicle/1
+id: blackmore2010
+fidelity: point_mass
+dry_mass_kg: 1505
+initial_propellant_kg: 400
+engine:
+  type: ideal_thrust_vector
+  min_thrust_n: 4972
+  max_thrust_n: 13260
+  isp_s: 200.476
+visual: {body_radius_m: 1.8, body_height_m: 1.8}

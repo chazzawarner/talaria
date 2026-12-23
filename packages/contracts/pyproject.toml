@@ -1,0 +1,9 @@
+[project]
+name = "talaria-contracts"
+version = "0.1.0"
+description = "Typed data and protocols shared by guidance, plant and tooling. No solver, no backend."
+requires-python = ">=3.13"
+dependencies = ["numpy>=2"]
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
