@@ -1,5 +1,6 @@
 import numpy as np
 import pytest
+from conftest import descent
 from talaria_contracts import (
     Capability,
     GuidanceSolution,
@@ -63,6 +64,11 @@ def test_trajectory_present_exactly_when_solved(status):
     wrong = None if status is GuidanceStatus.SOLVED else linear_accel_trajectory()
     with pytest.raises(ValueError, match="exactly when"):
         GuidanceSolution(status, SolverDiagnostics("x"), wrong)
+
+
+def test_a_problem_needs_propellant():
+    with pytest.raises(ValueError, match="no propellant"):
+        descent(wet=1000.0, dry=1000.0)
 
 
 def test_truth_and_navigation_are_not_interchangeable():

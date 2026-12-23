@@ -16,7 +16,15 @@ talaria-gfold = { workspace = true }
 talaria-lab = { workspace = true }
 
 [dependency-groups]
-dev = ["pytest>=9", "pytest-xdist>=3", "ruff", "mypy", "types-PyYAML"]
+dev = [
+    "pytest>=9",
+    "pytest-xdist>=3",
+    "ruff",
+    "mypy",
+    "types-PyYAML",
+    "hypothesis>=6.177.3",
+    "pytest-cov>=7.1.0",
+]
 # Independent implementations used only as numerical cross-checks in tests.
 oracles = ["gfold==0.3.2", "casadi==3.8.2"]
 
@@ -31,5 +39,6 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.mypy]
 python_version = "3.13"
-strict_optional = true
+strict = true
+implicit_reexport = true  # CVXPY re-exports its functions without declaring it
 ignore_missing_imports = true
