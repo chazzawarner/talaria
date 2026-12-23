@@ -1,6 +1,8 @@
 """Rules that must hold for any input, tried on generated ones."""
 
 import numpy as np
+import pytest
+from conftest import plant_for
 from hypothesis import assume, given, settings
 from hypothesis import strategies as st
 from talaria_contracts import (
@@ -14,7 +16,6 @@ from talaria_contracts import (
 )
 from talaria_lab.config import Control, Scenario, Vehicle, capability, descent_problem
 from talaria_lab.control import Tracker, ideal_navigation
-from talaria_lab.plant import PointMassPlant
 
 G = np.array([0.0, 0.0, -3.711])
 VEHICLE = Vehicle.model_validate(
@@ -34,12 +35,15 @@ VEHICLE = Vehicle.model_validate(
 )
 
 
+BOTH = pytest.mark.parametrize("backend", ["basilisk", "analytic"])
+
+
 def vectors(limit):
     return st.tuples(*[st.floats(-limit, limit)] * 3).map(np.array)
 
 
-def plant_at(time_ns, velocity=(0, 0, 0), height=5000.0, mass=1800.0):
-    plant = PointMassPlant(VEHICLE, tuple(G))
+def plant_at(backend, time_ns, velocity=(0, 0, 0), height=5000.0, mass=1800.0):
+    plant = plant_for(backend, VEHICLE, tuple(G))
     plant.reset(TruthState(time_ns, (0, 0, height), velocity, mass))
     return plant
 
@@ -68,12 +72,13 @@ def test_sampling_hits_every_node(plan):
         assert abs(m - plan.mass_kg[k]) < 1e-9
 
 
+@BOTH
 @settings(deadline=None)
 @given(vectors(12000), vectors(50), st.integers(1, 5 * NS_PER_S), st.integers(1, 5 * NS_PER_S))
-def test_splitting_a_step_changes_nothing(force, velocity, first, second):
+def test_splitting_a_step_changes_nothing(backend, force, velocity, first, second):
     end = first + second
     command = ThrustCommand(force, 0, end)
-    whole, split = plant_at(0, velocity), plant_at(0, velocity)
+    whole, split = plant_at(backend, 0, velocity), plant_at(backend, 0, velocity)
     a = whole.advance(command, end)
     split.advance(command, first)
     b = split.advance(command, end)
@@ -83,10 +88,11 @@ def test_splitting_a_step_changes_nothing(force, velocity, first, second):
     assert abs(a.state.mass_kg - b.state.mass_kg) < 1e-8
 
 
+@BOTH
 @settings(deadline=None)
 @given(vectors(40000), st.floats(1000, 1800), st.floats(0.1, 200))
-def test_plant_stays_within_physical_limits(force, mass, height):
-    result = plant_at(0, height=height, mass=mass).advance(
+def test_plant_stays_within_physical_limits(backend, force, mass, height):
+    result = plant_at(backend, 0, height=height, mass=mass).advance(
         ThrustCommand(force, 0, NS_PER_S), NS_PER_S
     )
     applied = np.linalg.norm(result.applied_force_n)
@@ -97,13 +103,14 @@ def test_plant_stays_within_physical_limits(force, mass, height):
         assert result.state.time_ns == NS_PER_S
 
 
+@BOTH
 @settings(deadline=None)
 @given(st.integers(0, 100), st.integers(1, 100), st.integers(0, 100), st.integers(1, 100))
-def test_a_command_flies_exactly_when_valid(valid_from, length, now, step):
+def test_a_command_flies_exactly_when_valid(backend, valid_from, length, now, step):
     command = ThrustCommand((0, 0, 9000), valid_from, valid_from + length)
     covered = valid_from <= now and now + step <= valid_from + length
     try:
-        plant_at(now).advance(command, now + step)
+        plant_at(backend, now).advance(command, now + step)
         flew = True
     except CommandRejected:
         flew = False

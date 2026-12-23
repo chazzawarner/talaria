@@ -114,6 +114,8 @@ class Control(_Model):
 
 
 class Truth(_Model):
+    # `analytic` is our own small plant, kept to cross-check Basilisk.
+    backend: Literal["basilisk", "analytic"] = "basilisk"
     gravity_m_s2: Gravity
     thrust_scale: Positive = 1.0
 

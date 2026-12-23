@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+from talaria_basilisk import BasiliskPlant
 from talaria_contracts import (
     NS_PER_S,
     GuidanceAlgorithm,
@@ -110,10 +111,22 @@ class Run:
         return hashlib.sha256(json.dumps(self.telemetry, sort_keys=True).encode()).hexdigest()
 
 
+def make_plant(scenario: Scenario, vehicle: Vehicle) -> SimulationBackend:
+    truth = scenario.truth
+    if truth.backend == "analytic":
+        return PointMassPlant(vehicle, truth.gravity_m_s2, truth.thrust_scale)
+    return BasiliskPlant(
+        dry_mass_kg=vehicle.dry_mass_kg,
+        **vehicle.engine.model_dump(exclude={"type"}),
+        gravity_m_s2=truth.gravity_m_s2,
+        thrust_scale=truth.thrust_scale,
+    )
+
+
 def execute(scenario: Scenario, vehicle: Vehicle, plant: SimulationBackend | None = None) -> Run:
     truth = initial_truth(scenario, vehicle)
     if plant is None:
-        plant = PointMassPlant(vehicle, scenario.truth.gravity_m_s2, scenario.truth.thrust_scale)
+        plant = make_plant(scenario, vehicle)
     algorithm = make_guidance(scenario.guidance.algorithm, scenario.guidance.config)
     navigation = ideal_navigation(truth)
 
@@ -230,6 +243,7 @@ def manifest(run: Run) -> dict[str, Any]:
             p: version(p)
             for p in (
                 "talaria-contracts",
+                "talaria-basilisk",
                 "talaria-lab",
                 "talaria-gfold",
                 "numpy",

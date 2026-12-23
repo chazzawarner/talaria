@@ -26,6 +26,10 @@ Smaller decisions, all 2026-12-23:
 | Target macOS and Linux; no Windows work | Owner's choice |
 | Keep Basilisk as the main physics backend | Owner's choice, confirmed by the stepping and native spikes |
 | Exports are zips of Markdown, YAML, CSV, JSON and PNG | Readable without this project installed |
+| Basilisk's source is vendored, not a submodule or a download | A checkout builds offline and pins the version. We need 90 files; the repository is 360 MB |
+| `basilisk` is the default backend, `analytic` a choice | Set by `truth.backend`. Records without the field replay on `analytic`, which flew them |
+| Ground contact is bisected to the nanosecond by restarting Basilisk | Basilisk integrates in whole steps and does not stop at events. Costs under a millisecond, once |
+| Uniform gravity from a planet 1e30 m away | The lander's position vanishes in rounding, so gravity is exactly uniform |
 | No Rust MuJoCo crate | Basilisk's layer already calls MuJoCo. See [architecture](architecture.md#mujoco) |
 | Linux deferred; UI built alongside the problems | Owner's choice |
 | Exports never overwrite | An export may be the only copy of a result |

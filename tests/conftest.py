@@ -8,7 +8,8 @@ from talaria_contracts import (
     PathConstraints,
     PoweredDescentProblem,
 )
-from talaria_lab.config import load
+from talaria_lab.config import Truth, load
+from talaria_lab.experiment import make_plant
 
 ROOT = Path(__file__).parent.parent
 
@@ -42,6 +43,12 @@ def blackmore(crossrange_speed=0.0, tf=78.4, dry=1505.0, isp=200.476):
         thrust=(4972.0, 13260.0), isp=isp, tf=tf, g=(0, 0, -3.7114),
         glide_slope_half_angle_deg=86,
     )  # fmt: skip
+
+
+def plant_for(backend, vehicle, gravity, thrust_scale=1.0):
+    scenario, _ = load(ROOT / "scenarios/mars_descent.yaml")
+    truth = Truth(backend=backend, gravity_m_s2=gravity, thrust_scale=thrust_scale)
+    return make_plant(scenario.model_copy(update={"truth": truth}), vehicle)
 
 
 @pytest.fixture

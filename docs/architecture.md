@@ -33,7 +33,7 @@ Three rules hold it together:
 | Problem | `PoweredDescentProblem` | One type per problem. A shared base only once two exist |
 | Guidance | G-FOLD, polynomial; Python plugins | Rust, checked against Python; Python plugins stay |
 | Tracker, navigation | Point mass, ideal | Attitude (problem 3), seeded noise |
-| Physics | Our analytic point mass, in Python | Basilisk's C++ in Rust; the analytic plant stays as its cross-check |
+| Physics | Basilisk's C++ in Rust, point mass; our analytic plant as its cross-check | Rotation (problem 3), orbits (problem 2) |
 | Contact | Spike only | Basilisk's MuJoCo layer |
 | Checks | Built for landing | Common checks plus each problem's own: see [verification](verification.md) |
 | Record | `run.json` and export zip | The same, with a type for each problem |

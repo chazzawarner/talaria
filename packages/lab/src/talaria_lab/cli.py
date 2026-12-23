@@ -63,6 +63,8 @@ def _validate(args: argparse.Namespace) -> int:
 
 def _replay(args: argparse.Namespace) -> int:
     document = json.loads((args.run / "run.json").read_text())
+    # Records from before there was a choice were all flown on the analytic plant.
+    document["scenario"]["truth"].setdefault("backend", "analytic")
     run = execute(
         Scenario.model_validate(document["scenario"]), Vehicle.model_validate(document["vehicle"])
     )

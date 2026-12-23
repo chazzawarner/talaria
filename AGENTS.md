@@ -1,11 +1,13 @@
 # Working on Talaria
 
-- Check: `uv run ruff check . && uv run mypy packages && uv run pytest`, and `cargo test` in `viewer/`.
+- Check: `uv run ruff check . && uv run mypy packages && uv run pytest`, and `cargo test` in
+  `packages/basilisk/` and `viewer/`.
 - A bug fix starts with a failing test. Try new checks against a planted bug (`docs/verification.md`).
 - Test the viewer headless: `--screenshot` opens no window. Do not open windows from tests.
 - `contracts` imports only numpy. `gfold` never imports `lab` or a simulator. Tests enforce both.
 - Truth reaches flight software only through `ideal_navigation`.
 - Physics belongs to Basilisk. Do not write a Rust integrator or spacecraft model (ADR 10).
+- `packages/basilisk/vendor/` is unmodified upstream source. Change it only with `vendor.sh`.
 - The library is the product; every feature works without a window (ADR 10).
 - The Bevy viewer only shows runs: fix it if broken, do not extend it.
 - Compare plants open loop. Feedback hides model errors.

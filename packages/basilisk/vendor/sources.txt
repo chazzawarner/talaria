@@ -1,0 +1,27 @@
+simulation/dynamics/spacecraft/spacecraft.cpp
+simulation/dynamics/FuelTank/fuelTank.cpp
+simulation/dynamics/extForceTorque/extForceTorque.cpp
+simulation/dynamics/Thrusters/thrusterDynamicEffector/thrusterDynamicEffector.cpp # FuelTank needs both
+simulation/dynamics/Thrusters/thrusterStateEffector/thrusterStateEffector.cpp
+architecture/_GeneralModuleFiles/sys_model.cpp
+architecture/utilities/avsEigenSupport.cpp
+architecture/utilities/bskLogging.cpp
+architecture/utilities/linearAlgebra.c
+architecture/utilities/moduleIdGenerator/moduleIdGenerator.cpp
+architecture/utilities/rigidBodyKinematics.c
+simulation/dynamics/_GeneralModuleFiles/dynParamManager.cpp
+simulation/dynamics/_GeneralModuleFiles/dynamicEffector.cpp
+simulation/dynamics/_GeneralModuleFiles/dynamicObject.cpp
+simulation/dynamics/_GeneralModuleFiles/flatStateBinding.cpp
+simulation/dynamics/_GeneralModuleFiles/flatStochasticWorkspace.cpp
+simulation/dynamics/_GeneralModuleFiles/gravityEffector.cpp
+simulation/dynamics/_GeneralModuleFiles/hubEffector.cpp
+simulation/dynamics/_GeneralModuleFiles/pointMassGravityModel.cpp
+simulation/dynamics/_GeneralModuleFiles/stateData.cpp
+simulation/dynamics/_GeneralModuleFiles/stateEffector.cpp
+simulation/dynamics/_GeneralModuleFiles/stateRegistry.cpp
+simulation/dynamics/_GeneralModuleFiles/stateVecIntegrator.cpp
+simulation/dynamics/_GeneralModuleFiles/stateVecStochasticIntegrator.cpp
+simulation/dynamics/_GeneralModuleFiles/stochasticRKIntegratorBase.cpp
+simulation/dynamics/_GeneralModuleFiles/svIntegratorRK4.cpp
+simulation/dynamics/_GeneralModuleFiles/svIntegratorWeakSIESME.cpp

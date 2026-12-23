@@ -26,9 +26,9 @@ Linux waits. Shape: [architecture](architecture.md). Limits below are proposals 
 1. **Run records and export** (done).
 2. **Ordinary testing of our own code** (done): [what every change must meet](verification.md).
    `talaria verify`, Monte Carlo, TLA+ and Lean come later.
-3. **Basilisk as a real backend,** finishing what the spike left out: partial last ticks, propellant
-   running out mid-tick, locating ground contact. Gate: every scenario within 1 mm and 1 mm/s of the
-   analytic plant, commands replayed open loop.
+3. **Basilisk as the real backend** (done), including what the spike left out: partial last ticks,
+   propellant running out mid-tick, locating ground contact. Gate: within 1 mm and 1 mm/s of the
+   analytic plant, commands replayed open loop. Measured: 1e-11 m.
 
 ## Phase 3: problems 2 to 5
 

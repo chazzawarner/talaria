@@ -3,7 +3,8 @@
 Measured 2026-12-23. Apple M5 Pro, macOS 27.2 arm64, Python 3.13.13, CVXPY 1.10.0, Clarabel 0.11.1
 (tolerances 1e-9), SciPy 1.18.1, NumPy 2.5.4. Solve times are single samples, not benchmarks.
 
-    uv run pytest                      110 passed
+    uv run pytest                      133 passed
+    (cd packages/basilisk && cargo test)      7 passed
     (cd viewer && cargo test)          3 passed
     uv run ruff check . ; uv run mypy packages      clean
 
@@ -42,7 +43,20 @@ controls.
 
 ## Basilisk
 
-**Linked into Rust, open loop.** Recorded forces replayed through Basilisk's C++ and compared with the
+**The backend, open loop.** Each scenario's commands replayed through Basilisk and the analytic plant,
+largest difference at any tick (`tests/test_basilisk.py`):
+
+| Scenario | Ticks | Position | Velocity | Mass |
+|---|---|---|---|---|
+| `mars_descent` | 2499 | 8.8e-12 m | 7.2e-13 m/s | 1.1e-11 kg |
+| `mars_descent_min_fuel` | 1168 | 1.1e-12 m | 1.7e-13 m/s | 4.8e-12 kg |
+| `mars_descent_off_nominal` | 2499 | 2.8e-12 m | 1.5e-13 m/s | 4.3e-12 kg |
+| `blackmore2010_case1` | 3915 | 1.3e-12 m | 2.7e-13 m/s | 4.3e-12 kg |
+
+The hand-calculation and generated-input tests run on both. Nine planted bugs in the Rust and C++ were
+tried; eight were caught, and a test was added for the ninth. A fresh copy builds and passes.
+
+**First spike, open loop.** Recorded forces replayed through Basilisk's C++ and compared with the
 analytic plant at every tick, using [the native spike](../spikes/basilisk-native):
 
 | Run | Ticks | Position | Velocity | Mass |

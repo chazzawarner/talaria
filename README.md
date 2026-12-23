@@ -1,8 +1,9 @@
 # Talaria
 
 A library for posing, running and checking spacecraft guidance problems. So far: one vertical
-slice, Mars powered descent. Next: four [more problems](docs/problems.md) and Basilisk's physics, called from Rust
-([plan](docs/plan.md)).
+slice, Mars powered descent. Physics comes from
+[Basilisk](https://github.com/AVSLab/basilisk), called directly from Rust. Next: four
+[more problems](docs/problems.md) ([plan](docs/plan.md)).
 
 A declared lander, a standalone G-FOLD-style guidance package, an independent truth
 simulation, checks and exportable records for every run, and an optional 3D replay viewer.
@@ -14,7 +15,8 @@ instant thrust steering. It says nothing about flight readiness.
 
 ## Use
 
-Needs [uv](https://docs.astral.sh/uv/); the viewer also needs Rust 1.95 or newer.
+Needs [uv](https://docs.astral.sh/uv/), Rust 1.95 or newer and a C++20 compiler. The first sync
+builds Basilisk from source in this repository, in under a minute.
 
 ```sh
 uv sync --all-groups
@@ -25,7 +27,7 @@ uv run talaria export runs/* --out results.zip              # everything, in ope
 uv run talaria view runs/<run>                              # 3D replay (first build: minutes)
 uv run talaria view runs/<run> -- --at 20 --screenshot out.png   # headless, opens no window
 uv run pytest
-(cd viewer && cargo test)
+(cd packages/basilisk && cargo test); (cd viewer && cargo test)
 ```
 
 `run` exits 0 only if every check passes, 1 if the flight or the plan failed, 2 for bad input.
@@ -49,7 +51,8 @@ lab.export([lab.save(run, Path("runs"))], Path("results.zip"))
 |---|---|---|
 | `packages/contracts` | Typed states, problem, trajectory, protocols | numpy |
 | `packages/gfold` | The guidance algorithm | contracts, CVXPY, Clarabel |
-| `packages/lab` | Schemas, plant, tracker, baseline, checks, CLI | contracts, SciPy, Pydantic |
+| `packages/basilisk` | Basilisk's dynamics, as a Rust crate and a Python backend | contracts, vendored C++ |
+| `packages/lab` | Schemas, cross-check plant, tracker, baseline, checks, CLI | contracts, basilisk, SciPy, Pydantic |
 | `viewer` | Bevy replay of `run.json` | nothing above |
 | `scenarios`, `assets/vehicles` | Declarative inputs | |
 | `spikes` | Experiments that informed a decision | |

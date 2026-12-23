@@ -4,6 +4,7 @@ requires-python = "==3.13.*"
 
 [manifest]
 members = [
+    "talaria-basilisk",
     "talaria-contracts",
     "talaria-gfold",
     "talaria-lab",
@@ -869,6 +870,21 @@ wheels = [
 ]
 
 [[package]]
+name = "talaria-basilisk"
+version = "0.1.0"
+source = { editable = "packages/basilisk" }
+dependencies = [
+    { name = "numpy" },
+    { name = "talaria-contracts" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "numpy", specifier = ">=2" },
+    { name = "talaria-contracts", editable = "packages/contracts" },
+]
+
+[[package]]
 name = "talaria-contracts"
 version = "0.1.0"
 source = { editable = "packages/contracts" }
@@ -908,6 +924,7 @@ dependencies = [
     { name = "pydantic" },
     { name = "pyyaml" },
     { name = "scipy" },
+    { name = "talaria-basilisk" },
     { name = "talaria-contracts" },
 ]
 
@@ -918,6 +935,7 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2" },
     { name = "pyyaml", specifier = ">=6" },
     { name = "scipy", specifier = ">=1.18" },
+    { name = "talaria-basilisk", editable = "packages/basilisk" },
     { name = "talaria-contracts", editable = "packages/contracts" },
 ]
 
@@ -926,6 +944,7 @@ name = "talaria-workspace"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "talaria-basilisk" },
     { name = "talaria-contracts" },
     { name = "talaria-gfold" },
     { name = "talaria-lab" },
@@ -948,6 +967,7 @@ oracles = [
 
 [package.metadata]
 requires-dist = [
+    { name = "talaria-basilisk", editable = "packages/basilisk" },
     { name = "talaria-contracts", editable = "packages/contracts" },
     { name = "talaria-gfold", editable = "packages/gfold" },
     { name = "talaria-lab", editable = "packages/lab" },
