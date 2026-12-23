@@ -1,0 +1,14 @@
+<mujoco>
+  <!-- 1000 kg lander, four feet. Basilisk ignores gravity set here. Contact settings are MuJoCo defaults, not a real leg. -->
+  <worldbody>
+    <geom name="ground" type="plane" size="50 50 1"/>
+    <body name="hub" pos="0 0 3">
+      <freejoint/>
+      <geom name="body" type="box" size="1 1 0.5" mass="960"/>
+      <geom name="foot_1" type="sphere" pos=" 1.5  1.5 -1.4" size="0.1" mass="10"/>
+      <geom name="foot_2" type="sphere" pos="-1.5  1.5 -1.4" size="0.1" mass="10"/>
+      <geom name="foot_3" type="sphere" pos="-1.5 -1.5 -1.4" size="0.1" mass="10"/>
+      <geom name="foot_4" type="sphere" pos=" 1.5 -1.5 -1.4" size="0.1" mass="10"/>
+    </body>
+  </worldbody>
+</mujoco>

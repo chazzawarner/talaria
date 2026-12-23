@@ -1,0 +1,22 @@
+[package]
+name = "basilisk-native-spike"
+version = "0.0.0"
+edition = "2024"
+publish = false
+default-run = "basilisk-native-spike"
+description = "Spike: Basilisk's C++ spacecraft dynamics linked into Rust, without Python."
+
+[features]
+contact = []  # needs MUJOCO_DIR
+
+[[bin]]
+name = "contact"
+required-features = ["contact"]
+
+[dependencies]
+serde_json = "1"
+
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }
+
+[workspace]
