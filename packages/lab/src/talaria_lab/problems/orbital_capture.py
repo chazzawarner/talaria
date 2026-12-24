@@ -287,10 +287,13 @@ class _Flown:
         self.books: _Books | None = None
         self.stopper: Stopper | None = None
         self.worst_pair_deg = 0.0
-        # How hard each arm, and last the deck, presses on the target, and their net push in its
-        # axes: every sample in this tick, then the means that go into this row.
-        self._tick: list[tuple[Vector, Vector]] = []
-        self._row: list[tuple[Vector, Vector]] = []
+        # How hard each arm, and last the deck, presses on the target: every sample in this tick,
+        # then the means that go into this row.
+        self._tick: list[Vector] = []
+        self._row: list[Vector] = []
+        # Given to the target since the last row, in its axes, and its speed when last looked at.
+        # Until it is touched it falls with the origin, at rest.
+        self._gripped_n_s, self._velocity = np.zeros(3), np.zeros(3)
 
         own = Body(chaser.mass_kg, np.diag(chaser.inertia_kg_m2))
         self._own = own
@@ -391,19 +394,24 @@ class _Flown:
             hooks += 1
         return hooks > 0
 
+    def _tide(self, at: Vector) -> Vector:
+        """The planet's pull on a kilogram at this distance from the origin, less that on it."""
+        origin = self._origin[0]
+        r = origin + at
+        here, there = (x / float(np.linalg.norm(x)) ** 3 for x in (origin, r))
+        return np.asarray(self.s.orbit.mu_m3_s2 * (here - there))
+
     def outside(self) -> tuple[Vector, Vector]:
         """The force on both of the tide and the thrusters, and their torque about the origin."""
-        mu, origin = self.s.orbit.mu_m3_s2, self._origin[0]
+        origin = self._origin[0]
         turn = matrix(self.chaser.quaternion)
         wrench = self._jets.wrenches @ self._on
         force = turn @ wrench[:3]
         torque = turn @ wrench[3:] + cross(self.chaser.position_m - origin, force)
-        here = origin / float(np.linalg.norm(origin)) ** 3
         for name, mass, centre in self._masses:
             b = self.scene.body(name)
             at = np.array(b.position_m) + matrix(b.quaternion) @ centre
-            r = origin + at
-            pull = mass * mu * (here - r / float(np.linalg.norm(r)) ** 3)
+            pull = mass * self._tide(at)
             force, torque = force + pull, torque + cross(at, pull)
         return np.asarray(force), np.asarray(torque)
 
@@ -540,17 +548,14 @@ class _Flown:
                 self.touched_s = self.scene.time_ns / NS_PER_S
             return
         names = iter(self.grip.names)
-        pressed, pushed = [], np.zeros(3)
-        for arm, _ in self.grip.arms:
-            loads = [self.scene.touch("target", by=next(names)) for _ in arm.links]
-            pressed.append(sum(p for _, p in loads))
-            pushed = pushed + np.sum([f for f, _ in loads], axis=0)
-        f, p = self.scene.touch("target", by="chaser")
-        pressed.append(p)
+        pressed = [
+            sum(self.scene.touch("target", by=next(names))[1] for _ in arm.links)
+            for arm, _ in self.grip.arms
+        ]
+        pressed.append(self.scene.touch("target", by="chaser")[1])
         if sum(pressed) > 0 and not math.isfinite(self.touched_s):
             self.touched_s = self.scene.time_ns / NS_PER_S
-        turn = matrix(np.array(self.scene.body("target").quaternion))
-        self._tick.append((np.array(pressed), turn.T @ (pushed + f)))
+        self._tick.append(np.array(pressed))
 
     def _feel(self) -> None:
         """Every fiftieth of a second from the trigger on."""
@@ -567,10 +572,15 @@ class _Flown:
         # One instant says little: MuJoCo's points of contact come and go. So a mean over the tick,
         # or over ten of them once the two are held and only the last step of each is looked at.
         if self.held is None or len(self._tick) >= HELD_SAMPLES:
-            pressed = np.mean([p for p, _ in self._tick], axis=0)
+            pressed = np.mean(self._tick, axis=0)
             self.peak_load_n = max(self.peak_load_n, float(pressed.max()))
-            self._row.append((pressed, np.mean([f for _, f in self._tick], axis=0)))
+            self._row.append(pressed)
             self._tick = []
+        # A knock is over between two looks. What it did to the target's speed is not.
+        body, before = self.scene.body("target"), self._velocity
+        self._velocity = np.array(body.velocity_m_s)
+        gained = self._velocity - before - SAMPLE_NS / 1e9 * self._tide(np.array(body.position_m))
+        self._gripped_n_s += self.s.target.mass_kg * gained @ matrix(self.target.quaternion)
         if self.held is not None:
             self.held.watch()
         if self.stopper is not None:
@@ -615,9 +625,7 @@ class _Flown:
             return
         ns, seen = self.scene.time_ns, self.seen()
         span = (ns - self._row_ns) / NS_PER_S
-        nothing = np.zeros(len(self.grip.arms) + 1), np.zeros(3)
-        rows = self._row or [nothing]
-        pressed, pushed = (np.mean([r[k] for r in rows], axis=0) for k in (0, 1))
+        pressed = np.mean(self._row or [np.zeros(len(self.grip.arms) + 1)], axis=0)
         axes, turning = lvlh(self.target.position_m, self.target.velocity_m_s)
         apart = self.chaser.position_m - self.target.position_m
         v = self.chaser.velocity_m_s - self.target.velocity_m_s - cross(turning, apart)
@@ -640,7 +648,7 @@ class _Flown:
             arm_deg=np.degrees(self.bends()),
             arm_load_n=pressed[:-1],
             deck_load_n=pressed[-1],
-            grip_force_n=pushed,
+            grip_force_n=self._gripped_n_s / span if span else self._gripped_n_s,
             caged=float(self.scene.time_ns / NS_PER_S >= self.caged_s),
             held=float(self.held is not None),
             thruster_share=self._fired_s / span if span else self._fired_s,
@@ -654,7 +662,7 @@ class _Flown:
             places = 9 if "omega" in key else 7
             self.log.setdefault(key, []).append(np.round(np.asarray(value, float), places).tolist())
         self._fired_s = np.zeros_like(self._fired_s)
-        self._row, self._row_ns = [], ns
+        self._row, self._row_ns, self._gripped_n_s = [], ns, np.zeros(3)
 
     def target_from_chaser(self) -> tuple[Vector, Vector]:
         """In the chaser's axes: where, and turned how."""
@@ -665,6 +673,11 @@ class _Flown:
 
 def execute(s: Scenario) -> Record:
     f = _Flown(s)
+    return _report(s, f, _Flown(s, finer=2, repeat=f) if f.held is not None else None)
+
+
+def _report(s: Scenario, f: _Flown, half: _Flown | None) -> Record:
+    """What a flight amounts to. `half` is the same one again, at half the step, if it was held."""
     record = Record(
         "orbital_capture",
         s,
@@ -731,11 +744,10 @@ def execute(s: Scenario) -> Record:
         Check("free: angular momentum against the tide", f.books.angular,
               MOMENTUM_TOL * exchanged * arm, "N m s"),
     ]  # fmt: skip
-    if f.held is None or f.stopper is None:
+    if f.held is None or f.stopper is None or half is None:
         record.outcome = "held_askew" if f.askew else "escaped"
         return record
 
-    half = _Flown(s, finer=2, repeat=f)
     (at, turn), (at_half, turn_half) = f.target_from_chaser(), half.target_from_chaser()
     twisted = math.degrees(float(np.linalg.norm(turn_between(turn, turn_half))))
     apart = turn_between(matrix(f.chaser.quaternion), matrix(half.chaser.quaternion))

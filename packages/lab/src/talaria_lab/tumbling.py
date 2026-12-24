@@ -21,7 +21,7 @@ from talaria_contracts import NS_PER_S, RigidNavigation
 
 from .config import NonNegative, Positive, Vec3
 from .control import lvlh
-from .proximity import Straight, joined
+from .proximity import Straight, joined, steering_torque
 from .thrusters import Allocator, Thrusters
 from .turning import cross, matrix
 
@@ -137,9 +137,9 @@ def foresee(turn: Vector, spin: Vector, inertia: Vector, span_s: float) -> tuple
         c = gathers(spin + dt / 2 * b, inertia)
         d = gathers(spin + dt * c, inertia)
         end = spin + dt / 6 * (a + 2 * b + 2 * c + d)
+        halfway = (spin + end) / 2 + dt / 8 * (a - d)
         # Magnus: the mean rate, and what the change in its direction adds.
-        mean = dt / 6 * (spin + 4 * (spin + dt / 8 * (3 * a + c)) + end)
-        turn = turn @ turn_by(mean + dt**2 / 12 * cross(spin, end))
+        turn = turn @ turn_by(dt / 6 * (spin + 4 * halfway + end) + dt**2 / 12 * cross(spin, end))
         spin = end
     return turn, spin
 
@@ -323,7 +323,11 @@ class Follower:
         ahead = t - own.time_ns / NS_PER_S
         if self.stage == 0:
             still = self._holding(axes, turning)
-            return replace(still, position=still.position + ahead * still.velocity)
+            return replace(
+                still,
+                position=still.position + ahead * still.velocity,
+                velocity=still.velocity + ahead * still.acceleration,
+            )
         if self.stage == 1:
             assert self.path is not None
             return self.path.at(t)
@@ -366,9 +370,11 @@ class Follower:
         r = own.position_m - client.position_m + ahead * v
         w = self._config.bandwidth_rad_s
         push = (
-            want.acceleration - tide + w**2 * (want.position - r)
+            want.acceleration
+            - tide
+            + w**2 * (want.position - r)
             + 2 * w * (want.velocity - v - ahead * tide)
-        )  # fmt: skip
+        ) / (1 + 2 * w * ahead)  # by then half of this push has changed its speed as well
         turn = matrix(own.quaternion)
         torque = steer(turn @ turn_by(ahead * own.omega_rad_s), own.omega_rad_s, self._own.inertia,
                        want, self._config.attitude_bandwidth_rad_s)  # fmt: skip
@@ -380,8 +386,7 @@ def steer(turn: Vector, spin: Vector, inertia: Vector, want: Wanted, bandwidth: 
     """The torque, in a craft's own axes, that brings it to an attitude which itself moves."""
     error = turn_between(turn, want.turn)
     slow = want.rate @ turn - spin
-    angular = bandwidth**2 * error + 2 * bandwidth * slow + want.gathers @ turn
-    return np.asarray(inertia @ angular + cross(spin, inertia @ spin))
+    return steering_torque(inertia, spin, error, slow, want.gathers @ turn, bandwidth)
 
 
 class Stopper:
