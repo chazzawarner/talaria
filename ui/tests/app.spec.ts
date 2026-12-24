@@ -168,8 +168,11 @@ test('runs a scenario from the menu and opens the result', async ({ page }) => {
   await expect(page.getByLabel('Intervals')).toHaveValue('100')
   await page.getByRole('combobox', { name: 'Guidance' }).selectOption('polynomial')
   await expect(page.getByLabel('Intervals')).toHaveCount(0)
+  const hold = (on: boolean) => page.evaluate((on) => { (window as any).backend.hold = on }, on)
+  await hold(true) // A slow machine could otherwise look after the run was over.
   await page.getByRole('button', { name: 'Run Scenario' }).click()
   await expect(page.getByRole('button', { name: /^Running/ })).toBeDisabled()
+  await hold(false)
   await expect(page.locator('header .verdict')).toHaveText('Failed')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(page.locator('.run[aria-current=true]')).toContainText('weak_engine')
@@ -489,7 +492,9 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
   ['carter1991_case3', 'Passed', ['Position', 'Velocity', 'Burns', 'Error Of Linear Plan']],
 ]
 for (const [name, verdict, plots] of PROBLEMS)
-  test(`${name} opens, draws and plays`, async ({ page }) => {
+  test(`${name} opens, draws and plays`, async ({ page, browserName }) => {
+    // It would be over half of Chromium's time. WebKit draws the Moon here too, and is what the app uses.
+    test.skip(name === 'blue_ghost_m1' && browserName === 'chromium' && process.platform === 'linux', 'too slow without a graphics card')
     // Without a graphics card each frame of the Moon and the modelled lander takes seconds.
     if (name === 'blue_ghost_m1' && process.platform === 'linux') test.setTimeout(180_000)
     await start(page)

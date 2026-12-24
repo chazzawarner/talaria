@@ -20,11 +20,10 @@ jobs:
       id-token: write # Codecov accepts this in place of a stored token
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: packages/basilisk
-      - run: uv sync --all-groups --locked
+      - uses: ./.github/actions/library
       - run: uv run pytest --cov --cov-report=xml --cov-report=term
       - run: cargo test
         working-directory: packages/basilisk
@@ -42,7 +41,6 @@ jobs:
         working-directory: ui
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
@@ -55,10 +53,34 @@ jobs:
             packages/basilisk
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev
-      - run: uv sync --locked # the app runs the library, and so do its tests
+      - uses: ./.github/actions/library # the app runs the library, and so do its tests
       - run: npm ci
       - run: npm run build # also checks types; the Rust side embeds the result
       - run: cargo test
         working-directory: ui/src-tauri
-      - run: npx playwright install --with-deps webkit chromium-headless-shell
-      - run: npm run test:ui
+
+  # Beside the app rather than after it: these need neither Rust nor Python.
+  browser:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: ui
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci
+      # The machine has Chrome, so it already has what Chromium needs.
+      - if: matrix.browser == 'webkit'
+        run: npx playwright install --with-deps webkit
+      - if: matrix.browser == 'chromium'
+        run: npx playwright install chromium-headless-shell
+      - run: npm run test:ui -- --project ${{ matrix.browser }} --reporter list
