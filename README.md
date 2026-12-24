@@ -100,7 +100,7 @@ uv run talaria verify scenarios/mars_descent.yaml    # all the evidence, formal 
 `run` exits 0 only if every check passes, 1 if the plan or the flight failed, and 2 for bad input. There
 are 15 [scenarios](scenarios); three are meant to fail.
 
-`verify` uses two optional tools, a model checker and a proof checker. `talaria verify --setup` fetches them, about 600 MB, into
+`verify` uses two optional tools, a model checker and a proof checker. `talaria verify --setup` fetches them, a 700 MB download that takes 3.3 GB, into
 `~/.cache/talaria`. Without them it says which checks were not run. [More](formal/README.md)
 
 To see runs in the desktop app, which needs [Node](https://nodejs.org) and has only been used on macOS:

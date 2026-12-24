@@ -73,7 +73,7 @@ Smaller decisions, all 2026-12-23:
 | The wiki and the README leave out the plan, open questions and decision records (2026-12-24) | Owner's choice. They are for people working on Talaria, and stay in `docs/` |
 | Formal checks run on any scenario, not one proof for each (2026-12-24) | Owner's choice. The model takes its timing from the scenario, and a proved checker reads each plan. What does not apply says "not run" |
 | The Lean checker is proved sound and works in exact fractions | A plan it accepts is safe at every instant. Proving G-FOLD itself would say nothing about a plan from anything else |
-| Lean's proofs need Mathlib, several GB, so they are built at night; the checker does not | Anyone can run `verify` with 600 MB of tools |
+| Lean's proofs need Mathlib, several GB, so they are built at night; the checker does not | Anyone can run `verify` after a 700 MB download |
 | A new plan starts at a set moment, a little after it is asked for, and a late one is thrown away | A plan is right only for the state it starts from |
 | When a new plan fails, the lander keeps the one it has | That one was checked, and is valid to its own end. There is always something safe to fly |
 | How long the solver takes is stated in the scenario, not measured | A run must repeat on another machine |
