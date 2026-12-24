@@ -491,6 +491,8 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
   ['blue_ghost_m1', 'Passed', ['Altitude', 'Velocity', 'Thrust', 'RCS Firing', 'Tilt', 'Leg Crush']],
   ['crew_dragon_demo2', 'Passed', ['Range', 'Closing Speed', 'Lateral Offset', 'Misalignment', 'Thrusters Firing', 'Ring Stroke']],
   ['crew_dragon_off_centre', 'Failed', ['Range', 'Closing Speed', 'Lateral Offset', 'Misalignment', 'Thrusters Firing', 'Ring Stroke']],
+  ['artemis_iii_docking', 'Passed', ['Range', 'Closing Speed', 'Lateral Offset', 'Thrusters Firing', 'Target Thrusters Firing', 'Pair Attitude Error']],
+  ['artemis_iii_orion_not_told', 'Failed', ['Range', 'Closing Speed', 'Lateral Offset', 'Thrusters Firing', 'Target Thrusters Firing', 'Pair Attitude Error']],
   ['starship_flight15', 'Passed', ['Height Above Arms', 'Velocity', 'Pitch', 'Throttle', 'Flap Fold', 'Arm Travel']],
   ['starship_engine_out', 'Failed', ['Height Above Arms', 'Velocity', 'Pitch', 'Throttle', 'Flap Fold', 'Arm Travel']],
   ['starship_refuelling', 'Passed', ['Range', 'Closing Speed', 'Chaser Propellant', 'Target Propellant', 'Flow', 'Attitude Error']],
@@ -502,7 +504,7 @@ for (const [name, verdict, plots] of PROBLEMS)
     // It would be over half of Chromium's time. WebKit draws the Moon here too, and is what the app uses.
     test.skip(name === 'blue_ghost_m1' && browserName === 'chromium' && process.platform === 'linux', 'too slow without a graphics card')
     // Without a graphics card each frame of a real place and a modelled craft takes seconds.
-    if (/^(blue_ghost|crew_dragon|starship)/.test(name) && process.platform === 'linux') test.setTimeout(180_000)
+    if (/^(blue_ghost|crew_dragon|starship|artemis)/.test(name) && process.platform === 'linux') test.setTimeout(180_000)
     await start(page)
     await open(page, `^${name} `)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)

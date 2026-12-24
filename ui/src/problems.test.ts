@@ -11,14 +11,14 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { AUTO, speedFor } = await import('./store')
 
 const raw = (f: string) => JSON.parse(readFileSync(`tests/fixtures/${f}.json`, 'utf8'))
-const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743', dragon: 'crew_dragon_demo2-76cdcc81', missed: 'crew_dragon_off_centre-0cd1371c', ship: 'starship_flight15-1dc758c1', lost: 'starship_engine_out-fa13879c', filled: 'starship_refuelling-be68752c', gassy: 'starship_refuelling_unsettled-028d9558' }
+const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743', dragon: 'crew_dragon_demo2-76cdcc81', missed: 'crew_dragon_off_centre-0cd1371c', ship: 'starship_flight15-1dc758c1', lost: 'starship_engine_out-fa13879c', filled: 'starship_refuelling-be68752c', gassy: 'starship_refuelling_unsettled-028d9558', lunar: 'artemis_iii_docking-bde15bee', untold: 'artemis_iii_orion_not_told-fca21f8b' }
 const open = (f: keyof typeof FILES) => { const d = raw(FILES[f]); const r = parseRecord(JSON.stringify(d)); return { d, r, scene: sceneOf(r)!, by: (key: string) => signals(r).find((s) => s.key === key)! } }
 const world = (f: keyof typeof FILES, craft: number, k: number, body: [number, number, number]) => { const c = open(f).scene.craft[craft]!; return new Vector3(...body).applyQuaternion(c.turn(k)).add(new Vector3(...c.path[k]!)) }
 
 describe('every problem', () => {
   it('keeps the verdict the library gave', () => {
     const got = Object.fromEntries(Object.keys(FILES).map((f) => { const { verdict } = open(f as 'docked').r; return [f, [verdict.passed, verdict.reason]] }))
-    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'], moon: [true, 'landed'], dragon: [true, 'docked'], missed: [false, 'not captured'], ship: [true, 'caught'], lost: [false, 'missed the arms'], filled: [true, 'refuelled'], gassy: [false, 'drew gas'] })
+    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'], moon: [true, 'landed'], dragon: [true, 'docked'], missed: [false, 'not captured'], ship: [true, 'caught'], lost: [false, 'missed the arms'], filled: [true, 'refuelled'], gassy: [false, 'drew gas'], lunar: [true, 'docked'], untold: [false, 'lost attitude'] })
   })
   it('names every signal, draws a scene, and starts with a readable number of plots', () => {
     for (const f of Object.keys(FILES)) {
@@ -336,5 +336,52 @@ describe('refuelling in orbit', () => {
   })
   it('marks each stage, contact, the latch and the lock', () => {
     for (const f of ['filled', 'gassy'] as const) expect(events(open(f).r).map((e) => e.label)).toEqual(expect.arrayContaining([f === 'filled' ? 'Refuelled' : 'Drew Gas', 'First Contact', 'Latched', 'Locked', 'Settling', 'Transferring', 'Finishing']))
+  })
+})
+
+describe('Orion docking with Starship', () => {
+  type Shapes = [Model<'orion'>, Model<'starship_with_port'>]
+  const met = (f: 'lunar' | 'untold' = 'lunar') => { const o = open(f); return { ...o, shapes: o.scene.craft.map((c) => c.shape) as Shapes, last: o.r.time.length - 1, first: o.d.telemetry.latched.findIndex(Boolean) as number } }
+  it('draws both from their models and their own thrusters, and says that nobody has flown it', () => {
+    const { scene, shapes, d } = met()
+    expect(scene.craft.map((c) => [c.label, c.tag])).toEqual([['Orion', 'Planned, Not Flown'], ['Starship', 'Port Invented']])
+    expect(scene.craft[0]!.tagNote).toMatch(/planned for 2027.*chosen/)
+    expect(scene.craft[1]!.tagNote).toMatch(/guesses/)
+    expect(shapes.map((s) => s.model)).toEqual(['orion', 'starship_with_port'])
+    expect(shapes.map((s) => s.firing)).toEqual([d.telemetry.thruster_share, d.telemetry.target_thruster_share])
+    expect(shapes.map((s) => s.jets)).toEqual([d.scenario.chaser.thrusters.layout, d.scenario.target.thrusters.layout])
+    delete d.scenario.chaser.visual
+    delete d.scenario.target.visual
+    expect(sceneOf(parseRecord(JSON.stringify(d)))!.craft.map((c) => [c.label, c.tag])).toEqual([['Chaser', 'Size Not Recorded'], ['Target', 'Size Not Recorded']])
+  })
+  it('puts them nose to nose, as far apart as the recorded range, and together at the end', () => {
+    const { d, last, first } = met()
+    for (const k of [0, 60, first, last]) {
+      const [nose, port] = [world('lunar', 0, k, [d.scenario.chaser.port_m, 0, 0]), world('lunar', 1, k, d.scenario.target.port_m)]
+      expect(nose.distanceTo(port)).toBeCloseTo(d.telemetry.range_m[k], 4)
+    }
+    expect(d.telemetry.range_m[last]).toBeLessThan(0.01)
+  })
+  it('pushes the way neither exhaust goes: Orion towards Starship first, Starship round the turn', () => {
+    const { shapes, scene, d, r } = met()
+    const push = (s: Shapes[number], k: number) => s.jets.map((j, i) => new Vector3(...j.exhaust).multiplyScalar(-s.firing[k]![i]!))
+    const k = r.time.findIndex((t) => t > 62)
+    expect(push(shapes[0], k).reduce((a, b) => a.add(b)).applyQuaternion(scene.craft[0]!.turn(k)).normalize().x).toBeLessThan(-0.9)
+    // Its torque about its own centre of mass, over the seconds in which the turn of +15 degrees about z begins.
+    const [from, to] = [d.results.pair_turning_starts_s, d.results.pair_turning_starts_s + 100]
+    let turning = 0
+    r.time.forEach((t, k) => { if (t > from && t <= to) push(shapes[1], k).forEach((f, i) => { turning += new Vector3(...shapes[1].jets[i]!.position_m).cross(f).z }) })
+    expect(turning).toBeGreaterThan(0)
+  })
+  it('opens with how far the pair is turned from its order, which only the good run keeps small', () => {
+    const [good, bad] = [met(), met('untold')]
+    const end = (o: typeof good) => o.by('pair_error_deg').values[0]!.at(-1)!
+    expect(end(good)).toBeCloseTo(good.d.results.end_pair_error_deg, 2)
+    expect(Math.max(...bad.by('pair_error_deg').values[0]!)).toBeGreaterThan(5)
+    expect([good.by('pair_error_deg').shown, open('dragon').by('stroke_m').shown, good.by('stroke_m').shown]).toEqual([true, true, false])
+    expect(good.by('pair_error_deg').limits).toEqual([{ label: 'Max', value: 5 }])
+  })
+  it('marks contact, latch, hooks and each stage of the joined flight', () => {
+    for (const f of ['lunar', 'untold'] as const) expect(events(open(f).r).map((e) => e.label)).toEqual(expect.arrayContaining(['First Contact', 'Latched', 'Hooks Closed', 'Pair Resting', 'Pair Turning', 'Pair Steadying']))
   })
 })

@@ -3,14 +3,14 @@
 | File | |
 |---|---|
 | `crew_dragon.blend` | The model, textures packed inside |
-| `build.py` | Builds it in Blender, after `../shapes.py` |
+| `build.py` | Builds it in Blender, after `../shapes.py` and `../docking_port.py` |
 | `textures.py` | Paints the textures, with `../paint.py` |
 | `marks/` | Artwork on the hull, see below |
 
     uv run --no-project --with numpy,scipy,pillow,resvg-py python textures.py OUT_DIR
 
-Then, in one Blender session (5.x) with `TEX_DIR` defined, run `../shapes.py`, `build.py` and
-`save(BLEND, GLB)`. The app loads the GLB as `ui/src/assets/crew_dragon_demo2/dragon.glb`. Before
+Then, in one Blender session (5.x) with `TEX_DIR` defined, run `../shapes.py`,
+`../docking_port.py`, `build.py` and `save(BLEND, GLB)`. The app loads the GLB as `ui/src/assets/crew_dragon_demo2/dragon.glb`. Before
 committing the `.blend`, clean it with `../scrub.py`: Blender writes your folder names into it.
 
 The capsule is 4 m wide, and 8.1 m long with its trunk and the nose cone shut, as SpaceX publishes. The rest was

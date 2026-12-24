@@ -129,6 +129,28 @@ def lathe(profile, seg=32, tile=(1, 1)):
     )
 
 
+def ring_of(r, x, a):
+    """For craft that lie along x: a place r from that axis, at angle a from +y towards +z."""
+    return (x, r * math.cos(a), r * math.sin(a))
+
+
+def surface(group, rows, cols, at, mat, tex, smooth_=True):
+    add(group, grid(rows, cols, at, tex, close=False), mat, smooth=smooth_)
+
+
+def turned(group, profile, mat, seg=96, tile=(8, 1), a0=0.0, a1=2 * math.pi):
+    """(x, radius) pairs turned about x. Listed from the back forwards, the outside faces out."""
+    n = len(profile) - 1
+    surface(
+        group, n, seg,
+        lambda i, j: ring_of(profile[i][1], profile[i][0], a0 + (a1 - a0) * j / seg), mat,
+        lambda i, j: (j / seg * tile[0], i / n * tile[1]),
+    )  # fmt: skip
+
+
+TO_X = Matrix(((0, 0, 1, 0), (0, 1, 0, 0), (-1, 0, 0, 0), (0, 0, 0, 1)))  # a lathe's z to x
+
+
 def along(a, b):
     """Takes +z at the origin to the line from a towards b."""
     a, b = Vector(a), Vector(b)

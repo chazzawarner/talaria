@@ -5,6 +5,8 @@ import { Arrow, Lander, Solid, Strut, upright } from './Lander'
 /** The models are megabytes, so each is fetched only when a run needs it. */
 const BlueGhost = lazy(() => import('./BlueGhost').then((m) => ({ default: m.BlueGhost })))
 const Dragon = lazy(() => import('./Dragon').then((m) => ({ default: m.Dragon })))
+const Orion = lazy(() => import('./Orion').then((m) => ({ default: m.Orion })))
+const StarshipWithPort = lazy(() => import('./Orion').then((m) => ({ default: m.StarshipWithPort })))
 const Starship = lazy(() => import('./Starship').then((m) => ({ default: m.Starship })))
 const StarshipInOrbit = lazy(() => import('./StarshipInOrbit').then((m) => ({ default: m.StarshipInOrbit })))
 const Station = lazy(() => import('./Dragon').then((m) => ({ default: m.Station })))
@@ -19,7 +21,7 @@ export function Craft({ craft, k }: { craft: Body; k: number }) {
 function Look({ shape: s, k, push }: { shape: Shape; k: number; push?: Push }) {
   if (s.kind === 'lander') return <Lander radius={s.radius} height={s.height} push={push} />
   if (s.kind === 'legged') return <Legged shape={s} stroke={s.stroke[k]} push={push} />
-  if (s.kind === 'model') return <Suspense>{s.model === 'blue_ghost' ? <BlueGhost shape={s} k={k} /> : s.model === 'crew_dragon' ? <Dragon shape={s} k={k} /> : s.model === 'starship' ? <Starship shape={s} k={k} /> : s.model === 'starship_in_orbit' ? <StarshipInOrbit shape={s} k={k} /> : <Station shape={s} />}</Suspense>
+  if (s.kind === 'model') return <Suspense>{s.model === 'blue_ghost' ? <BlueGhost shape={s} k={k} /> : s.model === 'crew_dragon' ? <Dragon shape={s} k={k} /> : s.model === 'starship' ? <Starship shape={s} k={k} /> : s.model === 'starship_in_orbit' ? <StarshipInOrbit shape={s} k={k} /> : s.model === 'orion' ? <Orion shape={s} k={k} /> : s.model === 'starship_with_port' ? <StarshipWithPort shape={s} k={k} /> : <Station shape={s} />}</Suspense>
   if (s.kind === 'port') return <Port shape={s} k={k} push={push} />
   return null
 }

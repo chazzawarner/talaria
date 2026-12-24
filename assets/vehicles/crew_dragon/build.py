@@ -1,11 +1,10 @@
-# ruff: noqa: F821, B023, E501 (shapes.py runs first in the same session; shapes are used at once)
+# ruff: noqa: F821, B023, E501 (shapes.py and docking_port.py run first in the same session; shapes are used at once)
 """Builds SpaceX's Crew Dragon in Blender, nose cone open, rigged and textured. See README.md.
 
 Metres; x out through the docking port, z towards the zenith once docked, y to the left. The docking
-plane is x = 0. Run shapes.py first. Moving parts are their own objects, each with its origin at its
+plane is x = 0. Run shapes.py and docking_port.py first. Moving parts are their own objects, each with its origin at its
 joint:
-  ring is the soft-capture ring, its face at its own x = 0, and drawn back it sits at x = 0;
-  strut_0..5 run from the docking tunnel to the ring, their ends in STRUTS;
+  ring and strut_0..5 are the docking port's, and docking_port.py describes them;
   nose_cone turns about its hinge, and is modelled shut.
 """
 
@@ -84,27 +83,6 @@ def skin(a, x):
     return (r + swell - valley) * (1 - s) + floor * s
 
 
-def ring_of(r, x, a):
-    return (x, r * math.cos(a), r * math.sin(a))
-
-
-def surface(group, rows, cols, at, mat, tex, smooth_=True):
-    add(group, grid(rows, cols, at, tex, close=False), mat, smooth=smooth_)
-
-
-def turned(group, profile, mat, seg=96, tile=(8, 1), a0=0.0, a1=2 * math.pi):
-    """(x, radius) pairs turned about x. Listed from the back forwards, the outside faces out."""
-    n = len(profile) - 1
-    surface(
-        group, n, seg,
-        lambda i, j: ring_of(profile[i][1], profile[i][0], a0 + (a1 - a0) * j / seg), mat,
-        lambda i, j: (j / seg * tile[0], i / n * tile[1]),
-    )  # fmt: skip
-
-
-TO_X = Matrix(((0, 0, 1, 0), (0, 1, 0, 0), (-1, 0, 0, 0), (0, 0, 0, 1)))  # a lathe's z to x
-
-
 # The capsule
 
 ROWS, STEP, COLS = 84, 64, 360  # the rows bend so that one runs along the lips
@@ -181,59 +159,7 @@ for k in range(48):  # fasteners round the bulkhead
     a = 2 * math.pi * (k + 0.5) / 48
     tube("body", ring_of(1.045, -0.355, a), ring_of(1.052, -0.343, a), 0.008, METAL, 6)
 
-# The docking adapter: a tunnel, its flange with hooks, and the hatch at the bottom.
-turned("body", [(-0.24, 0.80), (-0.05, 0.775), (-0.012, 0.765), (0.0, 0.752)], METAL, tile=(10, 1))
-turned("body", [(0.0, 0.752), (0.0, 0.70)], METAL, tile=(10, 1))
-turned("body", [(0.0, 0.70), (0.004, 0.695), (0.004, 0.683), (0.0, 0.678)], COPPER)
-turned("body", [(0.0, 0.678), (-0.01, 0.655), (-0.52, 0.63)], SILVER, tile=(8, 1))
-turned("body", [(-0.52, 0.63), (-0.53, 0.42), (-0.60, 0.40)], DARK)
-for k in range(24):
-    a = 2 * math.pi * k / 24
-    turn = Matrix.Rotation(a, 4, "X")
-    box(
-        "body",
-        turn @ Vector((-0.03, 0.795, 0)),
-        (0.075, 0.055, 0.075),
-        GOLD if k % 2 else DARK,
-        turn,
-    )
-    if k % 2:
-        box("body", turn @ Vector((0.006, 0.725, 0)), (0.016, 0.035, 0.055), DARK, turn, 0.002)
-for k in range(36):
-    turn = Matrix.Rotation(2 * math.pi * (k + 0.5) / 36, 4, "X")
-    m = lathe([(0.0, 0), (0.017, 0.0), (0.0, 0.05)], 4)
-    add(
-        "body",
-        m,
-        METAL,
-        turn @ Matrix.Translation((-0.09, 0.79, 0)) @ Matrix.Rotation(-math.pi / 2, 4, "X"),
-        smooth=False,
-    )
-for k in range(12):  # harness and boxes in the tunnel
-    turn = Matrix.Rotation(2 * math.pi * (k + 0.3) / 12, 4, "X")
-    box(
-        "body",
-        turn @ Vector((-0.30, 0.58, 0)),
-        (0.20, 0.06, rnd.uniform(0.08, 0.2)),
-        rnd.choice([DARK, METAL, GOLD, SILVER]),
-        turn,
-    )
-    pipe(
-        "body",
-        [
-            turn @ Vector(p)
-            for p in arc((-0.12, 0.62, -0.1), (-0.45, 0.60, 0.12), (0, -0.05, 0), 10)
-        ],
-        0.008,
-        WHITE,
-        6,
-    )
-turned("body", [(-0.60, 0.42), (-0.585, 0.40), (-0.575, 0.2), (-0.57, 0.0005)], WHITE, tile=(1, 1))
-box("body", (-0.55, 0, 0.24), (0.03, 0.34, 0.03), METAL)
-box("body", (-0.55, -0.22, -0.05), (0.03, 0.03, 0.3), DARK)
-tube("body", (-0.57, 0, 0), (-0.51, 0, 0), 0.075, DARK, 28)
-ball = lathe([(0.06 * math.sin(t), -0.06 * math.cos(t)) for t in np.linspace(0, math.pi, 14)], 28)
-add("body", ball, METAL, Matrix.Translation((-0.50, 0, 0)))
+docking_port()
 
 # The hinge, at the top.
 HINGE = Vector((-0.34, 0, 1.09))
@@ -242,52 +168,7 @@ for y in (-0.10, 0.10):
     box("body", (-0.27, y, 1.05), (0.12, 0.03, 0.18), METAL)
 tube("body", HINGE - Vector((0, 0.15, 0)), HINGE + Vector((0, 0.15, 0)), 0.028, METAL, 16)
 
-# The soft-capture ring, its face at x = 0. Three petals lean inwards.
-RING_R = 0.60
-turned("ring", [(-0.06, 0.575), (-0.06, 0.625), (-0.045, 0.632), (-0.004, 0.628), (0.0, 0.618), (0.0, 0.585), (-0.006, 0.575), (-0.06, 0.575)], METAL, tile=(10, 1))  # fmt: skip
-turned("ring", [(-0.052, 0.633), (-0.045, 0.637), (-0.03, 0.637), (-0.024, 0.632)], COPPER)
-for k in range(3):
-    mid = math.radians(90 + 120 * k)
-    n = 14
-    half = math.radians(27)
-
-    def petal(i, j, mid=mid, lift=0.0):
-        t = i / 8
-        a = mid + (2 * j / n - 1) * half * (1 - 0.62 * t)
-        r = 0.590 - 0.155 * t - lift
-        return ring_of(r, -0.005 + 0.215 * t, a)
-
-    uv = lambda i, j: (j / n, i / 8)  # noqa: E731
-    surface("ring", 8, n, petal, GOLD, uv)
-    surface("ring", 8, n, lambda i, j: petal(i, n - j, lift=0.014), GOLD, uv)
-    edge = (
-        [petal(i, 0) for i in range(9)]
-        + [petal(8, j) for j in range(1, n)]
-        + [petal(i, n) for i in range(8, -1, -1)]
-    )
-    pipe("ring", edge, 0.008, METAL, 6)
-    turn = Matrix.Rotation(mid, 4, "X")
-    box(
-        "ring",
-        turn @ Vector((0.09, 0.535, 0)),
-        (0.07, 0.02, 0.09),
-        DARK,
-        turn @ Matrix.Rotation(-0.62, 4, "Z"),
-    )
-    turn = Matrix.Rotation(mid + math.pi / 3, 4, "X")
-    box("ring", turn @ Vector((-0.03, 0.56, 0)), (0.05, 0.05, 0.13), DARK, turn)  # latch
-    box("ring", turn @ Vector((0.0, 0.585, 0)), (0.02, 0.03, 0.05), METAL, turn, 0.003)
-# Struts are one metre long along +x from their joint, and the app stretches them to the ring.
-STRUTS = [
-    (
-        ring_of(0.60, -0.42, math.radians(30 + 120 * (k // 2) + (26 if k % 2 else -26) + 60)),
-        ring_of(0.585, -0.05, math.radians(30 + 120 * (k // 2) + (7 if k % 2 else -7) + 60)),
-    )
-    for k in range(6)
-]
-for k in range(6):
-    m = lathe([(0.0, 0.0), (0.017, 0.0), (0.017, 1.0), (0.0, 1.0)], 14)
-    add(f"strut_{k}", m, METAL, TO_X.copy())
+soft_ring()
 
 # The nose cone, shut, about its hinge.
 cone = [
@@ -416,12 +297,7 @@ for part in made.values():
     part.parent = root
 made["nose_cone"].location = HINGE
 made["nose_cone"].rotation_euler = (0, math.radians(-115), 0)
-for k, (at, to) in enumerate(STRUTS):
-    way = Vector(to) - Vector(at)
-    s = made[f"strut_{k}"]
-    s.location, s.rotation_mode = at, "QUATERNION"
-    s.rotation_quaternion = Vector((1, 0, 0)).rotation_difference(way.normalized())
-    s.scale = (way.length, 1, 1)
+place_struts(made)
 result = {
     "triangles": sum(len(p.vertices) - 2 for o in made.values() for p in o.data.polygons),
     "struts": [[[round(v, 4) for v in p] for p in s] for s in STRUTS],

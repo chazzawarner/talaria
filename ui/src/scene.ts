@@ -16,7 +16,10 @@ export type Shape =
   | { kind: 'port'; radius: number; half: number; port: number; ring?: { radius: number; reach: number[]; latched: boolean[] } }
   /** Modelled craft about their centres of mass, with their moving parts at each row. `soles` are below it. */
   | { kind: 'model'; model: 'blue_ghost'; soles: number; stroke: number[][]; padTilt: number[][]; rcs: number[][]; main: number[] }
-  | { kind: 'model'; model: 'crew_dragon'; port: number; jets: Jet[]; firing: number[][]; ring: number[][]; tilt: number[][]; latched: number[]; hooked: number[] }
+  | ({ kind: 'model'; model: 'crew_dragon' } & Ringed)
+  | ({ kind: 'model'; model: 'orion' } & Ringed)
+  /** Starship with a docking port on its nose: x out of it, z out of its belly. */
+  | { kind: 'model'; model: 'starship_with_port'; port: P; jets: Jet[]; firing: number[][] }
   | { kind: 'model'; model: 'iss'; port: P }
   /** `low` is how far the bottom of its skirt is below the centre of mass. Flaps turn about `hinges` as they fold away from the belly; each engine swivels about x, then y. */
   | { kind: 'model'; model: 'starship'; low: number; hinges: P[]; folds: number[][]; pivots: P[]; swivel: number[][]; throttle: number[][] }
@@ -24,6 +27,8 @@ export type Shape =
    *  are in heights over the skirt. A tanker has `gear`: probes, and lines that reach across once `locked`. */
   | { kind: 'model'; model: 'starship_in_orbit'; low: number; port: number; connection: number; jets: Jet[]; firing: number[][]; tanks: Tank[]; kg: number[][]; middle: number[][]; flow: number[][]; gear?: { probes: number[][]; tilt: number[][]; latched: number[]; locked: number[] } }
   | { kind: 'point' }
+/** What carries the soft capture ring: x out of its port. */
+export type Ringed = { port: number; jets: Jet[]; firing: number[][]; ring: number[][]; tilt: number[][]; latched: number[]; hooked: number[] }
 /** An upright tank, and how much a metre of its liquid's depth weighs. */
 export type Tank = { bottom: number; top: number; radius: number; kgPerM: number }
 /** A thruster in body axes, and the way its exhaust goes. */
@@ -204,19 +209,27 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
     const path = vectors(r.telemetry, 'chaser_position_m') as P[] | undefined
     if (!path || !chaser || !target || !orbit) return
     const rows = <T,>(key: string) => (r.telemetry[key] as T[] | undefined) ?? []
-    const dragon: Look = chaser.visual === 'crew_dragon' ? {
-      shape: { kind: 'model', model: 'crew_dragon', port: chaser.port_m, jets: chaser.thrusters.layout, firing: rows('thruster_share'), ring: rows('ring_m'), tilt: rows('ring_tilt_deg'), latched: rows('latched'), hooked: rows('hooked') },
-      spine: [[-3.6, 0, 0], [chaser.port_m, 0, 0]], girth: 0.25, tall: 8.1, eye: [chaser.port_m, 0, 0],
-    } : UNSIZED
+    const ringed = (): Ringed => ({ port: chaser.port_m, jets: chaser.thrusters.layout, firing: rows('thruster_share'), ring: rows('ring_m'), tilt: rows('ring_tilt_deg'), latched: rows('latched'), hooked: rows('hooked') })
+    const [dragon, orion] = [chaser.visual === 'crew_dragon', chaser.visual === 'orion']
+    const comer: Look = dragon ? { shape: { kind: 'model', model: 'crew_dragon', ...ringed() }, spine: [[-3.6, 0, 0], [chaser.port_m, 0, 0]], girth: 0.25, tall: 8.1, eye: [chaser.port_m, 0, 0] }
+      : orion ? {
+        shape: { kind: 'model', model: 'orion', ...ringed() }, spine: [[-3.4, 0, 0], [chaser.port_m, 0, 0]], girth: 0.3, tall: 8.2, eye: [chaser.port_m, 0, 0], away: 3.4,
+        tag: 'Planned, Not Flown', tagNote: 'Artemis III is planned for 2027. Orion is drawn from photographs of earlier flights, with a docking port copied from Crew Dragon. Which way its thrusters point is chosen',
+      } : UNSIZED
     // Its modules, not the truss: the line has to be near what is under the pointer.
-    const station: Look = target.visual === 'iss' ? { shape: { kind: 'model', model: 'iss', port: target.port_m }, spine: [[-32, 0, 0], [target.port_m[0], 0, 0]], girth: 0.06, tall: 109 } : UNSIZED
-    const modelled = !dragon.tag
+    const goal: Look = target.visual === 'iss' ? { shape: { kind: 'model', model: 'iss', port: target.port_m }, spine: [[-32, 0, 0], [target.port_m[0], 0, 0]], girth: 0.06, tall: 109 }
+      : target.visual === 'starship' ? {
+        shape: { kind: 'model', model: 'starship_with_port', port: target.port_m, jets: target.thrusters?.layout ?? [], firing: rows('target_thruster_share') },
+        spine: [[target.port_m[0] - 52.6, 0, 0], target.port_m], girth: 0.09, tall: 52.6,
+        tag: 'Port Invented', tagNote: "NASA's pictures show an ordinary Starship with Orion at the tip of its nose. The port's size and place are guesses, and so are where the thrusters are and how strong",
+      } : UNSIZED
+    const modelled = dragon || orion
     const turning = Math.sqrt(orbit.mu_m3_s2 / orbit.radius_m ** 3)
     const met = r.results.contact_time_s ?? r.time.at(-1)!
     return {
       craft: [
-        { key: 'chaser', label: modelled ? 'Crew Dragon' : 'Chaser', path, turn: facing(r, 'chaser_quaternion'), ...dragon },
-        { key: 'target', label: station.tag ? 'Target' : 'Space Station', path: path.map((): P => [0, 0, 0]), turn: facing(r, 'target_quaternion'), ...station },
+        { key: 'chaser', label: dragon ? 'Crew Dragon' : orion ? 'Orion' : 'Chaser', path, turn: facing(r, 'chaser_quaternion'), ...comer },
+        { key: 'target', label: target.visual === 'iss' ? 'Space Station' : target.visual === 'starship' ? 'Starship' : 'Target', path: path.map((): P => [0, 0, 0]), turn: facing(r, 'target_quaternion'), ...goal },
       ],
       up: -1,
       site: Math.abs(orbit.mu_m3_s2 / 3.986e14 - 1) < 0.001 ? { name: 'earth_orbit', radius: 6371000, orbit: orbit.radius_m, round: r.time.map((t) => (t - met) * turning) } : undefined,
