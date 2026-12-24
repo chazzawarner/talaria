@@ -17,6 +17,7 @@ Source = Annotated[str, Field(pattern=r"^(published|measured|inferred|chosen)(: 
 
 
 def absent(value: object) -> bool:
+    """Fields added later are left out of records without them, so that old ones do not change."""
     return value is None
 
 

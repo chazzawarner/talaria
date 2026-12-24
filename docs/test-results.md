@@ -291,6 +291,44 @@ short, and a law 20% weak.
 comparisons with the real flight run each night. Of 12 more bugs planted in the lunar code, the short tests caught
 11 and missed engines that stop on one foot, not three. A test of the computer alone now catches it.
 
+## A thousand landings
+
+2026-12-24. `talaria campaign campaigns/mars_descent.yaml --runs 1000`: the nominal descent with noisy navigation, a new plan
+every 5 s, and the last 5 m straight down. Start, speed, engine and gravity vary, and so do the errors. All spreads are
+[chosen](open-questions.md), so these percentages describe this made-up case and no real lander.
+
+| | Value | 95% interval |
+|---|---|---|
+| Passed | 988 of 1000, 98.8% | 97.9% to 99.3% |
+| Miss, median | 1.17 m | 1.12 to 1.22 m |
+| Miss, 95% of runs below | 2.41 m | 2.26 to 2.54 m |
+| Touchdown speed, 95% of runs below | 0.83 m/s | 0.83 to 0.85 m/s |
+
+| Zone | Size | Runs inside |
+|---|---|---|
+| 50% | 2.39 by 2.25 m | 49.4% |
+| 95% | 4.98 by 4.68 m | 95.5% |
+| 99% | 6.18 by 5.81 m | 98.8% |
+
+The runs fill the zones about as they should, so misses are close to normally distributed.
+
+**Every failure is a weak engine.** All 12 hit the ground too fast, at 1.1 to 6.3 m/s against a limit of 1.
+
+| Engine's strength | Runs | Failed |
+|---|---|---|
+| Below 95% | 23 | 10 |
+| 95 to 95.5% | 54 | 2 |
+| Above 95.5% | 923 | 0 |
+
+Guidance keeps back 5% of the thrust range. A weaker engine uses all of that and the lander falls behind its plan. More
+reserve would cost propellant; [how much is right](open-questions.md) needs a real engine's spread.
+
+**Height error.** With 1 cm, 10 cm or 1 m of steady error in height, either way, it touches down at 0.70 m/s.
+
+**Guidance failing in flight.** Guidance that crashes, gives up, lies, or answers for another moment leaves the first plan flying,
+and the lander arrives. TLC checked every order of answers for the model of this. Five bugs planted in the model, and all of about
+17 planted in the code around it, were caught.
+
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 
 | Intervals | 50 | 100 | 200 | 400 | 800 |
@@ -308,4 +346,5 @@ Touchdown speed in m/s, limit 0.5. The two mismatches are 3% thrust and 1% gravi
 
 ## Not tested
 
-Noise, dispersions, replanning, other machines, real-time execution.
+Noise, dispersions and replanning for anything but descent; sensors that drift or drop out; real solver delays; other machines;
+real-time execution.

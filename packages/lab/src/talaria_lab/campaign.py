@@ -65,8 +65,8 @@ class Campaign(_Model):
     name: str = Field(pattern=r"^[a-z0-9_]+$")
     description: str = ""
     scenario: str = Field(description="Path relative to the campaign file")
-    runs: Annotated[int, Field(ge=1, le=100_000)]
-    seed: Annotated[int, Field(ge=0)] = 0
+    runs: Annotated[int, Field(ge=1, le=100_000)]  # how many times to fly it
+    seed: Annotated[int, Field(ge=0)] = 0  # the same seed gives the same runs
     # The campaign passes if the lower end of the interval on its pass rate is at least this.
     required_pass_rate: Annotated[float, Field(ge=0, lt=1)] | None = None
     vary: dict[str, Vary] = Field(

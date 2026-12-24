@@ -25,7 +25,7 @@ Linux waited until 2026-12-24. Shape: [architecture](architecture.md). Limits be
 
 1. **Run records and export** (done).
 2. **Ordinary testing of our own code** (done): [what every change must meet](verification.md).
-   `talaria verify`, Monte Carlo, TLA+ and Lean come later.
+   `talaria verify`, campaigns, TLA+ and Lean followed on 2026-12-24.
 3. **Basilisk as the real backend** (done), including what the spike left out: partial last ticks,
    propellant running out mid-tick, locating ground contact. Gate: within 1 mm and 1 mm/s of the
    analytic plant, commands replayed open loop. Measured: 1e-11 m.
@@ -35,9 +35,13 @@ Linux waited until 2026-12-24. Shape: [architecture](architecture.md). Limits be
 One at a time, each to its ["done means"](problems.md#done-means). All are done. The Rust
 library grows with them: each piece moves once, against Python.
 
-Landing gains replanning, seeded noise and dispersions along the way. Gates: 1 cm to 1 m of height
-error leaves touchdown under 1 m/s; a failed replan never leads to an expired command being flown,
-modelled in TLA+ before it is coded; 1000 seeded runs with every failure explained.
+Landing gained replanning, seeded noise and dispersions on 2026-12-24.
+
+| Gate | Status |
+|---|---|
+| 1 cm to 1 m of height error leaves touchdown under 1 m/s | Met |
+| A failed replan never leads to an expired command being flown, modelled in TLA+ first | Met, for every order of answers |
+| 1000 seeded runs with every failure explained | Met: 12 failures, all a weak engine |
 
 ## Alongside: the UI
 
@@ -47,4 +51,4 @@ the largest run opens within 1 s. It has replaced the Bevy viewer.
 
 ## Later
 
-The app on a real Linux desktop, booster recovery, hardware in the loop.
+Noise and feedback for landing with attitude and rendezvous, the app on a real Linux desktop, booster recovery, hardware in the loop.

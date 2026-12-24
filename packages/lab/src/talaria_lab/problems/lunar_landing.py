@@ -57,8 +57,8 @@ class Legs(_Model):
     joint_height_m: Positive  # of the ball joint above the sole
     pad_radius_m: Positive
     strut_top_m: tuple[Positive, Positive]  # offset along x and y, and height above the soles
-    crush_force_n: Positive
-    travel_m: Positive
+    crush_force_n: Positive  # along the strut
+    travel_m: Positive  # how far it can crush
     piston_mass_kg: Positive
     pad_mass_kg: Positive
 
@@ -87,8 +87,8 @@ class Lander(_Model):
 class Ground(_Model):
     """A plane through the target, fitted to measured terrain."""
 
-    rises_east: float
-    rises_north: float
+    rises_east: float  # metres up for each metre east
+    rises_north: float  # the same, north
     friction: Positive
 
     @property
@@ -101,8 +101,8 @@ class Place(_Model):
     name: str
     latitude_deg: Annotated[float, Field(ge=-90, le=90)]
     longitude_deg: float
-    radius_m: Positive
-    mu_m3_s2: Positive
+    radius_m: Positive  # of the ground there, from the Moon's centre
+    mu_m3_s2: Positive  # the Moon's gravitational parameter
 
     @property
     def site(self) -> Site:
@@ -113,17 +113,18 @@ class Start(_Model):
     """Over the ground track; it begins pointing its engines straight along the flight."""
 
     downrange_m: Positive  # west of the target, along the surface
-    altitude_m: Positive
+    altitude_m: Positive  # of the soles
     speed_m_s: Positive  # over the ground, level and eastwards
-    mass_kg: Positive
+    mass_kg: Positive  # propellant included
 
 
 class Truth(_Model):
     substeps: Annotated[int, Field(ge=1)] = 1  # per engine tick, in flight
+    # of the simulation, once the legs are in it
     contact_step_us: Annotated[int, Field(gt=0, le=5000)] = 1000
     contact_from_m: Positive = 2.0  # height of the soles where the legs come into the model
     settle_s: Positive = 8.0  # flown on after the engines stop
-    give_up_s: Positive = 1000.0
+    give_up_s: Positive = 1000.0  # ends the run if it has not landed
 
 
 class Reference(_Model):
@@ -141,10 +142,10 @@ class Reference(_Model):
 
 
 class Gates(_Model):
-    sink_rate_m_s: Positive
-    drift_m_s: Positive
-    miss_m: Positive
-    rest_tilt_deg: Positive
+    sink_rate_m_s: Positive  # fastest first touch, downwards
+    drift_m_s: Positive  # and sideways
+    miss_m: Positive  # from the last place it aimed for
+    rest_tilt_deg: Positive  # most lean at rest
     altitude_rms_m: Positive  # against the reference
     last_half_metre_s: Positive  # difference from the reference in the time it takes
 

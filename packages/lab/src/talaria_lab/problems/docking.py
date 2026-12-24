@@ -77,33 +77,34 @@ class Mechanism(_Model):
     ring_mass_kg: Positive = 50.0
     stiffness_n_m: Positive
     damping_n_s_m: NonNegative
-    travel_m: Positive
+    travel_m: Positive  # how far the ring can be pushed back
 
 
 class Limits(_Model):
     """Capture happens inside these. Defaults: IDSS Interface Definition Document, revision F,
     table 3.3.1.1-2."""
 
+    # least and most speed along the docking axis
     closing_m_s: tuple[NonNegative, Positive] = (0.05, 0.10)
-    lateral_m_s: Positive = 0.04
+    lateral_m_s: Positive = 0.04  # across it
     pitch_yaw_rate_deg_s: Positive = 0.20
     roll_rate_deg_s: Positive = 0.20
-    lateral_m: Positive = 0.10
+    lateral_m: Positive = 0.10  # most the ports may be off centre
     pitch_yaw_deg: Positive = 4.0
     roll_deg: Positive = 4.0
 
 
 class Start(_Model):
     range_m: Positive  # between the docking planes, ring extended
-    lateral_m: tuple[Finite, Finite] = (0.0, 0.0)
+    lateral_m: tuple[Finite, Finite] = (0.0, 0.0)  # how far off the docking axis, along y and z
     chaser_tilt_deg: Vec3 = (0.0, 0.0, 0.0)  # rotation vector
     target_rate_deg_s: Vec3 = (0.0, 0.0, 0.0)
 
 
 class Flight(_Model):
-    period_ms: Annotated[int, Field(gt=0)] = 100
-    contact_speed_m_s: Positive
-    far_speed_m_s: Positive = 0.3
+    period_ms: Annotated[int, Field(gt=0)] = 100  # time between commands
+    contact_speed_m_s: Positive  # to touch at
+    far_speed_m_s: Positive = 0.3  # most, further away
     bandwidth_rad_s: Positive = 0.3
     # What a real sensor would get wrong: where the port is, and which way it faces.
     aim_error_m: tuple[Finite, Finite] = (0.0, 0.0)
@@ -111,9 +112,9 @@ class Flight(_Model):
 
 
 class Truth(_Model):
-    step_us: Annotated[int, Field(gt=0, le=10_000)] = 5000
+    step_us: Annotated[int, Field(gt=0, le=10_000)] = 5000  # of the simulation
     settle_s: Positive = 60.0  # flown on after first contact
-    give_up_s: Positive = 300.0
+    give_up_s: Positive = 300.0  # ends the run if they have not touched
 
 
 class Scenario(ScenarioBase):

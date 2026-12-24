@@ -51,7 +51,7 @@ class Orbit(_Model):
     """The target's: a circle in the X-Y plane of ICRF, starting on +X and heading for +Y."""
 
     center_name: Literal["EARTH"]
-    mu_m3_s2: Positive
+    mu_m3_s2: Positive  # the planet's gravitational parameter
     radius_m: Positive
 
     @property
@@ -65,13 +65,13 @@ class Relative(_Model):
 
 
 class Guidance(_Model):
-    algorithm: str = "hcw"
-    config: dict[str, Any] = {}
+    algorithm: str = "hcw"  # the name of an installed algorithm
+    config: dict[str, Any] = {}  # options for that algorithm, by name
 
 
 class Truth(_Model):
-    burn_scale: Positive = 1.0
-    step_ms: Annotated[int, Field(gt=0, le=10_000)] = 1000
+    burn_scale: Positive = 1.0  # what each burn really gives, as a share of what is asked
+    step_ms: Annotated[int, Field(gt=0, le=10_000)] = 1000  # of the simulation
 
 
 class Gates(_Model):
@@ -85,6 +85,7 @@ class Scenario(ScenarioBase):
     orbit: Orbit
     initial: Relative
     final: Relative = Relative()
+    # time allowed, in turns of the target's orbit
     duration_orbits: Annotated[float, Field(gt=0, le=100)]
     guidance: Guidance = Guidance()
     truth: Truth = Truth()

@@ -1,0 +1,16 @@
+[project]
+name = "least-effort"
+version = "0.1.0"
+description = "Example guidance for Talaria: the gentlest thrust that arrives."
+requires-python = ">=3.13"
+dependencies = ["talaria-contracts", "numpy>=2"]
+
+[project.entry-points."talaria.guidance"]
+least_effort = "least_effort:LeastEffort"
+
+[tool.uv.sources]
+talaria-contracts = { path = "../../packages/contracts", editable = true }
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

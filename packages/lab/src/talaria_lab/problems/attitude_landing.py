@@ -55,7 +55,7 @@ class Engine(_Model):
     min_thrust_n: Positive
     max_thrust_n: Positive
     isp_s: Positive
-    max_gimbal_deg: Annotated[float, Field(gt=0, lt=90)]
+    max_gimbal_deg: Annotated[float, Field(gt=0, lt=90)]  # how far it swings from the body's axis
     below_centre_m: Positive  # from the centre of mass down to where the thrust acts
 
     @model_validator(mode="after")
@@ -81,9 +81,10 @@ class Lander(_Model):
 
 
 class Limits(_Model):
+    # stay inside a cone above the target, this far from vertical
     glide_slope_half_angle_deg: Annotated[float, Field(gt=0, lt=90)] | None = None
-    max_tilt_deg: Annotated[float, Field(gt=0, lt=180)] | None = None
-    max_rate_deg_s: Positive | None = None
+    max_tilt_deg: Annotated[float, Field(gt=0, lt=180)] | None = None  # of the body, from upright
+    max_rate_deg_s: Positive | None = None  # fastest it may turn
 
 
 class Start(_Model):
@@ -99,15 +100,15 @@ class Target(_Model):
 
 
 class Guidance(_Model):
-    algorithm: str = "scvx"
-    config: dict[str, Any] = {}
+    algorithm: str = "scvx"  # the name of an installed algorithm
+    config: dict[str, Any] = {}  # options for that algorithm, by name
     gravity_m_s2: Gravity  # what guidance believes, not what the plant does
 
 
 class Truth(_Model):
     gravity_m_s2: Gravity
-    thrust_scale: Positive = 1.0
-    step_ms: Annotated[int, Field(gt=0, le=100)] = 1
+    thrust_scale: Positive = 1.0  # what the engine really gives, as a share of what is asked
+    step_ms: Annotated[int, Field(gt=0, le=100)] = 1  # of the simulation
 
 
 class Gates(_Model):

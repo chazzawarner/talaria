@@ -12,9 +12,27 @@ In force since 2026-12-23, for every change:
 - **New checks and safety rules are tried against a planted bug.** Coverage shows that code ran, not
   that a test would notice it being wrong.
 
-That is the whole requirement for now. Everything below is direction, not current work.
+That is what every change must meet.
 
-## Later: the full framework
+## Now: gathering evidence on any run
+
+`talaria verify` takes any scenario or recorded run and answers four questions. It says "not run", with the reason, for
+whatever does not apply.
+
+| Question | How | Applies to |
+|---|---|---|
+| Does every limit hold, in the plan and the flight? | Our own checks | Every problem |
+| With this scenario's timing, can any order of late, bad or lost answers make it fly the wrong plan? | TLA+ | Any that plans again in flight |
+| Did this run do only what that model allows? | TLA+ | The same |
+| Is the plan safe at **every instant**, not just where we looked? | Lean, in exact fractions | Descents with steady thrust between points |
+
+Beside it, `talaria campaign` says how often a scenario works. And when guidance says "infeasible", it can hand over a proof
+that any answer would contradict itself, which each run checks by plain arithmetic. [formal/](../formal/README.md) says what
+these tools do and do not show.
+
+## The full framework
+
+Some of this is built and some is direction. [What is left](#what-is-left) lists the rest.
 
 Two separate questions, with separate evidence:
 
@@ -35,9 +53,9 @@ its checks, so nobody noticed that Talaria flew such plans anyway. Guidance writ
 | Scenario to problem | The problem posed is the one written: units, frame, reserve, target | Types, and tests over generated scenarios |
 | Problem to guidance | Guidance cannot see the vehicle file or true physics | Import tests; change only the plant and require an identical plan |
 | Guidance to flight | Only a plan that passed every check is flown | Lying guidance, late guidance, crashing guidance |
-| Command to physics | No command is applied outside its valid time | Tests now; **TLA+** once replanning exists |
+| Command to physics | No command is applied outside its valid time | Tests, and **TLA+** for replanning |
 | Physics to checks | A silent fault is caught | Known faults: no gravity, wrong mass flow, thrust 3% high |
-| Whole run | Ends in exactly one outcome; "pass" only if every check ran and passed | **TLA+**, plus the tests above |
+| Whole run | Ends in exactly one outcome; "pass" only if every check ran and passed | Tests above; **TLA+** could cover it |
 | Record | Holds what was flown; replay agrees; tampering shows | Replay and tamper tests |
 
 Any new guidance or physics plugin must pass one shared set of tests before it is accepted.
@@ -59,10 +77,10 @@ Any new guidance or physics plugin must pass one shared set of tests before it i
 | **TLA+** | That no ordering of events, within stated bounds, breaks a rule | Anything about numbers or physics, or that the code matches the model |
 | **Lean** | That a mathematical statement is true | That our code implements it, that rounding is harmless, or that the model fits reality |
 
-**TLA+ is mostly for A.** Today the flight loop does one thing at a time, so tests cover its orderings.
-That ends with replanning: a solver still running while old commands expire, an answer arriving for
-a state long past, a failure mid-swap. Write the model *before* that code. Rules to check: one active
-plan; no expired command; no late plan accepted for the wrong state; every run ends.
+**TLA+ is mostly for A.** While the flight loop did one thing at a time, tests covered its orderings. Replanning ended
+that: a solver still running while old commands expire, an answer arriving for a state long past, a failure mid-swap. The
+[model](../formal/tla/Replanning.tla) was written before that code. It checks that there is one active plan, no expired command
+and no late plan accepted for the wrong state, and that every run ends.
 
 It returns in B where a vehicle has modes: touchdown (when may the engine be cut?) and docking
 (approach, hold, abort, latch). Mars Polar Lander was most probably lost to exactly this kind of
@@ -76,12 +94,11 @@ fault: a false touchdown signal, remembered from leg deployment, shut its engine
 3. The glide slope holds between nodes if the three control points satisfy it.
 4. Checking thrust at one end of an interval covers the whole interval.
 
-They are short, and written out by hand today. Proving that the relaxation itself is lossless is a
+All four are [proved](../formal/proofs/TalariaProofs), and a checker built on the last two reads real plans. Proving that the relaxation itself is lossless is a
 research project. We measure its gap on every run instead.
 
-**Cheaper than either: check the solver's certificates.** With each answer Clarabel returns numbers
-that prove it, optimal or infeasible. Checking them ourselves gives evidence for every run, not just
-the theory. "Infeasible" is the one status we still take on trust, so this comes first.
+**Cheaper than either: check the solver's certificates.** With "infeasible" Clarabel returns numbers that prove it. We
+check them ourselves, exponential cones included, in every run that gets that answer. Those for "optimal" are not checked.
 
 Neither tool replaces the numerical steps. No proof would have caught Basilisk discarding gravity.
 
@@ -94,13 +111,14 @@ Neither tool replaces the numerical steps. No proof would have caught Basilisk d
 5. **Say what was not tested.** Results are pass, fail, blocked or not run.
 6. **A model or proof names the code it describes,** and is revisited when that code changes.
 
-### What to build, in order, when we get there
+### What is left
 
-1. `talaria verify --self` for A: misbehaving plugins and known faults, each of which must be caught.
-2. `talaria verify <problem>` for B: steps 1 to 4 in one evidence table, with anything not run.
-3. Our own check of the solver's certificates.
-4. The TLA+ model of a run with replanning, before replanning is written.
-5. The four Lean proofs. Useful, but nothing waits on them.
+1. `talaria verify --self` for A: misbehaving plugins and known faults, each of which must be caught. Tests do this today, but
+   nobody can point them at a plugin of their own.
+2. Steps 1 and 3 of B in the evidence table: `verify` does not yet say which outside results a problem was compared with.
+3. Certificates of optimality.
+4. Models for vehicles with modes: touchdown and docking.
+5. A checker for plans with attitude, whose equations have no exact solution between points.
 
 A problem is done when B has evidence for all five steps and A passes on the same commit.
 

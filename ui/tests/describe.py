@@ -18,7 +18,8 @@ for file in sorted((HERE / "fixtures").glob("*.json")):
     # Some of these runs are older than `sources`, so those are taken from the file each came from.
     for part, found in inputs.items():
         name = found["name"] if part == "scenario" else found["id"]
-        for origin in [*ROOT.glob(f"scenarios/{name}.yaml"), *ROOT.glob(f"assets/vehicles/{name}.yaml")]:
+        folder = "scenarios" if part == "scenario" else "assets/vehicles"
+        for origin in ROOT.glob(f"{folder}/{name}.yaml"):
             found.setdefault("sources", yaml.safe_load(origin.read_text()).get("sources", {}))
     said.setdefault(d["scenario"]["schema"], describe(inputs))
 for schema, description in said.items():

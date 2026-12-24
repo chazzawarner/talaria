@@ -40,7 +40,8 @@ function Axes({ x, y, xs, ys, w, h, across, up }: { x: (v: number) => number; y?
 /** Where each run came down, and ellipses the next should fall in. */
 function Landings({ campaign: c, busy }: { campaign: Record; busy: boolean }) {
   const [over, setOver] = useState<{ run: Member; x: number; y: number }>()
-  const landed = c.runs.filter((r) => r.landing)
+  // Failures last, so that no pass is drawn over one.
+  const landed = c.runs.filter((r) => r.landing).sort((a, b) => Number(b.passed) - Number(a.passed))
   const zone = c.zone
   const reach = useMemo(() => {
     const far = zone?.ellipses.at(-1)?.semi_axes_m[0] ?? 0

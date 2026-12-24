@@ -29,7 +29,9 @@ independent simulation, checks every limit and records the result. The physics i
   out again, between the solver's points as well as at them.
 - **Runs repeat.** Each one records its inputs, versions, telemetry and checks. `talaria replay` flies it
   again and compares every value.
-- **Guidance is a plugin.** Bring your own algorithm and judge it on the same problems.
+- **Guidance is a plugin.** [Bring your own algorithm](docs/make-your-own.md) and judge it on the same problems.
+- **One flight is luck.** `talaria campaign` flies a scenario hundreds of times with its numbers varied, and reports how
+  often it works, with intervals and a landing zone.
 - **No window needed.** A desktop app shows recorded runs; everything works without it.
 
 <picture>
@@ -38,7 +40,7 @@ independent simulation, checks every limit and records the result. The physics i
 </picture>
 
 > [!NOTE]
-> This is research code, mostly on made-up vehicles, with perfect navigation and no atmosphere. It says nothing
+> This is research code, mostly on made-up vehicles, with perfect navigation unless asked otherwise and no atmosphere. It says nothing
 > about whether anything is ready to fly.
 
 ## Problems
@@ -62,6 +64,23 @@ Each is checked against something we did not produce:
 [Results](docs/test-results.md) has the numbers and their caveats. Some of the 2018 paper's inputs are not
 printed and had to be inferred, so part of that match is by construction.
 
+## How often it works
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/campaign-dark.png">
+  <img src="docs/images/campaign-light.png" alt="A campaign of 1000 landings: where each came down, zones holding 50, 95 and 99 percent, the pass rate with its interval, and the failures">
+</picture>
+
+A thousand descents with noisy navigation, planning again in flight, from varied starts, with an engine and gravity that are not
+quite as expected: 98.8% land inside their limits (95% interval 97.9% to 99.3%). All 12 failures have an engine at least 4.7%
+weak, against a reserve of 5%. The errors are [chosen, not measured](docs/test-results.md#a-thousand-landings).
+
+## Understand a run
+
+| | |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/problem-dark.png"><img src="docs/images/problem-light.png" alt="The Problem view: equations of landing with attitude, with this run's numbers"></picture><br>**Problem:** what is being solved, with its numbers | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/craft-dark.png"><img src="docs/images/craft-light.png" alt="The Craft view: the Blue Ghost lander with each number marked published, measured or chosen"></picture><br>**Craft:** what flies, and where each number came from |
+
 ## Quick start
 
 You need macOS or Linux, [uv](https://docs.astral.sh/uv/), Rust 1.95 or newer and a C++20 compiler. The first
@@ -73,10 +92,16 @@ uv sync --all-groups
 uv run talaria run scenarios/mars_touchdown.yaml     # plan, fly, check, record
 uv run talaria replay runs/<run>                     # fly it again and compare
 uv run talaria export runs/* --out results.zip       # everything, in open formats
+uv run talaria describe scenarios/docking.yaml       # the problem's equations, with its numbers
+uv run talaria campaign campaigns/mars_descent.yaml  # fly it 200 times, varied
+uv run talaria verify scenarios/mars_descent.yaml    # all the evidence, formal checks included
 ```
 
 `run` exits 0 only if every check passes, 1 if the plan or the flight failed, and 2 for bad input. There
-are 14 [scenarios](scenarios); three are meant to fail.
+are 15 [scenarios](scenarios); three are meant to fail.
+
+`verify` uses two optional tools, a model checker and a proof checker. `talaria verify --setup` fetches them, about 600 MB, into
+`~/.cache/talaria`. Without them it says which checks were not run. [More](formal/README.md)
 
 To see runs in the desktop app, which needs [Node](https://nodejs.org) and has only been used on macOS:
 
@@ -117,7 +142,9 @@ summary. An export adds a readable report and CSV files.
 | `packages/dsouza` | Closed-form guidance for landing |
 | `packages/basilisk` | Basilisk's dynamics, as a Rust crate and a Python module |
 | `ui` | The desktop app for recorded runs |
-| `scenarios`, `assets/vehicles` | What to fly |
+| `scenarios`, `assets/vehicles`, `campaigns` | What to fly |
+| `examples` | A craft, a scenario and an algorithm to copy |
+| `formal` | The model and the proofs behind `talaria verify` |
 | `assets/sites` | Real landing places |
 
 Guidance packages never import the lab or a simulator. They plug in through entry points:
@@ -126,6 +153,7 @@ Guidance packages never import the lab or a simulator. They plug in through entr
 ## Documents
 
 - **Start here:** [Problems](docs/problems.md), [Architecture](docs/architecture.md), [Frames](docs/frames.md)
+- **Build on it:** [Make your own](docs/make-your-own.md), [Interfaces](docs/interfaces.md), [Input fields](docs/scenario-fields.md)
 - **Evidence:** [Results](docs/test-results.md), [How it is verified](docs/verification.md), [Mathematics](docs/math/pdg.md)
 
 ## Development

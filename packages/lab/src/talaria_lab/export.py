@@ -136,6 +136,17 @@ Settings:
 """
 
 
+def _navigation(scenario: dict[str, Any]) -> str:
+    errors = scenario.get("navigation")
+    if not errors:
+        return "ideal navigation"
+    parts = (
+        f"{errors[kind]['position_m']:g} m and {errors[kind]['velocity_m_s']:g} m/s {how}"
+        for kind, how in (("noise", "drawn for every reading"), ("bias", "kept all flight"))
+    )
+    return f"navigation with errors along each axis of (one standard deviation) {', '.join(parts)}"
+
+
 def _report(run: dict[str, Any], manifest: dict[str, Any]) -> str:
     scenario, vehicle, guidance = run["scenario"], run["vehicle"], run["guidance"]
     backend, diagnostics = run["backend"], guidance["diagnostics"]
@@ -166,8 +177,8 @@ Settings:
 
 {_settings(backend)}
 
-Guidance predicted with gravity {scenario["guidance"]["gravity_m_s2"]} m/s^2 and saw ideal
-navigation. Commands were issued every {scenario["control"]["period_ms"]} ms.
+Guidance predicted with gravity {scenario["guidance"]["gravity_m_s2"]} m/s^2 and saw
+{_navigation(scenario)}. Commands were issued every {scenario["control"]["period_ms"]} ms.
 
 ## Checks
 

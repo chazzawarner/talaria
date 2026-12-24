@@ -11,15 +11,15 @@
    (paper case, 40 intervals, 400 kg). It is reported as a numerical failure, which is safe but
    less informative.
 
-5. "Infeasible" is taken on the solver's word: the one status we do not check. Clarabel returns a
-   certificate with it. Can we check that ourselves, exponential cones included?
+5. Answered: "infeasible" comes with a certificate, and every run checks it, exponential cones included.
 
 **Flight behaviour**
 
-6. What should the terminal phase be? A plan that ends at zero height and speed has no tolerance
-   for height error. Options: end above the surface with a slow constant descent, or replan late.
-7. What is the safe action when a replan fails mid-flight? Needed before fault tests.
-8. How much thrust reserve is enough? 5% was chosen, not derived. Dispersions should set it.
+6. Answered: plan to a point above the ground, then come straight down at a steady speed. From 5 m at 0.7 m/s, a metre of error
+   in height still touches down under 1 m/s.
+7. Answered: keep flying the plan it has. What if that plan is itself no longer safe, after a real fault?
+8. How much thrust reserve is enough? The 5% chosen covers an engine about 5% weak: in
+   [1000 landings](test-results.md#a-thousand-landings) every failure had one at least 4.7% weak. How weak can a real one be?
 9. Attitude lag is ignored, and thrust direction can jump at a switch. How much does a rate limit
    cost?
 
@@ -73,3 +73,12 @@
 30. After a gentle landing the legs crush only 3 to 6 mm, and halving the step then moves the deepest crush by
     about its limit of 1%, or 0.04 mm. In 24 short landings on different slopes and at different masses, 7 went
     over it, by up to 2.6 times. Should the limit have a floor in millimetres, or the contact step be shorter?
+
+**Navigation and campaigns**
+
+31. When is a node-graph editor worth building? When a scenario has parts to connect, not just values to set: a choice of sensors
+    feeding a choice of estimators, or phases that lead to different phases. Two problems needing that would settle it.
+32. The noise (0.2 m, 0.05 m/s), bias (1 m, 0.02 m/s) and spreads in `mars_descent_noisy` and its campaign are chosen. What would a real
+    radar and inertial unit give? Every percentage a campaign reports depends on them.
+33. Noise is independent from one reading to the next. Real sensors drift, and drop out.
+34. Only descents can have navigation errors. The other problems see the truth.

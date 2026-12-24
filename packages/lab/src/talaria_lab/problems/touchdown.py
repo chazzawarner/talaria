@@ -50,7 +50,7 @@ class Legs(_Model):
     footprint_radius_m: Positive  # from the lander's axis to each foot
     stiffness_n_m: Positive
     damping_n_s_m: NonNegative
-    travel_m: Positive
+    travel_m: Positive  # how far a leg can shorten
     foot_mass_kg: Positive = 10.0
     foot_radius_m: Positive = 0.15
 
@@ -64,7 +64,7 @@ class Lander(_Model):
     legs: Legs
     max_thrust_n: Positive
     engine_lag_s: Positive  # first-order
-    max_torque_n_m: NonNegative
+    max_torque_n_m: NonNegative  # about each axis, to hold attitude
 
     @model_validator(mode="after")
     def _fits(self) -> Self:
@@ -88,21 +88,21 @@ class Start(_Model):
 
 
 class Flight(_Model):
-    period_ms: Annotated[int, Field(gt=0)] = 10
-    descent_speed_m_s: Positive
-    speed_gain_per_s: Positive = 2.0
+    period_ms: Annotated[int, Field(gt=0)] = 10  # time between commands
+    descent_speed_m_s: Positive  # held until contact
+    speed_gain_per_s: Positive = 2.0  # how hard it corrects its speed
     attitude_bandwidth_rad_s: Positive = 2.0
 
 
 class Truth(_Model):
     gravity_m_s2: Gravity
-    step_us: Annotated[int, Field(gt=0, le=5000)] = 1000
+    step_us: Annotated[int, Field(gt=0, le=5000)] = 1000  # of the simulation
     settle_s: Positive = 10.0  # flown on after first contact
-    give_up_s: Positive = 60.0
+    give_up_s: Positive = 60.0  # ends the run if nothing has touched
 
 
 class Gates(_Model):
-    rest_tilt_deg: Positive = 10.0
+    rest_tilt_deg: Positive = 10.0  # most lean at rest, from the slope, that still passes
 
 
 class Scenario(ScenarioBase):

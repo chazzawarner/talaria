@@ -56,7 +56,8 @@ under 1 g. The two together show how much the approximation can cost: at most 0.
 demo and paper cases. `paper` is the published form: one pass, tangent above, quadratic Taylor
 below, expanded about the full-thrust mass history.
 
-The bracket is a statement about the discretised problem, not the continuous one.
+Lean proves both bounds, in [`Bounds.lean`](../../formal/proofs/TalariaProofs/Bounds.lean). The bracket is a statement about
+the discretised problem, not the continuous one.
 
 ## Discretisation
 
@@ -73,6 +74,8 @@ Constraints hold for all time, not only at nodes:
 - *Glide slope.* $r(t)$ is a quadratic Bézier curve with control points $r_k$, $r_k + h v_k/2$ and
   $r_{k+1}$, where $h$ is the interval. A cone containing all three contains the arc. This is
   slightly conservative.
+
+Lean proves the thrust and glide-slope rules, in [`Sound.lean`](../../formal/proofs/TalariaProofs/Sound.lean).
 
 Scaling: length $\lVert r(0) - r_{\text{target}} \rVert$, acceleration $\lVert g \rVert$, mass $m_0$.
 

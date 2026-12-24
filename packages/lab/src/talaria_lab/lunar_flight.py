@@ -66,10 +66,11 @@ class Phase(_Model):
     """Fly to a place and velocity by D'Souza's law, in a set time or the one that costs least."""
 
     name: Annotated[str, Field(pattern=r"^[a-z_]+$")]
-    main_engine: bool
+    main_engine: bool  # whether it burns as well as the small ones
     target_m: Vec3  # east and north over the ground, and the height of the soles
     velocity_m_s: Vec3
-    duration_s: Positive | None = None
+    duration_s: Positive | None = None  # how long to take; give this or the next
+    # price of time against effort, which then sets how long
     time_weight_m2_s4: Positive | None = None
     retargets: tuple[Retarget, ...] = ()
 
@@ -86,9 +87,9 @@ class Landing(_Model):
     touchdown_speed_m_s: Positive  # what it would reach at the ground
     speed_gain_per_s: Positive
     position_bandwidth_rad_s: Positive
-    max_lean_deg: Positive
+    max_lean_deg: Positive  # to steer sideways
     weight_held: Annotated[float, Field(ge=0, lt=1)]  # share, from then until engines off
-    feet_to_stop: Annotated[int, Field(ge=1, le=4)]
+    feet_to_stop: Annotated[int, Field(ge=1, le=4)]  # how many must touch before the engines stop
     confirm_s: NonNegative  # from when that many have touched to engines off
 
     @model_validator(mode="after")

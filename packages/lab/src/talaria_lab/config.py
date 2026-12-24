@@ -43,9 +43,9 @@ class Engine(_Model):
     """One engine producing thrust in any direction instantly. Not a real engine."""
 
     type: Literal["ideal_thrust_vector"]
-    min_thrust_n: NonNegative
+    min_thrust_n: NonNegative  # it cannot burn below this, or be turned off
     max_thrust_n: Positive
-    isp_s: Positive
+    isp_s: Positive  # specific impulse
 
     @model_validator(mode="after")
     def _ordered(self) -> Self:
@@ -63,10 +63,10 @@ class Visual(_Model):
 
 class Vehicle(_Model, Sourced):
     schema_: Literal["talaria.vehicle/1"] = Field(alias="schema")
-    id: str
-    fidelity: Literal["point_mass"]
+    id: str  # a name for it
+    fidelity: Literal["point_mass"]  # only its mass and engine matter: it has no attitude
     dry_mass_kg: Positive
-    initial_propellant_kg: Positive
+    initial_propellant_kg: Positive  # on board at the start
     engine: Engine
     visual: Visual = Visual()
 
@@ -81,16 +81,19 @@ class Kinematics(_Model):
 
 
 class Constraints(_Model):
+    # stay inside a cone above the target, this far from vertical
     glide_slope_half_angle_deg: Annotated[float, Field(gt=0, lt=90)] | None = None
-    max_speed_m_s: Positive | None = None
+    max_speed_m_s: Positive | None = None  # in any direction
+    # of the thrust, from straight up
     max_tilt_deg: Annotated[float, Field(gt=0, le=180)] | None = None
 
 
 class FixedTime(_Model):
-    fixed_s: Positive
+    fixed_s: Positive  # arrive exactly this long after the start
 
 
 class SearchTime(_Model):
+    # look between these for the time that needs least propellant
     search_s: tuple[Positive, Positive]
 
     @model_validator(mode="after")
@@ -101,30 +104,30 @@ class SearchTime(_Model):
 
 
 class Guidance(_Model):
-    algorithm: str
-    config: dict[str, Any] = {}
+    algorithm: str  # the name of an installed guidance algorithm
+    config: dict[str, Any] = {}  # options for that algorithm, by name
     gravity_m_s2: Gravity  # what the prediction model believes, not what the plant does
     # Share of the engine's thrust range kept back from guidance at each end, for tracking.
     thrust_reserve_fraction: Annotated[float, Field(ge=0, lt=0.5)] = 0.0
 
 
 class Control(_Model):
-    period_ms: Annotated[int, Field(gt=0)] = 20
-    # Sized for ideal navigation and instant thrust steering; attitude lag would forbid it.
-    # 0 disables feedback.
+    period_ms: Annotated[int, Field(gt=0)] = 20  # time between commands
+    # How hard tracking corrects; 0 disables feedback. Sized for ideal navigation and instant
+    # thrust steering; attitude lag would forbid it.
     bandwidth_rad_s: NonNegative = 1.5
 
 
 class Truth(_Model):
-    # `analytic` is our own small plant, kept to cross-check Basilisk.
+    # Which simulation flies it. `analytic` is our own small plant, kept to cross-check Basilisk.
     backend: Literal["basilisk", "analytic"] = "basilisk"
-    gravity_m_s2: Gravity
-    thrust_scale: Positive = 1.0
+    gravity_m_s2: Gravity  # what really pulls; make it differ from guidance's to test robustness
+    thrust_scale: Positive = 1.0  # what the engine really gives, as a share of what is asked
 
 
 class Gates(_Model):
-    terminal_position_m: Positive = 1.0
-    terminal_speed_m_s: Positive = 0.5
+    terminal_position_m: Positive = 1.0  # largest miss that still passes
+    terminal_speed_m_s: Positive = 0.5  # largest error in final velocity that still passes
 
 
 class Spread(_Model):
@@ -137,7 +140,7 @@ class Spread(_Model):
 class Navigation(_Model):
     """How far flight software is from the truth. Left out, it knows the truth exactly."""
 
-    seed: Annotated[int, Field(ge=0)] = 0
+    seed: Annotated[int, Field(ge=0)] = 0  # the same seed gives the same errors
     noise: Spread = Spread()  # drawn afresh for every reading
     bias: Spread = Spread()  # drawn once, and kept for the whole flight
 
@@ -145,19 +148,19 @@ class Navigation(_Model):
 class Replanning(_Model):
     """Plan again in flight, from wherever navigation says the lander is."""
 
-    every_s: Positive
+    every_s: Positive  # time between requests; a whole number of control periods
     # The new plan starts this long after it is asked for. A later answer is thrown away.
     lead_s: Positive = 0.5
     # How long the solver is taken to need. Stated, not measured, so that a run repeats.
     solve_s: NonNegative = 0.2
-    min_to_go_s: Positive = 5.0
+    min_to_go_s: Positive = 5.0  # ask for no new plan closer to the end than this
 
 
 class FinalDescent(_Model):
     """Plan to a point above the target, then come straight down until the ground is met."""
 
-    height_m: Positive
-    speed_m_s: Positive
+    height_m: Positive  # of that point above the target
+    speed_m_s: Positive  # downwards, from there to the ground
 
 
 class Scenario(_Model, Sourced):
@@ -166,15 +169,14 @@ class Scenario(_Model, Sourced):
     description: str = ""
     frame: Literal["mars_local_enu"]
     vehicle: str = Field(description="Path relative to the scenario file")
-    initial: Kinematics
-    target: Kinematics
-    constraints: Constraints = Constraints()
-    final_time: FixedTime | SearchTime
-    guidance: Guidance
-    control: Control = Control()
-    truth: Truth
-    gates: Gates = Gates()
-    # Each is left out of records that do not use it.
+    initial: Kinematics  # where it starts, in the scenario's frame
+    target: Kinematics  # where it should arrive, and how fast; usually zero
+    constraints: Constraints = Constraints()  # limits on the path; one left out does not apply
+    final_time: FixedTime | SearchTime  # one of the two
+    guidance: Guidance  # who plans, and what they believe
+    control: Control = Control()  # how the plan is followed
+    truth: Truth  # what guidance is not told
+    gates: Gates = Gates()  # what counts as success
     navigation: Navigation | None = Field(default=None, exclude_if=absent)
     replanning: Replanning | None = Field(default=None, exclude_if=absent)
     final_descent: FinalDescent | None = Field(default=None, exclude_if=absent)
