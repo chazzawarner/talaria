@@ -1,7 +1,7 @@
 # Talaria
 
 A library for posing, running and checking spacecraft guidance problems. So far: Mars powered
-descent, and touchdown on legs. Physics comes from
+descent, touchdown on legs, and docking. Physics comes from
 [Basilisk](https://github.com/AVSLab/basilisk), called directly from Rust. Next:
 [more problems](docs/problems.md) ([plan](docs/plan.md)).
 

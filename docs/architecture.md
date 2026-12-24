@@ -30,7 +30,7 @@ Three rules hold it together:
 
 | Part | Now | Next |
 |---|---|---|
-| Problem | Landing; touchdown, found by its scenario's `schema` in `talaria_lab.problems` | Docking, landing with attitude |
+| Problem | Landing; touchdown and docking, found by their scenario's `schema` in `talaria_lab.problems` | Landing with attitude |
 | Guidance | G-FOLD, polynomial; Python plugins | Rust, checked against Python; Python plugins stay |
 | Tracker, navigation | Point mass and rigid body, ideal | Seeded noise |
 | Physics | Basilisk's C++ in Rust, point mass; our analytic plant as its cross-check. Rotation and orbits in Rust | Rotation from Python |

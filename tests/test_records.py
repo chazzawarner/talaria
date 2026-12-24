@@ -13,7 +13,7 @@ from talaria_lab.problems import PROBLEMS, solve
 from talaria_lab.record import Record, ScenarioBase
 from talaria_lab.verification import Check
 
-SCENARIOS = {"touchdown": "mars_touchdown"}
+SCENARIOS = {"touchdown": "mars_touchdown", "docking": "docking"}
 
 
 def test_every_problem_has_a_scenario_here():

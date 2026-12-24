@@ -108,7 +108,7 @@ A 1550 kg lander on four sprung legs, Mars gravity, Basilisk's MuJoCo layer. `ma
 
 | Check | Measured | Limit |
 |---|---|---|
-| Force at rest minus weight | 8e-5 N of 5752 N | 0.1% |
+| Force at rest minus weight | 1e-7 N of 5752 N | 0.1% |
 | Speed at rest | 0.19 mm/s, see below | 1 mm/s |
 | Energy gained in contact | 0.14 J of 1847 J | 0.1% |
 | Resting place, step halved | 0.13 mm | 5 mm |
@@ -135,6 +135,40 @@ Of 23 bugs planted in the Python, the first tests missed 9; of 13 in the Rust an
 showed that a line did nothing, and it went. Tests were added for the rest and all but one are now
 caught. That one, skipping the extra evaluation that makes contact forces belong to the end of a step,
 changes no result we could measure.
+
+## Docking
+
+`docking`: a 10 t craft closes on a free 20 t one that turns at 0.11 deg/s, from 5 m, aimed 5 cm and
+2 degrees wrong on purpose. Masses, inertias and capture limits come from the
+[IDSS Interface Definition Document](https://ntrs.nasa.gov/citations/20220011643), revision F, tables
+3.3.1.1-2 and 3.3.1.2-1.
+
+| At contact | Measured | Capture limit |
+|---|---|---|
+| Closing speed | 0.0750 m/s | 0.05 to 0.10 |
+| Lateral offset | 5.2 cm | 10 cm |
+| Pitch and yaw | 1.80° | 4° |
+| Roll | 1.00° | 4° |
+| Lateral speed, turn rates | under 0.3% of the limits | 0.04 m/s, 0.2 deg/s |
+
+| After contact | Measured | Limit |
+|---|---|---|
+| Momentum drift | 6e-9 N s of 500 exchanged | 1e-6 of it |
+| Angular momentum drift | 7.6e-4 N m s | 4.1e-3, a millionth of momentum times distance |
+| Latch slip | 0.35 mm | 5 mm |
+| Relative speed after 60 s | 6e-12 m/s | 0.1 mm/s |
+| Turn rate, against momentum alone | 9e-10 rad/s | 3e-5 |
+| Energy, against momentum alone | 5e-7 J of 18.7 | 0.1% |
+
+Head on with nothing turning, the final speed, the energy absorbed and the ring's peak stroke match an
+inelastic impact and a damped spring worked by hand, the last within 1% (it ignores the ring's 50 kg).
+`docking_too_fast` arrives at 0.30 m/s, is not caught, and drifts off with its momentum intact. Moving
+any one limit just inside what was measured also prevents capture.
+
+The angular drift is the latch's own: it holds two points up to 0.35 mm apart, and equal forces at
+two points make a small torque. It does not shrink with the step. Without the latch it is 9e-8.
+
+Of 27 bugs planted in the Python, the first tests missed 9. Of 4 in the latch, 1. All are now caught.
 
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 

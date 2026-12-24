@@ -91,9 +91,26 @@ int scene_push(void* self, size_t thruster, const double force[3], const double 
     });
 }
 
+// Closing holds the two bodies as they are now, joined at the origin of the first.
 int scene_latch(void* self, const char* name, int closed) {
     return guarded(self, "latch", [&](Scene& s) {
-        s.basilisk->getEquality(name).setActive(closed != 0);
+        auto& latch = s.basilisk->getEquality(name);
+        s.refresh();
+        mjModel* m = s.model();
+        mjData* d = s.data();
+        const int id = mj_name2id(m, mjOBJ_EQUALITY, name);
+        if (id < 0 || m->eq_type[id] != mjEQ_WELD) return 2;
+        if (closed) {
+            const int a = m->eq_obj1id[id], b = m->eq_obj2id[id];
+            mjtNum* data = m->eq_data + mjNEQDATA * id;
+            mjtNum gap[3], back[4];
+            mju_sub3(gap, d->xpos + 3 * a, d->xpos + 3 * b);
+            mju_mulMatTVec3(data, d->xmat + 9 * b, gap);  // the joint, in the second body
+            mju_zero3(data + 3);                          // and in the first
+            mju_negQuat(back, d->xquat + 4 * a);
+            mju_mulQuat(data + 6, back, d->xquat + 4 * b);
+        }
+        latch.setActive(closed != 0);
         return 0;
     });
 }
@@ -116,7 +133,7 @@ int scene_body(void* self, const char* name, double out[13]) {
         const int id = mj_name2id(m, mjOBJ_BODY, name);
         if (id < 0) return 2;
         mjtNum v[6];
-        mj_objectVelocity(m, d, mjOBJ_BODY, id, v, 0);
+        mj_objectVelocity(m, d, mjOBJ_XBODY, id, v, 0);  // BODY would mean its centre of mass
         // Its own "local" option would use the axes of inertia, not the body frame.
         mjtNum rate[3];
         mju_mulMatTVec3(rate, d->xmat + 9 * id, v);

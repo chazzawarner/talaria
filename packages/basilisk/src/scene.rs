@@ -183,7 +183,7 @@ impl Scene {
         Self::check(status, site)
     }
 
-    /// Closes or opens one of the model's equality constraints.
+    /// Closes or opens one of the model's welds. Closing holds the bodies as they are now.
     pub fn latch(&mut self, name: &str, closed: bool) -> Result<(), Error> {
         let c_name = c(name)?;
         // SAFETY: as above.

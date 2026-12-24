@@ -32,6 +32,8 @@
 13. How should a Rust host call guidance written in Python?
 14. Landing legs: what stiffness, damping and friction? `mars_touchdown` uses 40 kN/m and 4 kN s/m a leg,
     chosen to stop 1550 kg in about 0.1 m, not taken from a real leg.
-15. Uniform gravity is set on MuJoCo's compiled model before every step, since a recompile discards
+15. The docking ring's 3 kN/m and 6.3 kN s/m are chosen to stop 10 t in 5 cm. It only slides: a real
+    one also tilts to line the craft up. Does that matter to anything we would ask?
+16. Uniform gravity is set on MuJoCo's compiled model before every step, since a recompile discards
     it. Basilisk's own gravity module is the supported way; worth moving to if bodies ever need
     different gravity.

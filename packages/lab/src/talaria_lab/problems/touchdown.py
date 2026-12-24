@@ -174,7 +174,7 @@ def _model(s: Scenario) -> str:
     return f"""<mujoco><compiler angle="radian" inertiafromgeom="auto"/>
 <default><geom contype="1" conaffinity="0" friction="{s.ground.friction!r} 0.005 0.0001"
   solref="{CONTACT_TIME_S!r} 1"/></default>
-<option cone="elliptic" impratio="10"/>
+<option cone="elliptic" impratio="10" tolerance="1e-14" iterations="200"/>
 <worldbody>
   <geom name="ground" type="plane" size="0 0 1" euler="0 {slope!r} 0" contype="0" conaffinity="1"/>
   <body name="lander" pos="0 0 {height!r}" quat="{numbers(attitude.as_quat(scalar_first=True))}">

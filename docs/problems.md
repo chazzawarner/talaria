@@ -7,8 +7,8 @@ not produce.
 |---|---|---|---|---|
 | 1 | **Pinpoint Mars landing.** A point-mass lander flies to a target on least propellant | The base: guidance, plant, checks, records | Blackmore et al. 2010, two other solvers | Done |
 | 2 | **Touchdown.** The last metres: attitude, engine lag, legs on ground | Rotation and contact, through Basilisk and MuJoCo | Resting force, energy, static tipping angle, tripping speed | Done |
-| 3 | **Docking and capture.** Approach, touch and hold a free-floating target | Two moving bodies, joined during a run | Momentum conservation, hand-worked impacts | Next |
-| 4 | **Landing with attitude.** Position and attitude planned together | Non-convex guidance, solved by successive convexification | Szmuk and Açıkmeşe 2018, published parameters | Not started |
+| 3 | **Docking and capture.** Approach, touch and hold a free-floating target | Two moving bodies, joined during a run | Momentum conservation, hand-worked impacts | Done |
+| 4 | **Landing with attitude.** Position and attitude planned together | Non-convex guidance, solved by successive convexification | Szmuk and Açıkmeşe 2018, published parameters | Next |
 | 5 | **Orbital rendezvous.** Meet a target in circular orbit on least fuel | An orbital frame | Carter 1991, two cases | Benchmark reproduced |
 
 **Why this order.** Touchdown brings in contact, which docking reuses. Both make the simulator trusted
@@ -27,7 +27,7 @@ records do not change.
    when the time step is halved; tips over on the right side of the static limit.
    **Met**; see [results](test-results.md#touchdown).
 3. **Docking:** linear and angular momentum conserved through contact and latching; relative motion
-   ends inside a stated capture limit.
+   ends inside a stated capture limit. **Met**; see [results](test-results.md#docking).
 4. **Landing with attitude:** the same flight time from ten starting guesses, as the paper reports;
    every constraint holds between nodes when flown in Basilisk.
 5. **Rendezvous:** both published fuel costs within the paper's rounding; flown in Basilisk's two-body

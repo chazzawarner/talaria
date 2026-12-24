@@ -1,0 +1,11 @@
+schema: talaria.docking/1
+name: docking_too_fast
+description: The same approach at three times the speed the mechanism may catch. It is meant to bounce off.
+frame: free_space
+# Mass properties: IDSS Interface Definition Document revision F, table 3.3.1.2-1.
+chaser: {mass_kg: 10000, inertia_kg_m2: [17000, 42000, 42000], port_m: 3.5, max_force_n: 400, max_torque_n_m: 400}
+target: {mass_kg: 20000, inertia_kg_m2: [55000, 135000, 135000], port_m: 4.3}
+# The ring's stiffness and damping are chosen, not measured: see docs/open-questions.md.
+mechanism: {stiffness_n_m: 3000, damping_n_s_m: 6300, travel_m: 0.3}
+initial: {range_m: 5, lateral_m: [0.6, -0.4], chaser_tilt_deg: [2, -3, 4], target_rate_deg_s: [0.02, 0.05, -0.1]}
+control: {contact_speed_m_s: 0.3, aim_error_m: [0.04, 0.03], aim_error_deg: [1, 1.5, -1]}

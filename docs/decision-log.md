@@ -41,6 +41,9 @@ Smaller decisions, all 2026-12-23:
 | MuJoCo comes from its own Python package, pinned to 3.17.0 | It holds the library and the headers. Vendoring would add 12 MB of binary per platform |
 | Tipping is judged on the worst lean from square to the ground | One lander rolled down its slope and ended upright |
 | Work done by the engine is taken out of the energy check | Otherwise the check could only start once thrust had died away, after the impact it is about |
+| A latch grips the two craft as they lie | Pulling them into line at once would be a jolt no mechanism gives. MuJoCo's weld can do it without a recompile |
+| How two craft met is read one step before contact | The first step of contact has already slowed them |
+| MuJoCo's solver runs to 1e-14, not its default 1e-8 | At the default, an uncaught bounce changed angular momentum by 2 parts in a million |
 
 ## Mistakes worth remembering
 
@@ -61,3 +64,7 @@ Smaller decisions, all 2026-12-23:
   the impact it was meant to judge. A check that reads zero has probably not run.
 - Basilisk loaded from Python on one build and not the next. Rust strips release libraries, which can
   leave the symbol table misaligned, and macOS 27 refuses those. We no longer strip.
+- Docked craft kept a relative speed of 39 micrometres a second. It passed its check, but two joined
+  bodies should have none. MuJoCo's velocity for a "body" is that of its centre of mass, and we had
+  taken it for the origin, 2 cm away. Touchdown had the same error and had been committed. A small
+  residual with no explanation is worth an hour.

@@ -6,9 +6,9 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..record import Problem, Record, ScenarioBase
-from . import touchdown
+from . import docking, touchdown
 
-PROBLEMS = {p.schema: p for p in (touchdown.PROBLEM,)}
+PROBLEMS = {p.schema: p for p in (touchdown.PROBLEM, docking.PROBLEM)}
 
 
 def pose(document: Any) -> tuple[Problem, ScenarioBase] | None:

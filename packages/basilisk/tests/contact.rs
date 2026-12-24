@@ -111,6 +111,17 @@ fn a_turned_body_reports_its_turn_rate_in_its_own_axes() {
 }
 
 #[test]
+fn a_bodys_velocity_is_that_of_its_origin_not_its_centre_of_mass() {
+    let model = r#"<mujoco><worldbody><body name="a"><freejoint/>
+      <geom type="sphere" size="0.1" mass="1" pos="0.5 0 0"/></body></worldbody></mujoco>"#;
+    let mut s = Scene::new(model, [0.0; 3], MS, &[]).unwrap();
+    s.set_velocity("a", [0.0, 0.0, 1.0], [0.0, 0.0, 2.0])
+        .unwrap();
+    close(&s.body("a").unwrap().velocity_m_s, &[0.0, 0.0, 1.0], 1e-12);
+    close(&s.totals().unwrap().momentum_n_s, &[0.0, 1.0, 1.0], 1e-12);
+}
+
+#[test]
 fn what_is_read_belongs_to_the_end_of_the_step() {
     let model = SPRING.replace("DAMPING", "0");
     let mut s = Scene::new(&model, [0.0, 0.0, -9.0], 20 * MS, &[]).unwrap();
@@ -170,6 +181,47 @@ fn a_closed_latch_holds_and_an_open_one_does_not() {
         close(&[gap], &[if closed { 2.0 } else { 3.0 }], 1e-3);
         close(&s.totals().unwrap().momentum_n_s, &[-0.2, 0.0, 0.0], 1e-12);
     }
+}
+
+#[test]
+fn a_latch_grips_the_bodies_where_it_finds_them() {
+    let mut s = Scene::new(BALLS, [0.0; 3], MS, &[]).unwrap();
+    s.set_velocity("a", [0.0, 0.2, 0.0], [0.0, 0.0, 0.1])
+        .unwrap();
+    s.set_velocity("b", [0.0, 0.0, 0.1], [0.1, 0.0, 0.0])
+        .unwrap();
+    s.advance(S).unwrap();
+    let before = s.totals().unwrap();
+    // How b is turned as a sees it: the product of a's quaternion, reversed, and b's.
+    let turned = |s: &Scene| {
+        let [w, x, y, z] = s.body("a").unwrap().quaternion;
+        let [r, i, j, k] = s.body("b").unwrap().quaternion;
+        [
+            w * r + x * i + y * j + z * k,
+            w * i - x * r - y * k + z * j,
+            w * j + x * k - y * r - z * i,
+            w * k - x * j + y * i - z * r,
+        ]
+    };
+    let angle = turned(&s);
+    s.latch("latch", true).unwrap();
+    s.advance(60 * S).unwrap();
+    let (a, b) = (s.body("a").unwrap(), s.body("b").unwrap());
+    let d: Vec<_> = (0..3).map(|i| b.position_m[i] - a.position_m[i]).collect();
+    let gap = d.iter().map(|x| x * x).sum::<f64>().sqrt();
+    // They were 2 m apart in x, 0.2 m in y and 0.1 m in z when it closed.
+    close(&[gap], &[(4.0_f64 + 0.04 + 0.01).sqrt()], 1e-3);
+    close(&turned(&s), &angle, 1e-3);
+    // They now turn as one, and about the same axis in the world.
+    let after = s.totals().unwrap();
+    close(&after.momentum_n_s, &before.momentum_n_s, 1e-10);
+    close(
+        &after.angular_momentum_n_m_s,
+        &before.angular_momentum_n_m_s,
+        1e-4,
+    );
+    let rate = |w: [f64; 3]| w.iter().map(|x| x * x).sum::<f64>().sqrt();
+    close(&[rate(a.omega_rad_s)], &[rate(b.omega_rad_s)], 1e-5);
 }
 
 #[test]
