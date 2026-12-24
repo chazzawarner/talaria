@@ -14,6 +14,7 @@ not produce.
 | 7 | **Docking with the station.** Crew Dragon Demo-2, from 400 m below to hooks closed | Contact in orbit, control through pulsed thrusters in any layout, a ring that is drawn in | Ranges read from NASA's video, the docking standard's limits | Done |
 | 8 | **Caught by a tower.** Starship flight 15, from a belly-first fall to rest on the arms | Air on a body with flaps, engines that swivel and go out in turn, a flip | Altitudes and engine changes read from SpaceX's webcast, a published flow solution | Done |
 | 9 | **Filling a Starship in orbit.** One meets another, docks, settles and moves 100 t across | Liquid that moves in and between craft, two craft flown as one | None has flown. Euler's turbine equation, Centaur's settling times, loosely | Done |
+| 10 | **Artemis III.** Orion docks with a Starship that sways, and one of them turns the pair | A target that does not hold still, one craft steering both, loads through closed hooks | None has flown. NASA's plan and studies, the docking standard's limits, sums by hand | Done |
 
 **Why this order.** Touchdown brings in contact, which docking reuses. Both make the simulator trusted
 before new guidance is judged in it. Rendezvous comes last because it adds least. The owner
@@ -51,3 +52,6 @@ records do not change.
 9. **Filling a Starship:** docks, settles before any valve opens, moves the planned amount within 0.5%, holds its
    attitude within 5°, and accounts for every newton-second, the moving liquid's included. **Met**, with nothing real to compare
    with; see [Starship refuelling](starship-refuelling.md).
+10. **Artemis III:** a pilot follows the port of a swaying craft into the docking standard's limits; either craft then turns the
+    pair within 5° and ends still; every push is accounted for; a pilot that is not told of the pair loses it, by as much as one
+    equation says. **Met**, with nothing real to compare with; see [Artemis III](artemis-iii.md).
