@@ -241,7 +241,7 @@ test('panels can be dragged, repeated, closed and are remembered', async ({ page
   const y = (await box('checks')).y
   await page.reload()
   await expect(page.locator('[data-panel="signals-2"]')).toBeVisible()
-  expect(Math.abs((await box('checks')).y - y)).toBeLessThan(3)
+  await expect.poll(async () => Math.abs((await box('checks')).y - y)).toBeLessThan(3)
   await expect(page.getByRole('button', { name: 'Speed', pressed: true })).toHaveCount(1)
   for (const name of ['Signals 2', 'Checks', 'Signals', 'Trajectory']) await page.getByRole('button', { name: `Close ${name}`, exact: true }).click()
   await expect(page.getByText('No Panels Open')).toBeVisible()
@@ -269,14 +269,13 @@ test('the camera zooms, turns and follows', async ({ page }) => {
   const at = (kind: string) => page.locator(`.label-3d.${kind}`).evaluate((e) => { const m = new DOMMatrix(getComputedStyle(e).transform); return [m.e, m.f] as const })
   const gap = async () => { const [a, b] = [await at('now'), await at('target')]; return Math.hypot(a[0] - b[0], a[1] - b[1]) }
   const press = async (name: string) => { await page.getByRole('group', { name: 'Camera' }).getByRole('button', { name }).click(); await page.waitForTimeout(150) }
-  const view = (await page.locator('.trajectory').boundingBox())!
-  const centred = async () => { const [x, y] = await at('now'); return Math.hypot(x - view.width / 2, y - view.height / 2) }
-  await page.waitForTimeout(300)
-  const far = await gap()
+  const centred = async () => { const [[x, y], view] = [await at('now'), (await page.locator('.trajectory').boundingBox())!]; return Math.hypot(x - view.width / 2, y - view.height / 2) }
+  let far = 0
+  await expect.poll(async () => { const last = far; far = await gap(); return far > 0 && far === last }).toBe(true)
   await press('Zoom In')
-  expect(await gap()).toBeGreaterThan(far * 1.2)
+  await expect.poll(gap).toBeGreaterThan(far * 1.2)
   await press('Reset')
-  expect(await gap()).toBeCloseTo(far, 0)
+  await expect.poll(gap).toBeCloseTo(far, 0)
   await page.getByRole('button', { name: 'View From Up' }).click()
   await page.waitForTimeout(150)
   await page.screenshot({ path: shots() + 'from-up.png' })
@@ -285,7 +284,7 @@ test('the camera zooms, turns and follows', async ({ page }) => {
   for (const jump of ['Next Event', 'Next Event', 'Previous Event']) {
     await page.getByRole('button', { name: jump }).click()
     await page.waitForTimeout(150)
-    expect(await centred()).toBeLessThan(2)
+    await expect.poll(centred).toBeLessThan(2)
   }
   await page.screenshot({ path: shots() + 'follow.png' })
   await expect(page.locator('.label-3d.now.far')).toHaveCount(0)
@@ -434,8 +433,7 @@ test('speed, events and the sidebar', async ({ page }) => {
   const before = (await page.locator('.signals').boundingBox())!.width
   await page.getByRole('button', { name: 'Hide Runs' }).click()
   await expect(page.locator('.sidebar')).toHaveCount(0)
-  await page.waitForTimeout(200)
-  expect((await page.locator('.signals').boundingBox())!.width).toBeGreaterThan(before + 80)
+  await expect.poll(async () => (await page.locator('.signals').boundingBox())!.width).toBeGreaterThan(before + 80)
   await sameInstant(page)
   await page.screenshot({ path: shots() + 'no-sidebar.png' })
   await page.reload()
@@ -523,7 +521,7 @@ test('a problem without a choice of guidance offers none, and its settings can b
 test('a run that records nothing after its window was closed still says so', async ({ page }) => {
   await start(page)
   await menu(page, 'new-run')
-  await page.evaluate(() => { (window as any).backend.setup.wait.run_scenario = 600 })
+  await page.evaluate(() => { (window as any).backend.setup.wait.run_scenario = 2500 })
   await page.getByRole('button', { name: 'Run Scenario' }).click()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
