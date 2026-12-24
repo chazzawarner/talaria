@@ -1,0 +1,28 @@
+# Installs the library with everything it needs. Its C++ takes 40 s to compile, and a fresh checkout
+# looks new to Cargo and uv, so on Linux ccache keeps the results: it goes by what the files say.
+name: Install the library
+description: Python, the locked packages, and Talaria itself
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+    - if: runner.os == 'Linux'
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ccache
+        key: ccache-${{ runner.arch }}-${{ github.job }}-${{ hashFiles('packages/basilisk/build.rs', 'packages/basilisk/cpp/**', 'packages/basilisk/vendor/**', 'uv.lock') }}
+        restore-keys: ccache-${{ runner.arch }}-${{ github.job }}-
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: |
+        sudo apt-get update -qq && sudo apt-get install -qq --no-install-recommends ccache
+        { echo "CC=ccache cc"; echo "CXX=ccache c++"; echo "CCACHE_COMPILERCHECK=content"; } >> "$GITHUB_ENV"
+        ccache --zero-stats
+    # MuJoCo first and by name: otherwise its headers are in a new temporary folder on every build.
+    - shell: bash
+      run: |
+        uv sync --all-groups --locked --no-install-package talaria-basilisk
+        MUJOCO_DIR=$(.venv/bin/python -c "import mujoco; print(mujoco.__path__[0])") uv sync --all-groups --locked
+    - if: runner.os == 'Linux'
+      shell: bash
+      run: ccache --show-stats
