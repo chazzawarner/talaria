@@ -11,6 +11,7 @@
 - Truth reaches flight software only through `ideal_navigation`.
 - Basilisk moves things; Talaria says what they are, flies them and checks them. A force Basilisk has no fitting
   model of may be ours, by the rules in ADR 11. Never a second integrator that flies a scenario.
+- Before writing a standard controller, look at Basilisk's flight software (ADR 11).
 - `packages/basilisk/vendor/` is unmodified upstream source. Change it only with `vendor.sh`.
 - The library is the product; every feature works without a window (ADR 10).
 - Compare plants open loop. Feedback hides model errors.

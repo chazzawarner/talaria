@@ -2,6 +2,15 @@
 
 **Proposed for approval, 2026-12-23.** "Now" is what runs today.
 
+## The whole
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/architecture-dark.svg">
+  <img src="images/architecture-light.svg" alt="Talaria describes the scenario and craft. Its flight software sends commands to the spacecraft simulation, where Basilisk and MuJoCo move everything, and only navigation brings the true state back. Talaria checks and records both. Basilisk's own flight software is there but not used">
+</picture>
+
+[ADR 11](adr/0011-basilisk-boundary.md) says where Basilisk ends and Talaria begins.
+
 ## One run
 
     scenario + vehicle files

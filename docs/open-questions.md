@@ -111,3 +111,8 @@
 50. Where exactly is the port on Starship's nose, and how much does the test article weigh?
 51. How much does swinging of Orion's wings, or 20 t of slosh, disturb a pair held this gently? Neither is modelled.
 52. Should Basilisk's gravity-gradient model be put on each craft? Alone, neither is turned by gravity here.
+
+**Flight software**
+
+53. Do Basilisk's attitude control (`mrpFeedback`, `mrpPD`) and thruster allocation (`forceTorqueThrForceMapping`,
+    `thrFiringRemainder`) do as well as ours? If so, use them. If not, say why in the decision log.
