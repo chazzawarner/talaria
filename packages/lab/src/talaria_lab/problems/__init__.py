@@ -11,6 +11,7 @@ from . import (
     docking,
     lunar_landing,
     orbital_docking,
+    orbital_refuelling,
     rendezvous,
     touchdown,
     tower_catch,
@@ -25,6 +26,7 @@ PROBLEMS = {
         rendezvous.PROBLEM,
         lunar_landing.PROBLEM,
         orbital_docking.PROBLEM,
+        orbital_refuelling.PROBLEM,
         tower_catch.PROBLEM,
     )
 }

@@ -131,14 +131,19 @@ class Pilot:
         face_m: float,
         port_m: Vector,
         mu_m3_s2: float,
+        balance_m: Vec3 = (0.0, 0.0, 0.0),
     ):
         """`face_m`: from the chaser's centre of mass forward to its docking plane. `port_m`: from
         the target's centre of mass to its own, along the target's axes. The target's port faces
-        its +x, and docked, the two craft's z axes agree."""
+        its +x, and docked, the two craft's z axes agree.
+
+        A craft whose load moves its centre of mass can be steered by a fixed point instead, whose
+        state navigation then gives. `balance_m` is where its centre of mass is from there."""
         self._config, self._inertia, self._mu = config, inertia, mu_m3_s2
         self._face, self._port = face_m, port_m + [0.0, *config.aim_error_m]
         self._window_s = thrusters.window_ms / 1000
         self._allocate = Allocator(thrusters)
+        self._allocate.balance_about(np.array(balance_m))
         self.names = [p.name for p in config.phases]
         self._none = (0,) * len(thrusters.layout)
         self._index, self._began_s, self._lasts_s = -1, 0.0, 0.0

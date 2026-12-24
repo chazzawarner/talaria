@@ -73,12 +73,22 @@ class Thrusters(BaseModel):
 class Allocator:
     def __init__(self, thrusters: Thrusters):
         self._n, self._tick_s = thrusters.ticks, thrusters.tick_ms / 1000
-        wrenches = thrusters.wrenches
+        self._thrust_n, self._wrenches = thrusters.thrust_n, thrusters.wrenches
+        self._owed = np.zeros(self._wrenches.shape[1])
+        self._weigh(self._wrenches)
+
+    def _weigh(self, wrenches: Vector) -> None:
         # Put torques on the footing of forces, by a typical lever arm.
         arm = np.linalg.norm(wrenches[3:]) / np.linalg.norm(wrenches[:3])
-        self._scale = np.array([1.0] * 3 + [1 / arm] * 3) / thrusters.thrust_n
+        self._scale = np.array([1.0] * 3 + [1 / arm] * 3) / self._thrust_n
         self._a = np.vstack([wrenches * self._scale[:, None], np.full(wrenches.shape[1], PRICE)])
-        self._owed = np.zeros(wrenches.shape[1])
+
+    def balance_about(self, centre_m: Vector) -> None:
+        """From now on torques are about this point, on the axes that thrusters are placed in: where
+        the centre of mass has moved to. What is owed from before is kept."""
+        shifted = self._wrenches.copy()
+        shifted[3:] -= np.cross(centre_m, self._wrenches[:3].T).T
+        self._weigh(shifted)
 
     def seconds(self, impulse_n_s: Vector, twist_n_m_s: Vector) -> Vector:
         """How long to fire each, before rounding, and however long that is."""
