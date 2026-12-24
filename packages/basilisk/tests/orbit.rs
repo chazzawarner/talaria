@@ -31,7 +31,7 @@ fn apart(a: [f64; 3], b: [f64; 3]) -> f64 {
 #[test]
 fn a_body_flies_as_basilisks_spacecraft_does() {
     let start = orbit();
-    let mut scene = Scene::in_orbit(CRAFT, start, STEP, &["push"]).unwrap();
+    let mut scene = Scene::in_orbit(CRAFT, start, STEP, &["push"], &[]).unwrap();
     let mut alone = Craft::new(
         100.0,
         [[10.0, 0.0, 0.0], [0.0, 10.0, 0.0], [0.0, 0.0, 10.0]],
@@ -76,7 +76,7 @@ fn a_body_flies_as_basilisks_spacecraft_does() {
 
 #[test]
 fn what_sits_at_the_origin_stays_there() {
-    let mut scene = Scene::in_orbit(CRAFT, orbit(), STEP, &[]).unwrap();
+    let mut scene = Scene::in_orbit(CRAFT, orbit(), STEP, &[], &[]).unwrap();
     scene.advance(1000 * S).unwrap();
     // Not quite at it: the ring's 10 kg put the centre of the pair 50 micrometres away.
     assert!(apart(scene.body("station").unwrap().position_m, [0.0; 3]) < 1e-4);
@@ -92,7 +92,7 @@ fn small_offsets_follow_hill_and_clohessy_and_wiltshire() {
     // 1 m further from the planet, at rest among axes that do not turn.
     let model = r#"<mujoco><worldbody><body name="a" pos="1 0 0"><freejoint/>
       <geom type="sphere" size="0.1" mass="1"/></body></worldbody></mujoco>"#;
-    let mut scene = Scene::in_orbit(model, orbit(), STEP, &[]).unwrap();
+    let mut scene = Scene::in_orbit(model, orbit(), STEP, &[], &[]).unwrap();
     let n = (MU / R.powi(3)).sqrt();
     let t = 1200.0;
     scene.advance(1200 * S).unwrap();
@@ -107,10 +107,26 @@ fn small_offsets_follow_hill_and_clohessy_and_wiltshire() {
 }
 
 #[test]
+fn a_motor_pushes_both_ways_and_moves_nothing_overall() {
+    let mut scene = Scene::in_orbit(CRAFT, orbit(), STEP, &[], &["slide"]).unwrap();
+    scene.drive("slide", 25.0).unwrap();
+    scene.advance(60 * S).unwrap();
+    // 25 N against a spring of 100 N/m.
+    assert!((scene.joint("slide").unwrap() - 0.25).abs() < 1e-3);
+    let down = -10.0 * 0.25 / 4e5;
+    let moved = scene.body("station").unwrap().position_m[2];
+    assert!(
+        (moved - down).abs() < 0.05 * down.abs(),
+        "{moved} is not {down}"
+    );
+    assert!(scene.drive("nothing", 1.0).is_err());
+}
+
+#[test]
 fn a_body_without_a_name_falls_too() {
     let model = r#"<mujoco><worldbody><body pos="0 0 100"><freejoint/><geom type="sphere" size="1"/>
       <body name="held"/></body></worldbody></mujoco>"#;
-    let mut scene = Scene::in_orbit(model, orbit(), STEP, &[]).unwrap();
+    let mut scene = Scene::in_orbit(model, orbit(), STEP, &[], &[]).unwrap();
     scene.advance(1000 * S).unwrap();
     let z = 100.0 * ((MU / R.powi(3)).sqrt() * 1000.0).cos();
     assert!((scene.body("held").unwrap().position_m[2] - z).abs() < 0.01);
@@ -119,12 +135,12 @@ fn a_body_without_a_name_falls_too() {
 #[test]
 fn nonsense_is_refused() {
     assert!(matches!(
-        Scene::in_orbit(CRAFT, orbit(), S, &[]),
+        Scene::in_orbit(CRAFT, orbit(), S, &[], &[]),
         Err(Error::Invalid(_))
     ));
     let nowhere = Orbit {
         mu_m3_s2: f64::NAN,
         ..orbit()
     };
-    assert!(Scene::in_orbit(CRAFT, nowhere, STEP, &[]).is_err());
+    assert!(Scene::in_orbit(CRAFT, nowhere, STEP, &[], &[]).is_err());
 }

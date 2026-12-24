@@ -14,7 +14,10 @@ unsafe extern "C" {
         mu: f64,
         sites: *const *const c_char,
         count: usize,
+        joints: *const *const c_char,
+        motors: usize,
     ) -> *mut c_void;
+    fn scene_drive(this: *mut c_void, motor: usize, effort: f64, now: u64) -> i32;
     fn scene_set_velocity(
         this: *mut c_void,
         body: *const c_char,
@@ -84,6 +87,7 @@ pub struct Scene {
     /// The scene's origin, where that falls round a planet. Basilisk flies it as a craft of its own.
     origin: Option<(Craft, Orbit)>,
     sites: Vec<String>,
+    motors: Vec<String>,
     step_ns: u64,
     time_ns: u64,
 }
@@ -111,18 +115,19 @@ impl Scene {
         sites: &[&str],
     ) -> Result<Self, Error> {
         finite(&gravity_m_s2)?;
-        Self::build(model, gravity_m_s2, None, step_ns, sites)
+        Self::build(model, gravity_m_s2, None, step_ns, sites, &[])
     }
 
     /// The same, in orbit. The scene's origin falls round the planet from where `orbit` puts it, and
     /// its axes stay parallel to the planet's. What is left of gravity is how it differs from the
     /// origin's, worked out for each body at its own centre of mass. Positions stay small, so contact
-    /// keeps its precision. Every body needs a name.
+    /// keeps its precision. `motors` are the joints that `drive` acts on.
     pub fn in_orbit(
         model: &str,
         orbit: Orbit,
         step_ns: u64,
         sites: &[&str],
+        motors: &[&str],
     ) -> Result<Self, Error> {
         if step_ns > MAX_STEP_NS {
             return Err(Error::Invalid("the step is too long for an orbit"));
@@ -137,7 +142,14 @@ impl Scene {
         };
         let round = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
         let craft = Craft::new(1.0, round, Gravity::Planet(orbit.mu_m3_s2), start)?;
-        let mut scene = Self::build(model, [0.0; 3], Some((craft, orbit)), step_ns, sites)?;
+        let mut scene = Self::build(
+            model,
+            [0.0; 3],
+            Some((craft, orbit)),
+            step_ns,
+            sites,
+            motors,
+        )?;
         scene.place_planet()?;
         Ok(scene)
     }
@@ -148,28 +160,34 @@ impl Scene {
         origin: Option<(Craft, Orbit)>,
         step_ns: u64,
         sites: &[&str],
+        motors: &[&str],
     ) -> Result<Self, Error> {
         if step_ns == 0 {
             return Err(Error::Invalid("the step must be longer than zero"));
         }
         let model = c(model)?;
-        let names = sites.iter().map(|s| c(s)).collect::<Result<Vec<_>, _>>()?;
-        let pointers: Vec<_> = names.iter().map(|n| n.as_ptr()).collect();
+        let names = |of: &[&str]| of.iter().map(|s| c(s)).collect::<Result<Vec<_>, _>>();
+        let (sites_c, motors_c) = (names(sites)?, names(motors)?);
+        let pointers = |of: &[CString]| of.iter().map(|n| n.as_ptr()).collect::<Vec<_>>();
+        let (at, on) = (pointers(&sites_c), pointers(&motors_c));
         let _guard = LIFECYCLE.lock().unwrap_or_else(|e| e.into_inner());
-        // SAFETY: strings end in zero and outlive the call; `pointers` holds as many as we say.
+        // SAFETY: strings end in zero and outlive the call; `at` and `on` hold as many as we say.
         let raw = unsafe {
             scene_new(
                 model.as_ptr(),
                 gravity_m_s2.as_ptr(),
                 origin.as_ref().map_or(0.0, |(_, o)| o.mu_m3_s2),
-                pointers.as_ptr(),
-                pointers.len(),
+                at.as_ptr(),
+                at.len(),
+                on.as_ptr(),
+                on.len(),
             )
         };
         Ok(Self {
             raw: NonNull::new(raw).ok_or(Error::Basilisk)?,
             origin,
             sites: sites.iter().map(|s| s.to_string()).collect(),
+            motors: motors.iter().map(|s| s.to_string()).collect(),
             step_ns,
             time_ns: 0,
         })
@@ -253,6 +271,20 @@ impl Scene {
             )
         };
         Self::check(status, site)
+    }
+
+    /// Sets a motor's force along its sliding joint, or torque about its hinge, until the next call. The
+    /// body that carries the joint feels the opposite.
+    pub fn drive(&mut self, joint: &str, effort: f64) -> Result<(), Error> {
+        finite(&[effort])?;
+        let i = self
+            .motors
+            .iter()
+            .position(|s| s == joint)
+            .ok_or_else(|| Error::NoSuchName(joint.into()))?;
+        // SAFETY: `raw` is live until drop, and `i` is one of the motors made with the scene.
+        let status = unsafe { scene_drive(self.raw.as_ptr(), i, effort, self.time_ns) };
+        Self::check(status, joint)
     }
 
     /// Closes or opens one of the model's welds. Closing holds the bodies as they are now.

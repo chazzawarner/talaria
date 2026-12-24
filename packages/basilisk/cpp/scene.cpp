@@ -24,6 +24,10 @@ struct Weightless : GravityModel {
     double computePotentialEnergy(const Eigen::Vector3d&) const override { return 0; }
 };
 
+struct Motor {
+    Message<SingleActuatorMsgPayload> effort;
+};
+
 struct Orbit {
     Message<SpicePlanetStateMsgPayload> planet, origin;
     NBodyGravity gravity;
@@ -31,6 +35,7 @@ struct Orbit {
 
 struct Scene {
     std::vector<std::unique_ptr<Thruster>> thrusters;  // the scene reads these messages
+    std::vector<std::unique_ptr<Motor>> motors;
     std::unique_ptr<Orbit> orbit;                      // and these, when it falls round a planet
     std::unique_ptr<MJScene> basilisk;
     double gravity[3];
@@ -61,8 +66,10 @@ int guarded(void* self, const char* what, F&& body) {
 
 extern "C" {
 // `sites` are where a force and torque can be applied, in each site's own axes. With `mu` above zero the
-// origin is falling round a planet of that strength, and scene_planet says where the planet is.
-void* scene_new(const char* xml, const double gravity[3], double mu, const char* const* sites, size_t count) {
+// origin is falling round a planet of that strength, and scene_planet says where the planet is. `joints` are
+// those with a motor on them.
+void* scene_new(const char* xml, const double gravity[3], double mu, const char* const* sites, size_t count,
+                const char* const* joints, size_t motors) {
     try {
         auto s = std::make_unique<Scene>();
         s->basilisk = std::make_unique<MJScene>(xml);
@@ -76,6 +83,13 @@ void* scene_new(const char* xml, const double gravity[3], double mu, const char*
             TorqueAtSiteMsgPayload q{};
             t.force.write(&f, 1, 0);
             t.torque.write(&q, 1, 0);
+        }
+        for (size_t i = 0; i < motors; ++i) {
+            auto& motor = *s->motors.emplace_back(std::make_unique<Motor>());
+            auto& a = s->basilisk->addJointSingleActuator("motor_" + std::to_string(i), std::string(joints[i]));
+            a.actuatorInMsg.subscribeTo(&motor.effort);
+            SingleActuatorMsgPayload none{};
+            motor.effort.write(&none, 1, 0);
         }
         if (mu > 0) {
             auto& o = *(s->orbit = std::make_unique<Orbit>());
@@ -128,6 +142,16 @@ int scene_push(void* self, size_t thruster, const double force[3], const double 
         for (int i = 0; i < 3; ++i) { f.force_S[i] = force[i]; q.torque_S[i] = torque[i]; }
         t.force.write(&f, 1, now);
         t.torque.write(&q, 1, now);
+        return 0;
+    });
+}
+
+// A motor's force along a sliding joint, or torque about a hinge. It pushes back on what holds the joint.
+int scene_drive(void* self, size_t motor, double effort, uint64_t now) {
+    return guarded(self, "drive", [&](Scene& s) {
+        SingleActuatorMsgPayload e{};
+        e.input = effort;
+        s.motors.at(motor)->effort.write(&e, 1, now);
         return 0;
     });
 }

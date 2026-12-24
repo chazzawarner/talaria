@@ -161,21 +161,25 @@ impl PyScene {
 
     /// `orbit` is the planet's gravitational parameter, then the origin's position and velocity.
     #[staticmethod]
-    #[pyo3(signature = (model, *, orbit, step_ns, sites))]
+    #[pyo3(signature = (model, *, orbit, step_ns, sites, motors))]
     fn in_orbit(
         model: &str,
         orbit: (f64, [f64; 3], [f64; 3]),
         step_ns: u64,
         sites: Vec<String>,
+        motors: Vec<String>,
     ) -> PyResult<Self> {
         let sites: Vec<_> = sites.iter().map(String::as_str).collect();
+        let motors: Vec<_> = motors.iter().map(String::as_str).collect();
         let (mu_m3_s2, position_m, velocity_m_s) = orbit;
         let orbit = Orbit {
             mu_m3_s2,
             position_m,
             velocity_m_s,
         };
-        Ok(Self(Scene::in_orbit(model, orbit, step_ns, &sites)?))
+        Ok(Self(Scene::in_orbit(
+            model, orbit, step_ns, &sites, &motors,
+        )?))
     }
 
     /// Position and velocity of a falling origin.
@@ -200,6 +204,10 @@ impl PyScene {
 
     fn push(&mut self, site: &str, force_n: [f64; 3], torque_n_m: [f64; 3]) -> PyResult<()> {
         Ok(self.0.push(site, force_n, torque_n_m)?)
+    }
+
+    fn drive(&mut self, joint: &str, effort: f64) -> PyResult<()> {
+        Ok(self.0.drive(joint, effort)?)
     }
 
     fn latch(&mut self, name: &str, closed: bool) -> PyResult<()> {
