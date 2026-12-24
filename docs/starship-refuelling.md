@@ -73,7 +73,8 @@ specific impulse near 790 s, which no warm gas has. Ours would need about eleven
 ## Liquid, and the pipe
 
 Each tank's liquid is a flat layer that can slide along the tank, and gets thinner as it drains. It may float free, fall to the outlet when pushed, and
-rest there. It slides as one body without friction, and stops dead at the end.
+rest there. It slides as one body without friction, and stops dead at the end. Per kilogram, it is as hard to turn as the
+layer it was at the start: at most a few per cent out, of something small beside the hull's.
 
 Liquid in a pipe weighs nothing here, but carries momentum. It pushes on the ships when it starts, stops and turns. Leaving
 that out of the sums makes them fail, as a planted bug shows.
@@ -121,12 +122,9 @@ frame became 1,000 kg. Later the load's sign turned out to be wrong, so the firs
 | Starship in orbit, with tanks seen through the hull | `ui/src/panels/StarshipInOrbit.tsx`, `starship_in_orbit` in `ui/src/scene.ts` | Artemis III; other docking gear hangs on the same ship |
 | Docking probes and propellant lines, as parts | `assets/vehicles/starship_docking/` | Another Starship meeting a Starship |
 
-**Against [the rule on physics](adr/0011-basilisk-boundary.md).** The pipe's push keeps all five rules. Three things do not fit neatly:
-
-- **Tanks return no force.** They move a joint's stops, inside MuJoCo's own model, each step. Basilisk still does all the
-  moving, but the rule speaks only of a push and a turn. It should either allow this or forbid it.
-- **`Grips` mends MuJoCo's data** each step, because changing a mass resets it. It adds no physics, but the rule has no word for it.
-- **The liquid's fall has no published comparison** that is close. It is checked against free fall by hand, and loosely against Centaur.
+**Against [the rule on physics](adr/0011-basilisk-boundary.md).** The pipe's push keeps all five rules. The tank's moving stops and the
+latches' repair are allowed by it too. One rule is not fully met: the liquid's fall has no close published comparison. It is checked
+against free fall by hand, and loosely against Centaur.
 
 **What is still missing.**
 

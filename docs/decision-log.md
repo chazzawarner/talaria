@@ -87,7 +87,7 @@ Smaller decisions, all 2026-12-23:
 | The app draws an Earth, with invented light | Under the real sun, which was low, little could be seen |
 | Tanks and pipes are our own Basilisk models (`cpp/plumbing.h`) | By the rules in [ADR 11](adr/0011-basilisk-boundary.md). Its `FuelTank`, `LinearSpringMassDamper` and `SphericalPendulum` attach only to its single-hub `Spacecraft`, not to a MuJoCo scene, where all it can do is change a mass |
 | Liquid is a flat layer sliding along its tank, not a pendulum | The question is whether it is at the outlet. A pendulum assumes it is settled already |
-| `Tanks` moves a joint's stops, and returns no push | The layer must rest where one of its present mass would. It strains ADR 11, which speaks only of forces: [where](starship-refuelling.md#where-talaria-falls-short) |
+| `Tanks` moves a joint's stops, and returns no push | The layer must rest where one of its present mass would. [ADR 11](adr/0011-basilisk-boundary.md) allows it |
 | Each scene puts its latches' grip back every step (`Grips`) | MuJoCo resets it whenever a mass changes, so docked craft that burned propellant jumped to where the model had them at first |
 | Ships dock back to back with the tanker below | As in SpaceX's animation |
 | Both ships fire to settle, sharing the push so that the joint carries little | One alone pushes off the pair's centre and loads the locks |

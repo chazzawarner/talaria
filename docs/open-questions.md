@@ -102,4 +102,3 @@
 45. Where are Starship's thrusters, how strong are they, and what is their specific impulse? Settling's cost goes as one over it.
 46. How can a 100 t depot settle at 1e-4 g on 100 lb of gas an hour, as published? It implies a specific impulse near 790 s.
 47. How stiff are the probes, and what load can they take? Everything about them but their number and place is chosen.
-48. Should [ADR 11](adr/0011-basilisk-boundary.md) allow a model of ours to move a joint's stops, or restore MuJoCo's own data?

@@ -15,14 +15,17 @@
 | Any other force it has a model of that fits | Forces it has no fitting model of, under the rules below |
 | | Checks, independent second calculations, records, pictures |
 
-**A force of our own** is allowed when Basilisk has no model that fits. It must:
+**A model of our own** is allowed when Basilisk has no model that fits. It must:
 
 1. Be a Basilisk model in `packages/basilisk/cpp/`, which Basilisk calls at every stage of every step.
-   It returns a push and a turn. It never moves anything itself.
+   It returns a push and a turn, or sets a mass or where a joint's stops are. It never sets a position or a speed.
 2. Leave `vendor/` as it is.
 3. Say in the [decision log](../decision-log.md) which Basilisk model was looked at, and why it does not fit.
 4. State the range it holds in, and be compared with something published.
 5. Be worked out a second time, separately, by a check in every run.
+
+**Repairs to MuJoCo's own data** are allowed where Basilisk leaves it wrong, if they add no physics and a test shows
+both the fault and the repair.
 
 **Never ours:** a second integrator that flies a scenario, a rigid-body or contact solver, a patched Basilisk.
 Integrating the equations to *check* a plan or a flight is not flying it, and is encouraged.
@@ -32,6 +35,8 @@ Integrating the equations to *check* a plan or a flight is not flying it, and is
 | | |
 |---|---|
 | Air on Starship, `cpp/air.h` | Ours, by the rules. Basilisk's drag is a ball or flat facets in thin air, with no lift from a long hull |
+| Liquid in tanks and pipes, `cpp/plumbing.h` | Ours, by the rules. The pipe returns a push; the tank sets its joint's stops. Basilisk's tanks attach only to its single-hub spacecraft. The liquid's fall has only a loose published comparison so far, so rule 4 is not fully met |
+| Latches regripped after a mass changes, `Grips` | A repair |
 | Pushes from thrusters and engines | Worked out by the lab, held for one control period, moved by Basilisk |
 | How fast throttles, swivels and flaps follow orders | **Not yet settled.** The lab steps these in Python. They are simple limits on rate, but they are states, so by this rule they belong in Basilisk. Move them when one needs to react within a control period |
 | `analytic` backend | Flies landings without Basilisk. An exception, kept only as a cross-check and to replay old records |
