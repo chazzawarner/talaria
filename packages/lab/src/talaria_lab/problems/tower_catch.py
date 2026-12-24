@@ -475,12 +475,12 @@ class _Catch:
             omega_rad_s=truth.omega_rad_s,
             mass_kg=truth.mass_kg,
             above_arms_m=(upright - s.tower.middle_m)[2],
-            pins_m=pins,
+            pins_m=np.ravel(pins),
             phase=self.names.index(self.computer.phase),
             pitch_deg=math.degrees(math.atan2(nose[2], nose[0])),
             angle_of_attack_deg=math.degrees(math.acos(float(through[2]) / max(speed, 1e-9))),
             throttle=self.nozzles.throttle,
-            gimbal_deg=np.degrees(self.nozzles.swivel_rad),
+            gimbal_deg=np.degrees(self.nozzles.swivel_rad).ravel(),
             thrust_n=np.linalg.norm(self.nozzles.forces_n, axis=1).sum(),
             roll_torque_n_m=self.roll_n_m,
             flap_deg=np.degrees(self.folds),
@@ -686,8 +686,9 @@ def plot(record: Record, path: Path) -> None:
     axes[1, 1].plot(t, log["flap_deg"], label=["forward +y", "forward -y", "aft +y", "aft -y"])
     axes[1, 1].set(title="Flaps folded", ylabel="deg")
     axes[1, 1].legend()
-    axes[1, 2].plot(t, log["pins_m"][:, 0, 0], label="along the arms")
-    axes[1, 2].plot(t, log["pins_m"].mean(1)[:, 1], label="across")
+    pins = log["pins_m"].reshape(-1, 2, 3)
+    axes[1, 2].plot(t, pins[:, 0, 0], label="along the arms")
+    axes[1, 2].plot(t, pins.mean(1)[:, 1], label="across")
     axes[1, 2].set(title="Pins from the catch", ylabel="m")
     axes[1, 2].legend()
     grid(fig, axes)

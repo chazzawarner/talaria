@@ -295,7 +295,7 @@ def test_what_is_plotted_follows_from_where_the_ship_is(log):
     up = ship.pins.height_m - ship.centre_of_mass_m
     for k, side in enumerate((1, -1)):
         at = log["position_m"] + q.apply([0, side * out, up]) - tower.middle_m
-        np.testing.assert_allclose(log["pins_m"][:, k], at @ AXES.T, atol=1e-6)
+        np.testing.assert_allclose(log["pins_m"].reshape(-1, 2, 3)[:, k], at @ AXES.T, atol=1e-6)
     above = log["position_m"][:, 2] + up - tower.rail_height_m
     np.testing.assert_allclose(log["above_arms_m"], above, atol=1e-6)
     v = log["velocity_m_s"]
@@ -317,16 +317,17 @@ def test_engines_and_flaps_keep_to_their_limits(log):
     dt = np.diff(log["time_s"])
     lit = log["throttle"][log["throttle"] > 0]
     assert lit.min() >= CLUSTER.least_throttle and lit.max() <= 1
-    a, b = np.radians(log["gimbal_deg"]).T
+    swivel = log["gimbal_deg"].reshape(-1, 3, 2)
+    a, b = np.radians(swivel).T
     assert np.degrees(np.arccos(np.cos(a) * np.cos(b))).max() <= CLUSTER.gimbal_deg + 0.02
-    swing = np.linalg.norm(np.diff(log["gimbal_deg"], axis=0), axis=2).max(1)
+    swing = np.linalg.norm(np.diff(swivel, axis=0), axis=2).max(1)
     assert (swing <= CLUSTER.gimbal_rate_deg_s * dt + 1e-6).all()
     fold = np.abs(np.diff(log["flap_deg"], axis=0)).max(1)
     assert (fold <= SHAPE.aft.rate_deg_s * dt + 1e-6).all()
     assert log["flap_deg"].min() >= 0 and log["flap_deg"].max() <= SHAPE.aft.folded_deg + 1e-6
     # Flaps do steer the fall, and gimbals the burn.
     assert np.ptp(log["flap_deg"][log["phase"] == 0], axis=0).max() > 5
-    assert np.abs(log["gimbal_deg"][log["phase"] == 1]).max() > 10
+    assert np.abs(swivel[log["phase"] == 1]).max() > 10
 
 
 def test_cold_gas_rolls_it_only_on_one_engine(log):
@@ -370,7 +371,9 @@ def test_catching_it_takes_the_impulse_that_newton_says(log):
             r.apply(f * CLUSTER.thrust_n * direction(np.radians(g)))[2]
             for f, g in zip(fs, gs, strict=True)
         )
-        for r, fs, gs in zip(body, log["throttle"][start:], log["gimbal_deg"][start:], strict=False)
+        for r, fs, gs in zip(
+            body, log["throttle"][start:], log["gimbal_deg"].reshape(-1, 3, 2)[start:], strict=False
+        )
     ]
     m = log["mass_kg"][start : stop + 1]
     net = np.array(push) + log["air_force_n"][start : stop + 1, 2] - m * SCENARIO.gravity_m_s2
@@ -615,13 +618,29 @@ def test_engines_go_out_when_the_real_ones_did(flight15):
 
 
 @pytest.mark.example
-def test_two_real_seconds_too_late_miss_the_curve(flight15):
-    """The comparison can tell this flight from one that lights its engines 150 m lower."""
+@pytest.mark.parametrize("later_s, slower", [(2, 1), (-2, 1), (0, 1.1), (0, 0.9)])
+def test_the_real_curve_tells_another_flight_apart(flight15, later_s, slower):
+    """Its zero and delay are fitted, so it must still notice 2 s, or a tenth of the speed."""
+    s = flight15.scenario
+    readings = [(before * slower + later_s, height) for before, height in s.reference.altitude]
+    other = s.model_copy(
+        update=dict(reference=s.reference.model_copy(update=dict(altitude=readings)))
+    )
+    stopped = flight15.results["shut_down_starts_s"]
+    off, _, _ = tc.against_reference(other, flight15.telemetry, stopped)
+    assert np.sqrt(np.mean(off**2)) > s.gates.altitude_rms_m
+
+
+@pytest.mark.example
+def test_a_shorter_burn_is_caught_and_seen():
+    """A lighter ship lit 117 m lower ends on the arms too, 1.5 s sooner than the real one."""
     d = yaml.safe_load((ROOT / "scenarios" / "starship_flight15.yaml").read_text())
-    d["flight"]["flip"]["duration_s"] = 6.7
+    d["ship"]["dry_mass_kg"], d["truth"]["settle_s"] = 130000, 2
+    d["flight"]["flip"]["ignition_height_m"] = 800
+    d["flight"]["phases"][0]["duration_s"] = 3.5
     record = solve(d)
-    off = next((c for c in record.checks if c.name.startswith("real flight: height")), None)
-    assert off is None or not off.passed
+    assert record.results["contact_time_s"] > 0
+    assert not check(record, "real flight: time").passed
 
 
 # Lift, drag and pitching moment of a ship like this one, read off Fig. 2 of Chen et al.,
