@@ -331,7 +331,7 @@ class _Flown:
         self.orders: list[Order] = []
         self.log: dict[str, list[Any]] = {}
         jets = self._jets = s.ship.thrusters
-        self._n = len(jets.layout)
+        self._n, self._wrenches = len(jets.layout), jets.wrenches
         self._off = (0,) * self._n
         self._on = np.zeros(2 * self._n)
         self.impulse_n_s = np.zeros(2)
@@ -501,7 +501,7 @@ class _Flown:
             turn, state = (chaser, self.chaser) if k == 0 else (target, self.target)
             on = self._on[k * self._n : (k + 1) * self._n]
             if on.any():
-                wrench = self._jets.wrenches @ on
+                wrench = self._wrenches @ on
                 out.append(
                     (turn.apply(wrench[:3]), state.position_m - origin, turn.apply(wrench[3:]))
                 )
@@ -590,7 +590,7 @@ class _Flown:
                 self._fire(on)
                 until += count * tick_ns
                 while scene.time_ns < until:
-                    self._go(min(scene.time_ns + chunk_ns, until))
+                    self._go(min(scene.time_ns + chunk_ns, until), near)
                     if fine and self._due():
                         self._note()
             window += 1
@@ -611,10 +611,10 @@ class _Flown:
         just = self.meeting is not None and self.time_s - self.contact_s < 10
         return self.scene.time_ns - self._row_ns >= (NS_PER_S // 10 if just else NS_PER_S // 2)
 
-    def _go(self, until_ns: int) -> None:
-        """On to `until_ns`, with nothing changing on the way, and look."""
+    def _go(self, until_ns: int, near: bool) -> None:
+        """On to `until_ns`, with nothing changing on the way. Only when `near` can they touch."""
         scene, repeating = self.scene, self._repeat is not None
-        before = self.seen() if self.meeting is None else None
+        before = self.seen() if near and self.meeting is None else None
         if not repeating:
             self.books.open()
         began, uncovered = scene.time_ns, [k for k in KINDS if not self.settled(k)]
@@ -629,8 +629,8 @@ class _Flown:
         self.look()
         if not repeating:
             self.books.close()
-        if before is not None:
-            if scene.totals().contacts:
+        if self.meeting is None:
+            if before is not None and scene.totals().contacts:
                 self._touch(before)
             return
         if self.locked is not None:
@@ -665,7 +665,7 @@ class _Flown:
             return
         self._on = on
         for k, name in enumerate(SHIPS):
-            wrench = self._jets.wrenches @ on[k * self._n : (k + 1) * self._n]
+            wrench = self._wrenches @ on[k * self._n : (k + 1) * self._n]
             self.scene.push(f"{name}_thrusters", wrench[:3].tolist(), wrench[3:].tolist())
         for body, rate in self._burning_kg_s().items():
             self.scene.burn(body, rate)
