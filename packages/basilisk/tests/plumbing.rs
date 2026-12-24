@@ -96,8 +96,16 @@ fn a_flow_moves_the_hull_the_other_way_and_the_whole_nowhere() {
 }
 
 /// Turning, so that the flow is swung sideways too, and with the tanks' contents against their ends.
+/// The two are of different shapes, or what a kilogram has for its own turning would cancel.
 fn spun(piped: bool) -> (f64, f64) {
-    let mut s = hull();
+    let uneven = HULL.replace(
+        r#"mass="100" diaginertia="20 20 30""#,
+        r#"mass="100" diaginertia="300 200 400""#,
+    );
+    let mut s = Scene::new(&uneven, [0.0; 3], STEP, &["middle"]).unwrap();
+    for body in ["left", "right"] {
+        s.hold_in_tank(body, body, 100.0, -5.0, 5.0).unwrap();
+    }
     let pipe = s.pipe("left", "right", &["a", "b"]).unwrap();
     s.set_velocity("hull", [0.1, 0.0, 0.0], [0.05, 0.02, 0.1])
         .unwrap();
