@@ -474,6 +474,8 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
 ]
 for (const [name, verdict, plots] of PROBLEMS)
   test(`${name} opens, draws and plays`, async ({ page }) => {
+    // Without a graphics card each frame of the Moon and the modelled lander takes seconds.
+    if (name === 'blue_ghost_m1' && process.platform === 'linux') test.setTimeout(180_000)
     await start(page)
     await open(page, `^${name} `)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
