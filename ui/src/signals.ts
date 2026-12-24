@@ -46,6 +46,7 @@ const KNOWN: Record<string, Known> = {
   saturated: { label: 'Thrust Saturated', unit: 'yes = 1', held: true },
   contact_force_n: { label: 'Contact Force' },
   torque_n_m: { label: 'Torque', parts: BODY, held: true, note: 'About the body axes' },
+  plan_start_s: { label: 'Plan Start', held: true, aside: true, note: 'When the plan being flown began. It steps when guidance changes its plan' },
   energy_j: { label: 'Energy', aside: true },
   'touchdown.stroke_m': { label: 'Leg Stroke', parts: ['Leg 1', 'Leg 2', 'Leg 3', 'Leg 4'], limits: (r) => MAX(r.scenario.lander?.legs?.travel_m) },
   'touchdown.thrust_n': { label: 'Thrust', note: "Along the body's axis", limits: (r) => MAX(r.scenario.lander?.max_thrust_n) },

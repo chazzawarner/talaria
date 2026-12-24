@@ -68,7 +68,7 @@ printed and had to be inferred, so part of that match is by construction.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/campaign-dark.png">
-  <img src="docs/images/campaign-light.png" alt="A campaign of 1000 landings: where each came down, zones holding 50, 95 and 99 percent, the pass rate with its interval, and the failures">
+  <img src="docs/images/campaign-light.png" alt="A campaign of 1000 landings: tubes round the mean path that hold 50 and 95 percent of flights, where each came down, zones holding 50, 95 and 99 percent, the pass rate with its interval, and the failures">
 </picture>
 
 A thousand descents with noisy navigation, planning again in flight, from varied starts, with an engine and gravity that are not

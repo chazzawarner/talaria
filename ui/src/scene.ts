@@ -38,6 +38,8 @@ export type Scene = {
   craft: Craft[]
   plan: P[]
   planDots: P[]
+  /** Plans changed in flight, and which one was being flown at a row. They stand in for `plan`. */
+  plans?: { paths: P[][]; at: (k: number) => number }
   start?: P
   target?: P
   centre: P
@@ -80,6 +82,15 @@ const lander = (visual?: { body_radius_m: number; body_height_m: number }): Look
   return { shape: { kind: 'lander', radius, height }, spine: [[0, 0, 0], [0, 0, height]], tall: height }
 }
 
+/** One plan is drawn as it was tracked. Several are drawn whole, each on its own. */
+const plansOf = (r: RunRecord, from: (p?: number[]) => P | undefined): Pick<Scene, 'plan' | 'plans'> => {
+  const started = r.telemetry.plan_start_s as number[] | undefined
+  if (!r.plans || !started) return { plan: (vectors(r.telemetry, 'reference_position_m') ?? []).map((p) => from(p)!) }
+  const starts = r.plans.map((p) => p.start)
+  // The last metres straight down belong to no plan of guidance's, so the last one stays.
+  return { plan: [], plans: { paths: r.plans.map((p) => p.path.map((q) => from(q)!)), at: (k) => starts.findLastIndex((s) => s <= started[k]! + 1e-9) } }
+}
+
 type Parts = Pick<Scene, 'craft'> & Partial<Scene>
 const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) => P | undefined) => Parts | undefined> = {
   landing(r, path, from) {
@@ -93,7 +104,7 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
         // Ground contact ends this kind of run, so only the last row can be touching.
         touching: (k) => k === path.length - 1 && path[k]![2] < 0.05,
       }],
-      plan: (vectors(r.telemetry, 'reference_position_m') ?? []).map((p) => from(p)!), start: from(r.scenario.initial?.position_m), target: [0, 0, 0], ground: { slope: 0 },
+      ...plansOf(r, from), start: from(r.scenario.initial?.position_m), target: [0, 0, 0], ground: { slope: 0 },
       glideHalfAngleDeg: r.scenario.constraints?.glide_slope_half_angle_deg ?? undefined, ...EXHAUST,
     }
   },

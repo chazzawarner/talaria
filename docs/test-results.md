@@ -337,9 +337,21 @@ reserve would cost propellant; [how much is right](open-questions.md) needs a re
 
 **Height error.** With 1 cm, 10 cm or 1 m of steady error in height, either way, it touches down at 0.70 m/s.
 
-**Guidance failing in flight.** Guidance that crashes, gives up, lies, or answers for another moment leaves the first plan flying,
-and the lander arrives. TLC checked every order of answers for the model of this. Five bugs planted in the model, and all of about
-17 planted in the code around it, were caught.
+**Guidance failing in flight.** Guidance that crashes, gives up, lies, or offers a plan for the past or too late leaves the first plan
+flying, and the lander arrives. TLC checked any plan offered at any time, in flights 7 ticks long. Six bugs planted in the
+model were caught, and 16 of 17 planted in the code around it and in the tubes. The other led to a new test that catches it.
+
+**Tubes.** From 10 made-up flights with a known spread, the next lay inside the 50% and 95% tubes that often, within 4 points, over 800 tries.
+Being early or late by 30 m did not widen them.
+
+## Landing on replanning alone
+
+2026-12-24. `mars_descent_replanned`: 0.34 m/s² to the side that guidance is not told of, and no tracking. Guidance plans again every 4 s.
+
+| | Plans | Miss | Furthest from the first plan |
+|---|---|---|---|
+| Planning again | 11 | 1.0 m | 39 m |
+| One plan | 1 | 303 m | |
 
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 

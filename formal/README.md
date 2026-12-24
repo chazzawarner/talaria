@@ -11,12 +11,12 @@ uv run talaria verify runs/mars_descent_noisy-…      # a run already recorded
 
 | Question | Tool | Applies to |
 |---|---|---|
-| With this scenario's timing, can any order of late, bad or lost answers make it fly the wrong plan? | [`tla/Replanning.tla`](tla/Replanning.tla) | Any scenario that sets `replanning` |
-| Did this run do only what the model allows? | [`tla/Trace.tla`](tla/Trace.tla) | Any run that replanned |
-| Is this plan inside the glide slope, the engine's limits and its propellant at every instant? | [`checker/`](checker/Talaria/Checker.lean) | Point-mass landings with steady thrust between points |
+| Can guidance make it fly the wrong plan, whatever it offers and whenever? | [`tla/Replanning.tla`](tla/Replanning.tla) | Any run in which guidance offered a new plan |
+| Did this run do only what the model allows? | [`tla/Trace.tla`](tla/Trace.tla) | The same |
+| Is every plan flown inside the glide slope, the engine's limits and its propellant at every instant? | [`checker/`](checker/Talaria/Checker.lean) | Point-mass landings with steady thrust between points |
 
-The model takes its timing from the scenario and the checker its plan from the record, so a new scenario
-needs no new proof. A new kind of problem does need a new model or theorem.
+The model assumes nothing about when or how guidance plans, and the checker takes its plans from the record, so a new
+scenario or algorithm needs no new proof. A new kind of problem does need a new model or theorem.
 
 ## Why believe the checker
 
@@ -30,6 +30,7 @@ cd formal/proofs && lake exe cache get && lake build
 
 ## What they do not say
 
+- The first question is asked of flights 7 ticks long, which is long enough for two plans to meet in every way.
 - TLA+ says nothing about numbers or physics, or that `executive.py` matches the model. Checking recorded
   runs against it is evidence of that, not proof.
 - Lean says nothing about the flight, only the plan. The slack it allows is 1 mm and 1e-5 of maximum thrust, the

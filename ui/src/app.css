@@ -120,13 +120,17 @@ button.event:hover { color: var(--text); }
 .craft-view .stated { margin: var(--space-3) var(--space-3) 0; }
 .craft-view .model { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
 
-.campaign { position: absolute; inset: 0; z-index: 2000; overflow: auto; padding: var(--space-4); background: var(--surface); }
-.campaign > p { margin: 0 0 var(--space-4); }
+.campaign { position: absolute; inset: 0; z-index: 2000; background: var(--surface); }
+.campaign.split { display: grid; grid-template-columns: 1fr 1fr; }
+.campaign .paths { border-right: 1px solid var(--line); }
+.told { height: 100%; overflow: auto; padding: var(--space-4); }
+.told > p { margin: 0 0 var(--space-4); }
 .campaign h3 { margin: 0 0 var(--space-2); font-size: var(--text-m); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: var(--space-4) calc(2 * var(--space-4)); align-items: start; }
 .cards .wide { grid-column: 1 / -1; }
 .cards td:not(:has(div)) { white-space: nowrap; }
 .cards .tall { grid-row: span 2; }
+.legend .tube { height: 10px; background: color-mix(in srgb, var(--plan) 65%, transparent); } .legend .tube.outer { background: color-mix(in srgb, var(--plan) 30%, transparent); }
 .cards .field { margin-bottom: var(--space-2); }
 .stack { display: grid; gap: var(--space-4); }
 .over { position: relative; }

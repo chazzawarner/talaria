@@ -47,11 +47,6 @@ Written by `docs/fields.py` from the code that checks these files. [Interfaces](
 | `navigation.bias` | a group |  | Drawn once, and kept for the whole flight. One standard deviation along each axis, with a normal distribution. |
 | `navigation.bias.position_m` | number ≥ 0 | `0.0` |  |
 | `navigation.bias.velocity_m_s` | number ≥ 0 | `0.0` |  |
-| `replanning` | a group |  | Plan again in flight, from wherever navigation says the lander is. |
-| `replanning.every_s` | number > 0 | needed | Time between requests; a whole number of control periods. |
-| `replanning.lead_s` | number > 0 | `0.5` | The new plan starts this long after it is asked for. A later answer is thrown away. |
-| `replanning.solve_s` | number ≥ 0 | `0.2` | How long the solver is taken to need. Stated, not measured, so that a run repeats. |
-| `replanning.min_to_go_s` | number > 0 | `5.0` | Ask for no new plan closer to the end than this. |
 | `final_descent` | a group |  | Plan to a point above the target, then come straight down until the ground is met. |
 | `final_descent.height_m` | number > 0 | needed | Of that point above the target. |
 | `final_descent.speed_m_s` | number > 0 | needed | Downwards, from there to the ground. |

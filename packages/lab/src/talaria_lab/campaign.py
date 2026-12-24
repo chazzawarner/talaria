@@ -33,6 +33,8 @@ CONFIDENCE = 0.95
 BANDS = (0.05, 0.25, 0.5, 0.75, 0.95)
 BAND_TIMES = 201
 ELLIPSES = (0.5, 0.95, 0.99)
+TUBES = (0.5, 0.95)
+TUBE_RINGS = 51
 LANDED_BELOW_M = 1.0
 Array = NDArray[np.float64]
 
@@ -170,7 +172,7 @@ def _landing(run: Run | Record) -> list[float] | None:
     rows = run.telemetry.get("position_m")
     if not rows or not frame.endswith("_enu"):
         return None
-    target = getattr(getattr(run.scenario, "target", None), "position_m", (0.0, 0.0, 0.0))
+    target = _target(run)
     east, north, up = (float(a - b) for a, b in zip(rows[-1], target, strict=True))
     if isinstance(run, Run) and up > LANDED_BELOW_M:
         return None
@@ -253,6 +255,69 @@ def quantile(values: Array, q: float) -> dict[str, float | None]:
     )
 
 
+def _reach(chance: float, n: int) -> float:
+    """How far out, in squared standard deviations, the next of n normal points in a plane falls
+    with this chance. It allows for the mean and spread being estimated from those n."""
+    return float(2 * (n - 1) * (n + 1) / (n * (n - 2)) * stats.f.ppf(chance, 2, n - 2))
+
+
+def corridor(times: Array, paths: Array) -> dict[str, Any] | None:
+    """Tubes round the mean path: at any one time, the next run should be inside with each chance.
+
+    `paths` is runs by times by three, with NaN after a run has ended. Only the spread across the
+    direction of travel is counted, since being early or late is not being off the path. It says
+    nothing of the chance of staying inside all the way down, which is lower.
+    """
+    count = np.isfinite(paths[:, :, 0]).sum(axis=0)
+    enough = np.flatnonzero(count >= max(3, len(paths) / 2))
+    if len(enough) < 2:
+        return None
+    centre = np.nanmean(paths[:, enough], axis=0)
+    along = np.gradient(centre, times[enough], axis=0)
+    speed = np.linalg.norm(along, axis=1)
+    if speed.max() < 1e-9:
+        return None
+    rows = np.unique(np.linspace(0, len(enough) - 1, min(TUBE_RINGS, len(enough))).astype(int))
+    rings = []
+    ahead = along[int(speed.argmax())]
+    for i in rows:
+        here = paths[:, enough[i]]
+        off = here[np.isfinite(here[:, 0])] - centre[i]
+        # Hovering has no direction of travel, so the last one stands.
+        ahead = along[i] if speed[i] > 1e-3 * speed.max() else ahead
+        # Two directions across the path, and how the runs spread along each.
+        across = np.linalg.svd(ahead[None])[2][1:]
+        flat = off @ across.T
+        cov = np.cov(flat.T)
+        lengths, turn = np.linalg.eigh(cov)
+        axes = (turn * np.sqrt(np.maximum(lengths, 0))).T @ across
+        rings.append((axes, flat, cov, len(off)))
+    tubes = []
+    for chance in TUBES:
+        inside = total = 0
+        semi = []
+        for axes, flat, cov, n in rings:
+            scale = _reach(chance, n)
+            semi.append((axes[::-1] * math.sqrt(scale)).tolist())
+            distance = np.einsum("ij,jk,ik->i", flat, np.linalg.pinv(cov), flat)
+            inside, total = inside + int((distance <= scale).sum()), total + n
+        tubes.append(dict(chance=chance, semi_axes_m=semi, inside=inside / total))
+    return dict(time_s=times[enough[rows]].tolist(), centre_m=centre[rows].tolist(), tubes=tubes)
+
+
+def _corridor(target: Any, times: Array, sampled: list[Any]) -> dict[str, Any] | None:
+    """From the target, as landings are."""
+    keys = [f"position_m.{i}" for i in range(3)]
+    flown = [np.stack([s[k] for k in keys], axis=1) for s in sampled if s and keys[0] in s]
+    if len(flown) < 3:
+        return None
+    return corridor(times, np.array(flown) - np.array(target))
+
+
+def _target(run: Run | Record) -> Any:
+    return getattr(getattr(run.scenario, "target", None), "position_m", (0.0, 0.0, 0.0))
+
+
 def landing_zone(points: Array) -> dict[str, Any] | None:
     """Ellipses where the next landing should fall with the given chance, if misses are normal.
 
@@ -270,7 +335,7 @@ def landing_zone(points: Array) -> dict[str, Any] | None:
     distance = np.einsum("ij,jk,ik->i", off, np.linalg.inv(cov), off)
     ellipses = []
     for chance in ELLIPSES:
-        scale = 2 * (n - 1) * (n + 1) / (n * (n - 2)) * stats.f.ppf(chance, 2, n - 2)
+        scale = _reach(chance, n)
         ellipses.append(
             dict(
                 chance=chance,
@@ -367,6 +432,7 @@ def conduct(campaign: Campaign, inputs: dict[str, Any], jobs: int | None = None)
         enough=campaign.required_pass_rate is None
         or summary["pass_rate"]["low"] >= campaign.required_pass_rate,
         bands=_bands(times, sampled) if times is not None else {},
+        corridor=_corridor(_target(nominal), times, sampled) if times is not None else None,
         runs=rows,
     )
 

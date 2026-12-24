@@ -52,7 +52,7 @@ its checks, so nobody noticed that Talaria flew such plans anyway. Guidance writ
 |---|---|---|
 | Scenario to problem | The problem posed is the one written: units, frame, reserve, target | Types, and tests over generated scenarios |
 | Problem to guidance | Guidance cannot see the vehicle file or true physics | Import tests; change only the plant and require an identical plan |
-| Guidance to flight | Only a plan that passed every check is flown | Lying guidance, late guidance, crashing guidance |
+| Guidance to flight | Only a plan that passed every check is flown | Lying guidance, late guidance, crashing guidance, on the ground and in flight |
 | Command to physics | No command is applied outside its valid time | Tests, and **TLA+** for replanning |
 | Physics to checks | A silent fault is caught | Known faults: no gravity, wrong mass flow, thrust 3% high |
 | Whole run | Ends in exactly one outcome; "pass" only if every check ran and passed | Tests above; **TLA+** could cover it |
@@ -78,9 +78,9 @@ Any new guidance or physics plugin must pass one shared set of tests before it i
 | **Lean** | That a mathematical statement is true | That our code implements it, that rounding is harmless, or that the model fits reality |
 
 **TLA+ is mostly for A.** While the flight loop did one thing at a time, tests covered its orderings. Replanning ended
-that: a solver still running while old commands expire, an answer arriving for a state long past, a failure mid-swap. The
-[model](../formal/tla/Replanning.tla) was written before that code. It checks that there is one active plan, no expired command
-and no late plan accepted for the wrong state, and that every run ends.
+that: guidance may offer a plan that has already begun, one that starts after the present one ends, or a bad one while a good one
+waits. The [model](../formal/tla/Replanning.tla) assumes nothing about guidance: any plan may come at any time. It checks that every
+command comes from a checked plan that is in force, that each plan starts on time, and that there is never a gap.
 
 It returns in B where a vehicle has modes: touchdown (when may the engine be cut?) and docking
 (approach, hold, abort, latch). Mars Polar Lander was most probably lost to exactly this kind of

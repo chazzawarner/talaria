@@ -6,6 +6,9 @@ import { axes, naming } from './units'
 export type Interval = { value: number; low: number | null; high: number | null }
 export type Member = { index: number; outcome: string; reason: string; passed: boolean; landing: [number, number] | null; results: Record<string, number> }
 export type Zone = { centre_m: [number, number]; centre_error_m: [number, number]; ellipses: { chance: number; semi_axes_m: [number, number]; angle_deg: number; inside: number }[] }
+/** The mean path, and across it at each point the two half-widths of an ellipse. From the target. */
+export type Corridor = { centre: P[]; tubes: { chance: number; semi: [P, P][]; inside: number }[] }
+type P = [number, number, number]
 export type Campaign = {
   name: string
   description: string
@@ -18,6 +21,8 @@ export type Campaign = {
   failures: { outcome: string; reason: string; runs: number; examples: number[] }[]
   results: { key: string; label: string; unit: string; values: number[]; quantiles: (Interval & { q: number })[] }[]
   zone?: Zone
+  corridor?: Corridor
+  glideHalfAngleDeg?: number
   bands: { key: string; label: string; unit: string; lines: number[][] }[]
   times: number[]
 }
@@ -47,6 +52,9 @@ export function parseCampaign(text: string): Campaign {
       quantiles: Object.entries<any>(r.quantiles).map(([q, i]) => ({ q: Number(q), ...i })),
     })),
     zone: s.landing_zone ?? undefined,
+    // Older campaigns have none.
+    corridor: d.corridor ? { centre: d.corridor.centre_m, tubes: d.corridor.tubes.map((t: any) => ({ chance: t.chance, semi: t.semi_axes_m, inside: t.inside })) } : undefined,
+    glideHalfAngleDeg: d.inputs.scenario.constraints?.glide_slope_half_angle_deg ?? undefined,
     times: d.bands.time_s ?? [],
     bands: Object.entries<number[][]>(d.bands.signals ?? {}).map(([key, lines]) => ({ key, ...part(key, frame), lines })),
   }

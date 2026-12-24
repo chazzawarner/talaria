@@ -23,6 +23,8 @@ export type RunRecord = {
   telemetry: Telemetry
   /** A plan recorded at its own times instead of at the flight's rows. */
   plan?: { time: number[]; telemetry: Telemetry }
+  /** Every plan guidance made, the first and those it changed to in flight, where it changed to any. */
+  plans?: { start: number; path: number[][] }[]
   plannedEnd?: number
   /** The inputs as recorded. `scene.ts` and `signals.ts` look up sizes and limits here. */
   scenario: any
@@ -52,6 +54,15 @@ function table(rows: any): { time: number[]; telemetry: Telemetry } {
   return { time, telemetry }
 }
 
+function plansOf(d: any): RunRecord['plans'] {
+  if (!d.plans?.length) return
+  const all = [{ start_s: 0, ...d.guidance.reference }, ...d.plans]
+  return all.map((p) => {
+    if (!Number.isFinite(p.start_s) || !Array.isArray(p.position_m) || !p.position_m.length || !finite(p.position_m)) throw new Error('A plan made in flight cannot be read')
+    return { start: p.start_s, path: p.position_m }
+  })
+}
+
 export function parseRecord(text: string): RunRecord {
   const d: any = JSON.parse(text)
   const landing = d?.schema === 'talaria.run/1'
@@ -76,7 +87,9 @@ export function parseRecord(text: string): RunRecord {
     physics: d.backend?.backend ?? 'not recorded',
     ...table(d.telemetry),
     plan: reference ? table(reference) : undefined,
-    plannedEnd: landing ? g.final_time_s : d.results?.final_time_s,
+    plans: plansOf(d),
+    // Guidance that changes its mind may change when it means to land.
+    plannedEnd: landing ? (d.replans?.findLast((e: any) => e.event === 'started')?.plan_end_s ?? g.final_time_s) : d.results?.final_time_s,
     scenario: d.scenario,
     vehicle: d.vehicle,
   }

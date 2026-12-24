@@ -36,7 +36,8 @@ ELAN_SHA256 = {
 }
 SETUP = "run `talaria verify --setup`"
 TIMEOUT_S = 300
-RULES = ("InTime", "Checked", "OnTime", "OneAtATime", "GivesUp", "NeverStuck")
+RULES = ("InTime", "Checked", "OnTime", "NoGap", "NotForgotten", "NeverStuck")
+MODEL_TICKS = 7  # Rules about order need no more: every way for two plans to meet fits in this.
 SLACK_M = 1e-3  # as the plan's other checks allow
 THRUST_SLACK = 1e-5  # of the maximum
 
@@ -121,20 +122,10 @@ def setup() -> None:
 # TLA+: who may steer, and when
 
 
-def _ticks(document: dict[str, Any]) -> dict[str, int]:
-    """The scenario's timing, as the constants of `Replanning.tla`."""
-    scenario = document["scenario"]
-    s, period = scenario["replanning"], scenario["control"]["period_ms"] * 1_000_000
-    end = round(document["guidance"]["final_time_s"] * 1e9)
-    ns = {name: round(s[name] * 1e9) for name in ("every_s", "lead_s", "min_to_go_s")}
-    last = math.ceil(end / period)
-    return dict(
-        End=last,
-        Every=ns["every_s"] // period,
-        Lead=ns["lead_s"] // period,
-        # The last tick at which a request leaves enough time, written as time left.
-        MinToGo=last - (end - ns["min_to_go_s"]) // period,
-    )
+def _tick(document: dict[str, Any], time_s: float) -> int:
+    """The first tick at or after a moment, which is when the flight loop sees it."""
+    period_ns = document["scenario"]["control"]["period_ms"] * 1_000_000
+    return int(-(-round(time_s * 1e9) // period_ns))
 
 
 def _tlc(module: str, configuration: str, extra: str = "", source: Path | None = None) -> str:
@@ -163,17 +154,14 @@ def _first_error(output: str) -> str:
     return next((x for x in output.splitlines() if x.startswith("Error:")), "no answer from TLC")
 
 
-def timing(document: dict[str, Any], source: Path | None = None) -> Evidence:
-    """With this scenario's timing, can any order of answers break the rules?"""
-    question = "Replanning: every order of answers"
-    if not document["scenario"].get("replanning"):
-        return Evidence(question, "not run", "this scenario does not plan again in flight")
-    if document["guidance"]["reference"] is None:
-        return Evidence(question, "not run", "there was no plan to fly")
-    constants = " ".join(f"{k} = {v}" for k, v in _ticks(document).items())
+def orders(document: dict[str, Any], source: Path | None = None) -> Evidence:
+    """Can any plans, offered at any times, break the rules?"""
+    question = "Replanning: any plan, offered at any time"
+    if not document.get("replans"):
+        return Evidence(question, "not run", "guidance offered no new plan in this flight")
     configuration = (
-        f"SPECIFICATION Spec\nCONSTANTS {constants}\nINVARIANTS {' '.join(RULES)}\n"
-        "PROPERTY Onward\nCHECK_DEADLOCK FALSE\n"
+        f"SPECIFICATION Spec\nCONSTANTS End = {MODEL_TICKS} First = {MODEL_TICKS - 2}\n"
+        f"CONSTANT Offered <- AnyPlan\nINVARIANTS {' '.join(RULES)}\nCHECK_DEADLOCK FALSE\n"
     )
     try:
         output = _tlc("Replanning", configuration, source=source)
@@ -181,8 +169,9 @@ def timing(document: dict[str, Any], source: Path | None = None) -> Evidence:
         return Evidence(question, "not run", str(why))
     if "No error has been found" in output:
         found = re.findall(r"([\d,]+) distinct states found, 0 states left", output)
+        states = f"{int(found[-1].replace(',', '')):,} states"
         return Evidence(
-            question, "pass", f"{int(found[-1].replace(',', '')):,} states, all allowed"
+            question, "pass", f"{states}, all allowed, in flights of {MODEL_TICKS} ticks"
         )
     return Evidence(question, "fail", _first_error(output))
 
@@ -190,33 +179,38 @@ def timing(document: dict[str, Any], source: Path | None = None) -> Evidence:
 def trace(document: dict[str, Any]) -> Evidence:
     """Did this run do only what the model allows?"""
     question = "Replanning: this run follows the model"
-    events, log = document.get("replans"), document["telemetry"]
-    if events is None:
-        return Evidence(question, "not run", "this run did not plan again in flight")
+    # Being told there is no plan changes nothing, so it is not in the model.
+    events = [e for e in document.get("replans", []) if e["event"] != "no_plan"]
+    if not document.get("replans"):
+        return Evidence(question, "not run", "guidance offered no new plan in this flight")
+    log = document["telemetry"]
     period_s = document["scenario"]["control"]["period_ms"] / 1000
-    ticks = _ticks(document)
-    starts = [round(t / period_s) for t in log["time_s"][:-1]]
-    # The plan each command came from must be the last one started.
-    begun = {
-        round(e["time_s"] / period_s): e["plan_start_s"] for e in events if e["event"] == "started"
-    }
-    following, steered = 0.0, [t for t in starts if t < ticks["End"]]
-    for tick, used in zip(steered, log["plan_start_s"], strict=False):
-        following = begun.get(tick, following)
+    begun = {_tick(document, e["time_s"]): e for e in events if e["event"] == "started"}
+    first = document["guidance"]["reference"]["time_s"][-1]
+    # The plan each command came from must be the last one started, until that one ends.
+    following, end, steered = 0.0, _tick(document, first), 0
+    for t, used in zip(log["time_s"][:-1], log["plan_start_s"], strict=False):
+        tick = _tick(document, t)
+        if tick >= end:
+            break
+        if tick in begun:
+            following = begun[tick]["plan_start_s"]
+            end = _tick(document, begun[tick]["plan_end_s"])
         if used != following:
             return Evidence(
                 question, "fail", f"at {tick * period_s:g} s it flew a plan that was not in force"
             )
+        steered += 1
     recorded = ", ".join(
-        f'<<{round(e["time_s"] / period_s)}, "{e["event"]}", '
-        f"{round(e['plan_start_s'] / period_s)}>>"
+        f'<<{_tick(document, e["time_s"])}, "{e["event"]}", '
+        f"{_tick(document, e['plan_start_s'])}, {_tick(document, e['plan_end_s'])}>>"
         for e in events
     )
-    module = f"---- MODULE Run ----\nEXTENDS Trace\nRecorded == <<{recorded}>>\n====\n"
-    constants = " ".join(f"{k} = {v}" for k, v in ticks.items())
+    module = f"---- MODULE Run ----\nEXTENDS Trace\nTold == <<{recorded}>>\n====\n"
     configuration = (
-        f"SPECIFICATION TraceSpec\nCONSTANTS {constants} Stop = {len(steered)}\n"
-        "CONSTANT Events <- Recorded\nINVARIANT NotFollowed\nCHECK_DEADLOCK FALSE\n"
+        f"SPECIFICATION TraceSpec\nCONSTANTS End = 0 First = {_tick(document, first)}"
+        f" Stop = {steered}\nCONSTANTS Events <- Told\n Offered <- Recorded\n"
+        "INVARIANT NotFollowed\nCHECK_DEADLOCK FALSE\n"
     )
     try:
         output = _tlc("Run", configuration, module)
@@ -232,9 +226,9 @@ def trace(document: dict[str, Any]) -> Evidence:
 # Lean: is the plan safe at every instant?
 
 
-def _plan(document: dict[str, Any]) -> dict[str, Any]:
+def _plan(document: dict[str, Any], reference: dict[str, Any]) -> dict[str, Any]:
     scenario, vehicle = document["scenario"], document["vehicle"]
-    reference, engine = document["guidance"]["reference"], vehicle["engine"]
+    engine = vehicle["engine"]
     reserve = scenario["guidance"]["thrust_reserve_fraction"]
     held = reserve * (engine["max_thrust_n"] - engine["min_thrust_n"])
     target = list(scenario["target"]["position_m"])
@@ -262,27 +256,30 @@ def _plan(document: dict[str, Any]) -> dict[str, Any]:
 
 
 def proof(document: dict[str, Any]) -> Evidence:
-    """Has a checker that is proved correct accepted this plan?"""
-    question = "Plan: safe at every instant"
+    """Has a checker that is proved correct accepted every plan flown?"""
+    question = "Plans: safe at every instant"
     if document["schema"] != "talaria.run/1":
         return Evidence(question, "not run", "the proof covers a point mass landing only")
-    reference = document["guidance"]["reference"]
-    if reference is None:
+    if document["guidance"]["reference"] is None:
         return Evidence(question, "not run", "there is no plan")
-    if reference["thrust_accel_start_m_s2"] != reference["thrust_accel_end_m_s2"]:
+    plans = [document["guidance"]["reference"], *document.get("plans", [])]
+    if any(p["thrust_accel_start_m_s2"] != p["thrust_accel_end_m_s2"] for p in plans):
         return Evidence(question, "not run", "the proof needs steady thrust between points")
     program = HOME / "checker" / ".lake" / "build" / "bin" / "check"
     if not program.exists():
         return Evidence(question, "not run", f"the Lean checker is not built: {SETUP}")
-    with tempfile.NamedTemporaryFile("w", suffix=".json") as file:
-        json.dump(_plan(document), file)
-        file.flush()
-        done = subprocess.run(
-            [program, file.name], capture_output=True, text=True, timeout=TIMEOUT_S
-        )
-    if done.returncode == 0:
-        limits = document["scenario"]["constraints"]
-        rest = [n for n in ("max_speed_m_s", "max_tilt_deg") if limits[n] is not None]
-        covered = "glide slope, thrust, dry mass and arrival"
-        return Evidence(question, "pass", covered + (f"; not {' or '.join(rest)}" if rest else ""))
-    return Evidence(question, "fail", (done.stdout + done.stderr).strip())
+    for plan in plans:
+        with tempfile.NamedTemporaryFile("w", suffix=".json") as file:
+            json.dump(_plan(document, plan), file)
+            file.flush()
+            done = subprocess.run(
+                [program, file.name], capture_output=True, text=True, timeout=TIMEOUT_S
+            )
+        if done.returncode:
+            why = (done.stdout + done.stderr).strip()
+            return Evidence(question, "fail", f"plan from {plan.get('start_s', 0):g} s: {why}")
+    limits = document["scenario"]["constraints"]
+    rest = [n for n in ("max_speed_m_s", "max_tilt_deg") if limits[n] is not None]
+    covered = f"{len(plans)} plans: " if len(plans) > 1 else ""
+    covered += "glide slope, thrust, dry mass and arrival"
+    return Evidence(question, "pass", covered + (f"; not {' or '.join(rest)}" if rest else ""))

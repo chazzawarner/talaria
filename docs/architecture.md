@@ -50,10 +50,9 @@ reachable from Python.
 
 ## Planning again in flight
 
-`executive.py` decides which plan is flown while the next is worked out. It asks for a plan from where the lander will be a
-little later, and takes the answer only if it comes in time, starts and ends when asked, and passes every check. Otherwise
-the lander keeps the plan it has, which stays valid to its own end. A [TLA+ model](../formal/tla/Replanning.tla) covers every order
-in which answers can arrive, and was written first.
+When to plan again, and from where, belongs to guidance. `executive.py` only asks it, once a control period, whether it has a new
+plan. It takes one that starts before the present plan ends and passes every check. Otherwise the lander keeps the plan it
+has, which stays valid to its own end. A [TLA+ model](../formal/tla/Replanning.tla) covers any plan offered at any time.
 
 ## What uses what
 

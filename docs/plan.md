@@ -40,7 +40,7 @@ Landing gained replanning, seeded noise and dispersions on 2026-12-24.
 | Gate | Status |
 |---|---|
 | 1 cm to 1 m of height error leaves touchdown under 1 m/s | Met |
-| A failed replan never leads to an expired command being flown, modelled in TLA+ first | Met, for every order of answers |
+| A failed replan never leads to an expired command being flown, modelled in TLA+ first | Met, for any plan offered at any time |
 | 1000 seeded runs with every failure explained | Met: 12 failures, all a weak engine |
 
 ## Alongside: the UI

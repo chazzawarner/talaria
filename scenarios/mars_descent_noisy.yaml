@@ -9,7 +9,7 @@ constraints: {glide_slope_half_angle_deg: 45}
 final_time: {fixed_s: 50}
 guidance:
   algorithm: gfold
-  config: {intervals: 100}
+  config: {intervals: 100, replan_every_s: 5, replan_lead_s: 0.5, replan_min_to_go_s: 5}
   gravity_m_s2: [0, 0, -3.711]
   thrust_reserve_fraction: 0.05
 # These errors are chosen, not taken from a real sensor: see docs/open-questions.md.
@@ -17,7 +17,6 @@ navigation:
   seed: 1
   noise: {position_m: 0.2, velocity_m_s: 0.05}
   bias: {position_m: 1.0, velocity_m_s: 0.02}
-replanning: {every_s: 5, lead_s: 0.5, solve_s: 0.2, min_to_go_s: 5}
 final_descent: {height_m: 5, speed_m_s: 0.7}
 truth: {gravity_m_s2: [0, 0, -3.748], thrust_scale: 0.97}
 gates: {terminal_position_m: 5, terminal_speed_m_s: 1}

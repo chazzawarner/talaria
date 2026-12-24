@@ -3,6 +3,7 @@ import { bins, why, type Campaign as Record, type Member } from '../campaign'
 import { Button, Readout, Select } from '../design/components'
 import { precise, reading, ticks } from '../format'
 import { openMember, useStore } from '../store'
+import { FlightPaths } from './FlightPaths'
 
 const percent = (v: number) => `${precise(v * 100)}%`
 const PAD = { left: 48, right: 16, top: 12, bottom: 34 }
@@ -214,7 +215,9 @@ export function Campaign({ campaign: c }: { campaign: Record }) {
   const busy = useStore((s) => s.job.state === 'running')
   const problem = useStore((s) => s.memberError)
   return (
-    <div className="campaign" role="region" aria-label="Campaign">
+    <div className={`campaign ${c.corridor ? 'split' : ''}`} role="region" aria-label="Campaign">
+      {c.corridor && <FlightPaths campaign={c} corridor={c.corridor} />}
+      <div className="told">
       {c.description && <p>{c.description}</p>}
       {busy && <p role="status">Flying that run again.</p>}
       {problem && <pre className="log" role="alert">{problem}</pre>}
@@ -227,6 +230,7 @@ export function Campaign({ campaign: c }: { campaign: Record }) {
         </section>
         <Results campaign={c} />
         {c.bands.length > 0 && c.times.length > 1 && <Bands campaign={c} />}
+      </div>
       </div>
     </div>
   )

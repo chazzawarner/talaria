@@ -31,8 +31,9 @@ lean = pytest.mark.skipif(not BUILT and not MUST, reason="needs `talaria verify 
 @pytest.fixture(scope="module")
 def run():
     s, v = descent_case()
-    more = dict(replanning=dict(every_s=3, lead_s=0.5, solve_s=0.2, min_to_go_s=4))
-    s = Scenario.model_validate(s.model_dump(mode="json", by_alias=True) | more)
+    d = s.model_dump(mode="json", by_alias=True)
+    d["guidance"]["config"] |= dict(replan_every_s=3, replan_min_to_go_s=4)
+    s = Scenario.model_validate(d)
     # As a reader of the file would see it.
     return json.loads(json.dumps(artefact(execute(s, v))))
 
@@ -41,35 +42,18 @@ def run():
 
 
 @tla
-def test_the_rules_hold_for_every_order_of_answers(run):
-    assert formal.timing(run).status == "pass"
+def test_the_rules_hold_for_any_plan_at_any_time(run):
+    assert formal.orders(run).status == "pass"
 
 
 BUGS = {
-    "flies plans that failed their checks": (
-        r"/\ ask.start >= now /\ good",
-        r"/\ ask.start >= now",
-    ),
+    "flies plans that failed their checks": ("/\\ p.good\n", "/\\ TRUE\n"),
+    "takes a plan that has already begun": ("p.start >= now\n", "TRUE\n"),
+    "takes a plan it will never reach": ("p.start < active.end\n", "TRUE\n"),
     "starts a plan early": ("queued # None /\\ queued.start <= now", "queued # None"),
-    "accepts an answer it had given up on": ("ask = pending /\\ ask.start >= now /\\ good", "good"),
-    "waits for ever for a lost answer": ("pending.start <= now\n", "FALSE\n"),
-    "asks while a plan waits to start": ("/\\ queued = None /\\ End", "/\\ End"),
+    "starts a plan a tick late": ("queued.start <= now", "queued.start < now"),
+    "flies on past the end of a plan": ('step = "offer" /\\ now < active.end', 'step = "offer"'),
 }
-
-
-def often(run):
-    """Asks more often than answers can start, which strains the rules most. Short, since every
-    lost answer multiplies the states."""
-    timing = dict(every_s=0.1, lead_s=0.2, solve_s=0.1, min_to_go_s=0.5)
-    return run | {
-        "scenario": run["scenario"] | {"replanning": timing},
-        "guidance": run["guidance"] | {"final_time_s": 2.0},
-    }
-
-
-@tla
-def test_the_rules_hold_even_when_asking_before_the_last_plan_has_begun(run):
-    assert formal.timing(often(run)).status == "pass"
 
 
 @tla
@@ -79,7 +63,7 @@ def test_a_bug_planted_in_the_model_breaks_a_rule(run, tmp_path, bug):
     old, new = BUGS[bug]
     assert text.count(old) == 1
     (tmp_path / "Replanning.tla").write_text(text.replace(old, new))
-    found = formal.timing(often(run), source=tmp_path)
+    found = formal.orders(run, source=tmp_path)
     assert found.status == "fail" and ("violated" in found.detail), found
 
 
@@ -96,8 +80,8 @@ def forget_an_answer(d):
     d["replans"].remove(next(e for e in d["replans"] if e["event"] == "accepted"))
 
 
-def ask_twice(d):
-    first = next(i for i, e in enumerate(d["replans"]) if e["event"] == "asked")
+def start_twice(d):
+    first = next(i for i, e in enumerate(d["replans"]) if e["event"] == "started")
     d["replans"].insert(first, copy.deepcopy(d["replans"][first]))
 
 
@@ -111,7 +95,7 @@ def fly_the_old_plan(d):
 
 @tla
 @pytest.mark.parametrize(
-    "change", [begin_early, forget_an_answer, ask_twice, forget_the_end, fly_the_old_plan]
+    "change", [begin_early, forget_an_answer, start_twice, forget_the_end, fly_the_old_plan]
 )
 def test_a_run_that_broke_the_rules_is_found_out(run, change):
     broken = copy.deepcopy(run)
@@ -122,7 +106,7 @@ def test_a_run_that_broke_the_rules_is_found_out(run, change):
 @tla
 def test_no_answer_in_time_is_not_a_pass(run, monkeypatch):
     monkeypatch.setattr(formal, "TIMEOUT_S", 0.01)
-    found = formal.timing(run)
+    found = formal.orders(run)
     assert found.status == "not run" and "not finished" in found.detail
 
 
@@ -159,6 +143,16 @@ def stricter(section, **values):
 
 
 @lean
+def test_a_plan_made_in_flight_is_checked_too(run):
+    assert "4 plans" in formal.proof(run).detail
+    broken = copy.deepcopy(run)
+    for name in ("thrust_accel_start_m_s2", "thrust_accel_end_m_s2"):
+        broken["plans"][-1][name][7][2] *= 1.01
+    found = formal.proof(broken)
+    assert found.status == "fail" and "plan from" in found.detail
+
+
+@lean
 @pytest.mark.parametrize(
     "change",
     [
@@ -183,11 +177,11 @@ def test_the_checker_refuses_a_plan_that_breaks_a_limit(run, change):
 def test_what_does_not_apply_is_not_run(monkeypatch, run):
     problem, scenario = pose(document("rendezvous"))
     other = problem.execute(scenario).document
-    asked = [formal.timing(other), formal.trace(other), formal.proof(other)]
+    asked = [formal.orders(other), formal.trace(other), formal.proof(other)]
     assert [e.status for e in asked] == ["not run"] * 3 and all(e.detail for e in asked)
     monkeypatch.setattr(formal, "TLC", formal.CACHE / "missing.jar")
     monkeypatch.setattr(formal, "HOME", formal.CACHE / "missing")
-    asked = [formal.timing(run), formal.trace(run), formal.proof(run)]
+    asked = [formal.orders(run), formal.trace(run), formal.proof(run)]
     assert [e.status for e in asked] == ["not run"] * 3
     assert all("--setup" in e.detail for e in asked)
 

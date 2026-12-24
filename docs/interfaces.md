@@ -119,8 +119,7 @@ For powered descent:
 | `prediction.gravity_m_s2` | The gravity to plan with |
 | `constraints` | `glide_slope_half_angle_deg`, `max_speed_m_s`, `max_tilt_deg`. `None` means no limit |
 
-If the scenario asks for the best flight time, or to plan again in flight, `solve` is called many times. It must not
-remember anything between calls.
+If the scenario asks for the best flight time, `solve` is called many times. It must not remember anything between calls.
 
 ### What it returns
 
@@ -145,6 +144,37 @@ If there is no answer, say why: `INFEASIBLE`, `CONSTRAINT_VIOLATION`, `TIME_LIMI
 3. A tracker follows it in Basilisk, with gravity and an engine that may not be what guidance was told.
 
 So an algorithm need not check itself, and cannot pass by claiming to have solved the problem.
+
+### Changing the plan in flight
+
+When to plan again is the algorithm's choice, not the scenario's. One that wants to adds a second method:
+
+```python
+class InFlightGuidance(GuidanceAlgorithm, Protocol):
+    def update(self, problem: PoweredDescentProblem, plan: Trajectory) -> GuidanceSolution | None: ...
+```
+
+Talaria calls `update` once every control period. `problem` is as it now stands, from where navigation says the craft is, with
+the time left on `plan`, the one being flown. Return `None` to carry on, or a solution with a new plan:
+
+- Its `epoch_ns` says when it takes over: now, or later to leave time to work it out. It must be before `plan` ends.
+- It may last as long as it likes, so the landing time can change.
+- It should start where the craft will be then. Talaria does not predict that for you.
+- Until it starts, a newer plan replaces it.
+
+Talaria checks every new plan as strictly as the first. One that fails, starts in the past or never comes changes nothing: the craft
+goes on with the plan it has. The record holds each plan and what became of it. A new object is made for each flight, so
+`update` may keep notes, such as when it last planned.
+
+The simulated flight does not wait for `update`. The record says how long each call really took (`took_s`), to compare with the
+time the plan allowed itself.
+
+| Built in | Plans again if `guidance.config` has | How |
+|---|---|---|
+| `gfold` | `replan_every_s` | From where the craft will be `replan_lead_s` later. Not in the last `replan_min_to_go_s` |
+| `polynomial` | `replan_every_s` | From where the craft is now. Not in the last `replan_min_to_go_s` |
+
+[mars_descent_replanned](../scenarios/mars_descent_replanned.yaml) shows it: the craft is pushed off every plan, and the plan moves to meet it.
 
 ### How it is found
 
@@ -223,11 +253,11 @@ A run is a folder in `runs/`:
 | `backend` | The simulator, and what it assumes |
 | `telemetry` | One list for each signal, all as long as `time_s`. Units are in the names |
 
-Powered descent adds `vehicle`, and `replans` if it planned again. The rest add `problem` and `results`, their headline numbers.
+Powered descent adds `vehicle`, and if guidance planned again, `plans` and `replans`: what it offered, when, and what became of it. The rest add `problem` and `results`, their headline numbers.
 
 A campaign's folder has `campaign.json` (`talaria.campaign_record/1`), `runs.csv` with a row for each run, a manifest and a picture.
 `campaign.json` holds the `campaign` and its `inputs`, the `nominal` run, every run in `runs`, quantiles over time in `bands`, and a
-`summary`: pass rate, failures by cause, results with intervals, and the landing zone.
+`summary`: pass rate, failures by cause, results with intervals, and the landing zone. `corridor` holds the tubes round the mean path.
 
 `talaria export runs/* --out results.zip` turns runs into CSV and a report.
 

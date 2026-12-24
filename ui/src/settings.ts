@@ -30,7 +30,7 @@ export type Setting = { path: string; group: string; was: Value } & (Plain | { k
 const GROUPS: Record<string, string> = {
   initial: 'Start', final_time: 'Flight Time', vehicle: 'Vehicle', truth: 'Actual Conditions', constraints: 'Flight Limits',
   final: 'Finish', duration_orbits: 'Flight Time', limits: 'Flight Limits', lander: 'Lander', chaser: 'Chaser', target: 'Target', mechanism: 'Docking Ring', capture_limits: 'Capture Limits',
-  ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', navigation: 'Navigation Errors', replanning: 'Replanning', final_descent: 'Final Descent', control: 'Control', gates: 'Pass Limits',
+  ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', navigation: 'Navigation Errors', final_descent: 'Final Descent', control: 'Control', gates: 'Pass Limits',
 }
 const LABELS: Record<string, string> = { 'scenario.guidance.gravity_m_s2': 'Assumed Gravity', 'vehicle.engine.isp_s': 'Specific Impulse' }
 /** Drawing hints, which no run reads, and measurements of a real flight, which are evidence. */
@@ -70,7 +70,7 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
         const where = group ?? GROUPS[key] ?? label(key)
         const was = value[key] as Value
         const some = resolve(raw).anyOf?.map(resolve).filter((o) => o.type !== 'null')
-        // A part a scenario may leave out, such as replanning, can be changed only where it is there.
+        // A part a scenario may leave out, such as navigation errors, can be changed only where it is there.
         const part = some?.length === 1 && some[0]!.properties ? some[0]! : undefined
         if (part && !was) continue
         const here = part ?? resolve(raw)

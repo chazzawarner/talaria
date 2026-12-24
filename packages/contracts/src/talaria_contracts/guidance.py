@@ -140,3 +140,18 @@ class GuidanceAlgorithm(Protocol):
     """Constructed with its own keyword configuration; solve() is a pure function."""
 
     def solve(self, problem: PoweredDescentProblem) -> GuidanceSolution: ...
+
+
+@runtime_checkable
+class InFlightGuidance(GuidanceAlgorithm, Protocol):
+    """Guidance that may change its plan in flight. When, why and how is up to it.
+
+    `update` is called once a control period with the problem as it now stands: from where
+    navigation says the craft is, with the time left on `plan`, the one being flown. It returns
+    None to carry on. A new plan's `epoch_ns` is when it takes over, now or later, and the plan may
+    end whenever it likes. A fresh object is made for each flight, so `update` may keep notes.
+    """
+
+    def update(
+        self, problem: PoweredDescentProblem, plan: Trajectory
+    ) -> GuidanceSolution | None: ...

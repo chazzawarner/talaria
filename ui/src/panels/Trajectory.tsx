@@ -76,6 +76,7 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
         {flown && <>
           {row('flown', 'Flown', 3)}
           {scene.plan.length > 0 && row('plan', 'Plan', 6)}
+          {scene.plans && <PlanKeys plans={scene.plans} />}
           {scene.planDots.length > 0 && <li title="The plan's own points. Nothing is drawn between them"><DotsIcon />Plan</li>}
           {scene.pushLabel && <li title={scene.pushNote}><i className="key" style={{ background: 'var(--force)', height: 3 }} />{scene.pushLabel}</li>}
           {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
@@ -99,6 +100,14 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
       {!flown && <div className="overlay"><Empty title="Nothing Was Flown">{r.guidance?.message}</Empty></div>}
     </div>
   )
+}
+/** Which plan is being flown now, so that a change of plan is seen here too. */
+function PlanKeys({ plans }: { plans: NonNullable<Scene['plans']> }) {
+  const now = useStore((s) => plans.at(s.k))
+  return <>
+    <li><i className="key" style={{ background: 'var(--plan)', height: 6 }} />Plan {now + 1} of {plans.paths.length}</li>
+    {now > 0 && <li title="Where guidance meant to go before it planned again"><i className="key" style={{ background: 'var(--plan)', height: 1 }} />Earlier Plans</li>}
+  </>
 }
 type Hit = { k: number; craft?: string }
 type Pick = (x: number, y: number) => Hit | undefined
@@ -191,7 +200,7 @@ function Camera({ rig, follow, scene }: { rig: RefObject<Rig | null>; follow: bo
   return <OrbitControls ref={controls as never} makeDefault enableDamping={false} enablePan={!follow} maxPolarAngle={low} minDistance={closest} maxDistance={scene.size * 12} />
 }
 
-function Grid({ size }: { size: number }) {
+export function Grid({ size }: { size: number }) {
   const step = 10 ** Math.floor(Math.log10(size)) / 2
   const half = Math.ceil(size / step) * step * 0.75
   const n = Math.round(half / step)
@@ -204,7 +213,7 @@ function Grid({ size }: { size: number }) {
 }
 
 /** Five-metre squares round the target, to judge the lander's size by. From far off they would only be a smudge. */
-function NearGround() {
+export function NearGround() {
   const grid = useRef<Line2>(null)
   useFrame(({ camera }) => { grid.current!.visible = camera.position.length() < 400 })
   const points = useMemo(() => Array.from({ length: 21 }, (_, i) => (i - 10) * 5).flatMap((v): P[] => [[v, -50, 0], [v, 50, 0], [-50, v, 0], [50, v, 0]]), [])
@@ -212,7 +221,7 @@ function NearGround() {
 }
 
 /** The recorded limit as a shape: a cone with its point on the target. */
-function GlideSlope({ angle, size, top }: { angle: number; size: number; top: number }) {
+export function GlideSlope({ angle, size, top }: { angle: number; size: number; top: number }) {
   const { rings, spokes } = useMemo(() => {
     const slope = Math.tan((angle * Math.PI) / 180)
     const height = Math.min(top, (size * 0.9) / slope) // A shallow limit would otherwise fill the view.
@@ -299,6 +308,14 @@ function Place({ layer, gizmo, tall }: { tall: number; layer: RefObject<HTMLDivE
   return null
 }
 
+/** The plan being flown, over those it replaced. Each runs from where it began to where it meant to end. */
+function Plans({ plans, color }: { plans: NonNullable<Scene['plans']>; color: string }) {
+  const now = useStore((s) => plans.at(s.k))
+  return plans.paths.slice(0, now + 1).map((points, i) => i === now
+    ? <Line key={i} points={points} color={color} lineWidth={7} transparent opacity={0.6} depthWrite={false} renderOrder={1} />
+    : <Line key={`${i} before`} points={points} color={color} lineWidth={1.2} transparent opacity={0.6} depthWrite={false} renderOrder={1} />)
+}
+
 function Flight({ scene }: { scene: Scene }) {
   const k = useStore((s) => s.k)
   const over = useStore((s) => s.hover)
@@ -316,6 +333,7 @@ function Flight({ scene }: { scene: Scene }) {
   if (!now) return null
   return <>
     {scene.plan.length > 1 && <Line points={scene.plan} color={ink('plan')} lineWidth={7} transparent opacity={0.45} depthWrite={false} renderOrder={1} />}
+    {scene.plans && <Plans plans={scene.plans} color={ink('plan')} />}
     {scene.planDots.length > 0 && <Dots at={scene.planDots} />}
     {path.length > 1 && <>
       <Line points={path} color={ink('flown')} lineWidth={1.2} transparent depthWrite={false} opacity={0.7} renderOrder={2} />
@@ -329,18 +347,19 @@ function Flight({ scene }: { scene: Scene }) {
   </>
 }
 
-/** The plan's own points, the same size from anywhere. */
-function Dots({ at }: { at: P[] }) {
+/** Marks of the same size from anywhere. A cross is for a failure, so that it never rests on colour alone. */
+export function Dots({ at, color = 'plan', cross = false, size = 8 }: { at: P[]; color?: string; cross?: boolean; size?: number }) {
   const positions = useMemo(() => new Float32Array(at.flat()), [at])
   const round = useMemo(() => {
     const c = Object.assign(document.createElement('canvas'), { width: 32, height: 32 })
     const pen = c.getContext('2d')!
-    pen.fillStyle = 'white'
-    pen.arc(16, 16, 15, 0, 2 * Math.PI)
-    pen.fill()
+    pen.fillStyle = pen.strokeStyle = 'white'
+    pen.lineWidth = 7
+    if (cross) { pen.moveTo(4, 4); pen.lineTo(28, 28); pen.moveTo(28, 4); pen.lineTo(4, 28); pen.stroke() }
+    else { pen.arc(16, 16, 15, 0, 2 * Math.PI); pen.fill() }
     return new CanvasTexture(c)
-  }, [])
-  return <points key={at.length} renderOrder={1}><bufferGeometry><bufferAttribute attach="attributes-position" args={[positions, 3]} /></bufferGeometry><pointsMaterial color={token('plan')} size={8} map={round} sizeAttenuation={false} transparent depthWrite={false} /></points>
+  }, [cross])
+  return <points key={at.length} renderOrder={4}><bufferGeometry><bufferAttribute attach="attributes-position" args={[positions, 3]} /></bufferGeometry><pointsMaterial color={token(color)} size={size} map={round} sizeAttenuation={false} transparent depthWrite={false} /></points>
 }
 
 /** Where the craft is over the ground, straight down: a shadow in the air, a ring once it touches. */

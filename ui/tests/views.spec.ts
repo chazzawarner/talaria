@@ -95,6 +95,45 @@ test('a campaign shows its landings, intervals and failures', async ({ page }) =
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('docking')
 })
 
+test('a campaign is drawn in space, from afar and at the landing', async ({ page }) => {
+  await start(page)
+  await campaign(page)
+  const paths = page.getByRole('region', { name: 'Flight Paths' })
+  await expect(paths.locator('canvas')).toBeVisible()
+  await expect(paths.locator('.legend')).toContainText('95% of Flights')
+  await page.waitForTimeout(500)
+  await shot(page, 'paths')
+  const far = await paths.locator('canvas').screenshot()
+  await paths.getByRole('button', { name: 'Landing' }).click()
+  await page.waitForTimeout(300)
+  await shot(page, 'paths-landing')
+  expect((await paths.locator('canvas').screenshot()).equals(far)).toBe(false)
+})
+
+test('a campaign recorded before there were tubes still opens', async ({ page }) => {
+  await start(page, (s) => { for (const [id, text] of Object.entries(s.campaigns!)) { const d = JSON.parse(text); delete d.corridor; s.campaigns![id] = JSON.stringify(d) } })
+  await campaign(page)
+  await expect(page.getByRole('img', { name: 'Landing Zone' })).toBeVisible()
+  await expect(page.getByRole('region', { name: 'Flight Paths' })).toHaveCount(0)
+})
+
+test('the plan moves when guidance changes it', async ({ page }) => {
+  await start(page)
+  await open(page, '^mars_descent_replanned ')
+  const legend = page.locator('.trajectory .legend')
+  await expect(legend).toContainText('Plan 1 of 11')
+  await expect(legend).not.toContainText('Earlier Plans')
+  await page.waitForTimeout(500)
+  await shot(page, 'plan-first')
+  await page.locator('[data-event="Plan 2"]').click()
+  await expect(legend).toContainText('Plan 2 of 11')
+  await expect(legend).toContainText('Earlier Plans')
+  await shot(page, 'plan-second')
+  await page.locator('[data-event="Plan 7"]').click()
+  await expect(legend).toContainText('Plan 7 of 11')
+  await shot(page, 'plan-seventh')
+})
+
 test('ellipses are drawn where the numbers say', async ({ page }) => {
   await start(page)
   await campaign(page)
@@ -117,5 +156,5 @@ test('one run of a campaign opens in full, or says why not', async ({ page }) =>
   await page.getByRole('button', { name: 'Run 42' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('mars_descent_weak_engine')
   await expect(page.locator('header .verdict')).toHaveText('Failed')
-  expect(await page.evaluate(() => (window as any).backend.calls.filter((c: any) => c[0] === 'run_member').at(-1)[1])).toEqual({ id: 'mars_descent_spread-1fbef605', index: 42 })
+  expect(await page.evaluate(() => (window as any).backend.calls.filter((c: any) => c[0] === 'run_member').at(-1)[1])).toEqual({ id: 'mars_descent_spread-d48478fc', index: 42 })
 })

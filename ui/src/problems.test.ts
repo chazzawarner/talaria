@@ -188,3 +188,18 @@ describe('landing on the Moon', () => {
     expect(speedFor(undefined, { ...r, time: time.slice(0, 2400) }, 1)).toBe(10)
   })
 })
+
+it('a plan changed in flight is drawn from where it began, and the row says which is flown', () => {
+  const r = parseRecord(readFileSync('tests/fixtures/mars_descent_replanned-polynomial-dedec991.json', 'utf8'))
+  const { plans, plan, craft } = sceneOf(r)!
+  expect(plan).toEqual([])
+  expect(plans!.paths).toHaveLength(11)
+  const [first, last] = [plans!.at(0), plans!.at(r.time.length - 1)]
+  expect([first, last]).toEqual([0, 10])
+  // Each begins on the path flown, and the first did not know where that would be.
+  const off = (p: number[], q: number[]) => Math.hypot(...p.map((v, i) => v - q[i]!))
+  const far = (p: number[]) => Math.min(...craft[0]!.path.map((q) => off(p, q)))
+  for (const path of plans!.paths) { expect(far(path[0]!)).toBeLessThan(25); expect(off(path.at(-1)!, [0, 0, 0])).toBeLessThan(0.01) }
+  const [k, t] = [Math.round(r.time.length * 0.7), r.time[Math.round(r.time.length * 0.7)]!]
+  expect(off(craft[0]!.path[k]!, plans!.paths[0]![Math.round((t / 42.5) * 100)]!)).toBeGreaterThan(15)
+})

@@ -145,17 +145,6 @@ class Navigation(_Model):
     bias: Spread = Spread()  # drawn once, and kept for the whole flight
 
 
-class Replanning(_Model):
-    """Plan again in flight, from wherever navigation says the lander is."""
-
-    every_s: Positive  # time between requests; a whole number of control periods
-    # The new plan starts this long after it is asked for. A later answer is thrown away.
-    lead_s: Positive = 0.5
-    # How long the solver is taken to need. Stated, not measured, so that a run repeats.
-    solve_s: NonNegative = 0.2
-    min_to_go_s: Positive = 5.0  # ask for no new plan closer to the end than this
-
-
 class FinalDescent(_Model):
     """Plan to a point above the target, then come straight down until the ground is met."""
 
@@ -178,17 +167,7 @@ class Scenario(_Model, Sourced):
     truth: Truth  # what guidance is not told
     gates: Gates = Gates()  # what counts as success
     navigation: Navigation | None = Field(default=None, exclude_if=absent)
-    replanning: Replanning | None = Field(default=None, exclude_if=absent)
     final_descent: FinalDescent | None = Field(default=None, exclude_if=absent)
-
-    @model_validator(mode="after")
-    def _answered_in_ticks(self) -> Self:
-        if self.replanning:
-            period = self.control.period_ms * 1_000_000
-            for name in ("every_s", "lead_s"):
-                if round(getattr(self.replanning, name) * 1e9) % period:
-                    raise ValueError(f"replanning.{name} must be a whole number of control periods")
-        return self
 
 
 def load_yaml(path: Path) -> Any:

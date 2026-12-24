@@ -150,7 +150,7 @@ def _verify(args: argparse.Namespace) -> int:
             "pass" if document["passed"] else "fail",
             said + (f"; first failure: {failed[0]}" if failed else ""),
         ),
-        formal.timing(document),
+        formal.orders(document),
         formal.trace(document),
         formal.proof(document),
     ]

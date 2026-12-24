@@ -187,3 +187,55 @@ def test_too_low_a_pass_rate_fails_the_command(tmp_path):
     # Three passes of three do not show nine in ten.
     args = ["campaign", str(tmp_path / "c.yaml"), "--jobs", "1", "--out", str(tmp_path)]
     assert cli.main(args) == 1
+
+
+def descents(random, runs, times):
+    """Straight descents at a slant: spread twice as far one way across the path as the other, and
+    early or late by far more."""
+    along = np.array([0.6, 0.0, -0.8])
+    wide, narrow = np.array([0.0, 1.0, 0.0]), np.array([0.8, 0.0, 0.6])
+    a, b, late = (
+        random.normal(size=(3, runs, 1, 1)) * np.array([2.0, 1.0, 30.0])[:, None, None, None]
+    )
+    return 50 * times[None, :, None] * along + a * wide + b * narrow + late * along
+
+
+def test_a_tube_holds_the_next_run_as_often_as_it_says():
+    """Being early or late is not being off the path, however large."""
+    random, times = np.random.default_rng(0), np.linspace(0, 4, 5)
+    held, tries = np.zeros(2), 800
+    for _ in range(tries):
+        *known, new = descents(random, 10, times)
+        tubes = campaign.corridor(times, np.array(known))
+        for i, tube in enumerate(tubes["tubes"]):
+            major, minor = np.array(tube["semi_axes_m"][2])
+            off = new[2] - tubes["centre_m"][2]
+            held[i] += (off @ major / (major @ major)) ** 2 + (
+                off @ minor / (minor @ minor)
+            ) ** 2 <= 1
+    assert held / tries == pytest.approx([0.5, 0.95], abs=0.04)
+
+
+def test_a_tube_has_the_shape_of_the_spread():
+    times = np.linspace(0, 4, 5)
+    tubes = campaign.corridor(times, descents(np.random.default_rng(1), 4000, times))
+    major, minor = np.array(tubes["tubes"][1]["semi_axes_m"][2])
+    # For very many runs the 95% ellipse reaches 2.448 standard deviations.
+    assert np.abs(major) == pytest.approx([0, 2 * 2.448, 0], abs=0.25)
+    assert np.abs(minor) == pytest.approx([0.8 * 2.448, 0, 0.6 * 2.448], abs=0.25)
+    assert tubes["tubes"][1]["inside"] == pytest.approx(0.95, abs=0.01)
+
+
+def test_a_tube_ends_when_most_runs_have():
+    times = np.linspace(0, 4, 5)
+    paths = descents(np.random.default_rng(1), 10, times)
+    paths[:6, 3:] = np.nan
+    assert campaign.corridor(times, paths)["time_s"] == [0, 1, 2]
+    assert campaign.corridor(times, paths[:2]) is None
+
+
+def test_a_campaign_records_its_corridor(conducted):
+    tubes = conducted["corridor"]
+    start = [r["drawn"]["scenario.initial.position_m.0"] for r in conducted["runs"]]
+    assert tubes["centre_m"][0] == pytest.approx([np.mean(start), -30, 200])
+    assert all(len(t["semi_axes_m"]) == len(tubes["time_s"]) for t in tubes["tubes"])

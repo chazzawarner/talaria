@@ -1,93 +1,74 @@
 ----------------------------- MODULE Replanning -----------------------------
-(* Who may steer, and when, while a lander replans in flight.
+(* Which plan may steer when guidance changes its mind in flight.
 
    Describes `Executive` in packages/lab/src/talaria_lab/executive.py. Change one and
-   revisit the other. Time is counted in control ticks. Each tick has four steps, in the
-   order the code takes them: answer, swap, ask, fly.
+   revisit the other. Time is counted in control ticks. Each tick has three steps, in the
+   order the code takes them: offer, swap, fly.
 
-   The solver is free to do anything: answer at once, answer late, answer with a plan that
-   fails its checks, or never answer. It says nothing about physics or numbers. *)
+   When to plan again is guidance's business, so nothing is assumed about it. At any tick it may
+   offer nothing, or any plan at all: already begun, never reached, longer or shorter than the last,
+   or one that breaks a limit. What holds here holds for every algorithm. It says nothing about
+   physics or numbers. *)
 EXTENDS Integers, Sequences
 
-CONSTANTS End,       \* the tick at which every plan ends
-          Every,     \* ticks between requests
-          Lead,      \* ticks from a request to the start of the plan it asks for
-          MinToGo    \* ask for nothing shorter than this
+CONSTANTS End,          \* the last tick any plan reaches
+          First,        \* the tick at which the first plan ends
+          Offered(_)    \* the plans guidance might offer at a tick
 
 VARIABLES now, step,
           active,    \* the plan being flown
-          pending,   \* the request being waited for
-          stray,     \* a request given up on, whose answer may still turn up
           queued,    \* a plan accepted and not yet started
-          next,      \* when to ask again
           flown,     \* the last command, and the plan it came from
           did        \* what this step did, for comparison with a recorded run
 
-vars == <<now, step, active, pending, stray, queued, next, flown, did>>
-None == [start |-> -1, good |-> FALSE]
-Nothing == <<"none", -1>>
+vars == <<now, step, active, queued, flown, did>>
+None == [start |-> -1, end |-> -1, good |-> FALSE]
+Nothing == <<"none", -1, -1>>
+AnyPlan(t) == {p \in [start : 0..End, end : 1..End, good : BOOLEAN] : p.start < p.end}
 
-Init == /\ now = 0 /\ step = "answer"
-        /\ active = [start |-> 0, good |-> TRUE]
-        /\ pending = None /\ stray = None /\ queued = None
-        /\ next = Every /\ flown = [tick |-> -1, start |-> 0, good |-> TRUE]
-        /\ did = Nothing
+Init == /\ now = 0 /\ step = "offer"
+        /\ active = [start |-> 0, end |-> First, good |-> TRUE]
+        /\ queued = None /\ did = Nothing
+        /\ flown = [tick |-> 0, plan |-> active]
 
-(* The guard on every answer: wanted, still in time, and passed by our own checks. *)
-Acceptable(ask, good) == ask = pending /\ ask.start >= now /\ good
+Acceptable(p) == /\ p.good
+                 /\ p.start >= now
+                 /\ p.start < active.end
 
-Answer == /\ step = "answer" /\ step' = "swap"
-          /\ \/ UNCHANGED <<pending, stray, queued>> /\ did' = Nothing
-             \/ \E ask \in {pending, stray} \ {None}, good \in BOOLEAN :
-                  /\ queued' = IF Acceptable(ask, good)
-                               THEN [start |-> ask.start, good |-> good] ELSE queued
-                  /\ pending' = IF ask = pending THEN None ELSE pending
-                  /\ stray' = IF ask = stray THEN None ELSE stray
-                  /\ did' = IF ask # pending THEN Nothing
-                            ELSE <<IF Acceptable(ask, good) THEN "accepted" ELSE "refused", ask.start>>
-          /\ UNCHANGED <<now, active, next, flown>>
+Offer == /\ step = "offer" /\ now < active.end /\ step' = "swap"
+         /\ \/ UNCHANGED queued /\ did' = Nothing
+            \/ \E p \in Offered(now) :
+                 /\ queued' = IF Acceptable(p) THEN p ELSE queued
+                 /\ did' = <<IF Acceptable(p) THEN "accepted" ELSE "refused", p.start, p.end>>
+         /\ UNCHANGED <<now, active, flown>>
 
-Swap == /\ step = "swap" /\ step' = "ask"
+Swap == /\ step = "swap" /\ step' = "fly"
         /\ IF queued # None /\ queued.start <= now
-           THEN active' = queued /\ queued' = None /\ did' = <<"started", queued.start>>
-                /\ UNCHANGED <<pending, stray>>
-           ELSE IF pending # None /\ pending.start <= now
-           THEN pending' = None /\ stray' = pending /\ did' = <<"late", pending.start>>
-                /\ UNCHANGED <<active, queued>>
-           ELSE did' = Nothing /\ UNCHANGED <<active, queued, pending, stray>>
-        /\ UNCHANGED <<now, next, flown>>
+           THEN active' = queued /\ queued' = None /\ did' = <<"started", queued.start, queued.end>>
+           ELSE did' = Nothing /\ UNCHANGED <<active, queued>>
+        /\ UNCHANGED <<now, flown>>
 
-Ask == /\ step = "ask" /\ step' = "fly"
-       /\ IF now >= next /\ pending = None /\ queued = None /\ End - (now + Lead) >= MinToGo
-          THEN /\ pending' = [start |-> now + Lead, good |-> FALSE]
-               /\ next' = now + Every /\ did' = <<"asked", now + Lead>>
-          ELSE UNCHANGED <<pending, next>> /\ did' = Nothing
-       /\ UNCHANGED <<now, active, stray, queued, flown>>
-
-Fly == /\ step = "fly" /\ now < End /\ step' = "answer"
-       /\ flown' = [tick |-> now, start |-> active.start, good |-> active.good]
+Fly == /\ step = "fly" /\ step' = "offer"
+       /\ flown' = [tick |-> now, plan |-> active]
        /\ now' = now + 1 /\ did' = Nothing
-       /\ UNCHANGED <<active, pending, stray, queued, next>>
+       /\ UNCHANGED <<active, queued>>
 
-Next == Answer \/ Swap \/ Ask \/ Fly
+Next == Offer \/ Swap \/ Fly
 Spec == Init /\ [][Next]_vars
 
 -----------------------------------------------------------------------------
-(* What must hold, whatever the solver does. *)
+(* What must hold, whatever guidance does. *)
 
-\* No command comes from a plan that has not begun, or outlives its plan.
-InTime == flown.start <= flown.tick + (IF flown.tick < 0 THEN 1 ELSE 0) /\ flown.tick < End
+\* No command comes from a plan that has not begun, or that has ended.
+InTime == flown.plan.start <= flown.tick /\ flown.tick < flown.plan.end
 \* No command comes from a plan that our checks did not pass.
-Checked == flown.good /\ active.good
-\* A plan is never started late: it expects to begin from where the lander will be then.
-OnTime == (step = "ask" /\ did[1] = "started") => did[2] = now
-\* At most one plan waits, and never beside a request.
-OneAtATime == ~(queued # None /\ pending # None)
-\* An answer that never comes does not stop the next request.
-GivesUp == (step = "ask" /\ pending # None) => pending.start > now
-\* Every flight reaches its end, even if no answer ever comes: every step counts one on
-\* from the last, and there is always another step until the end.
-Count == 4 * now + (CASE step = "answer" -> 0 [] step = "swap" -> 1 [] step = "ask" -> 2 [] OTHER -> 3)
-Onward == [][Count' = Count + 1]_vars
-NeverStuck == now = End \/ ENABLED Next
+Checked == flown.plan.good /\ active.good
+\* A plan starts exactly when it says, since it expects to begin from where the craft is then.
+OnTime == (step = "fly" /\ did[1] = "started") => did[2] = now
+\* A plan that waits will get its turn: the one being flown lasts until then.
+NoGap == queued # None => queued.start < active.end
+\* A plan whose moment has come does not go on waiting.
+NotForgotten == (step = "fly" /\ queued # None) => queued.start > now
+\* There is always another step until the plan being flown has ended.
+NeverStuck == ENABLED Next \/ (step = "offer" /\ now >= active.end)
 =============================================================================

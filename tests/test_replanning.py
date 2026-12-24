@@ -5,14 +5,20 @@ from dataclasses import replace
 import numpy as np
 import pytest
 from conftest import descent_case
-from talaria_contracts import GuidanceSolution, GuidanceStatus, NavigationState, SolverDiagnostics
+from talaria_contracts import (
+    GuidanceSolution,
+    GuidanceStatus,
+    InFlightGuidance,
+    NavigationState,
+    SolverDiagnostics,
+)
+from talaria_gfold import GFoldGuidance
 from talaria_lab import experiment
-from talaria_lab.config import Navigation, Replanning, Scenario
+from talaria_lab.config import Navigation, Scenario
 from talaria_lab.control import Navigator
-from talaria_lab.executive import Executive
 from talaria_lab.experiment import artefact, execute
 
-REPLANNING = dict(every_s=3, lead_s=0.5, solve_s=0.2, min_to_go_s=4)
+REPLANNING = dict(replan_every_s=3, replan_lead_s=0.5, replan_min_to_go_s=4)
 NOISE = dict(
     seed=3,
     noise=dict(position_m=0.1, velocity_m_s=0.02),
@@ -21,9 +27,11 @@ NOISE = dict(
 DESCENT = dict(height_m=2, speed_m_s=0.3)
 
 
-def case(**more):
+def case(replan=None, **more):
     s, v = descent_case()
-    return Scenario.model_validate(s.model_dump(mode="json", by_alias=True) | more), v
+    d = s.model_dump(mode="json", by_alias=True) | more
+    d["guidance"]["config"] |= replan or {}
+    return Scenario.model_validate(d), v
 
 
 def seen(run, what):
@@ -32,7 +40,7 @@ def seen(run, what):
 
 @pytest.fixture(scope="module")
 def flown():
-    return execute(*case(replanning=REPLANNING, navigation=NOISE, final_descent=DESCENT))
+    return execute(*case(REPLANNING, navigation=NOISE, final_descent=DESCENT))
 
 
 def test_it_lands_with_noise_on_plans_made_in_flight(flown):
@@ -67,139 +75,207 @@ def test_a_scenario_that_uses_none_of_this_has_the_record_it_always_had():
     written = artefact(run)
     assert "replans" not in written and "plan_start_s" not in written["telemetry"]
     assert "navigated_position_m" not in written["telemetry"]
-    assert not {"navigation", "replanning", "final_descent"} & set(written["scenario"])
+    assert "plans" not in written
+    assert not {"navigation", "final_descent"} & set(written["scenario"])
+
+
+def test_the_record_holds_every_plan_flown(flown):
+    plans = artefact(flown)["plans"]
+    assert [p["start_s"] for p in plans] == [e["plan_start_s"] for e in seen(flown, "accepted")]
+    log = flown.telemetry
+    for plan in plans:
+        # The reference being tracked is this plan, from the moment it starts.
+        row = log["time_s"].index(plan["start_s"])
+        assert log["reference_position_m"][row] == pytest.approx(plan["position_m"][0])
 
 
 class Fickle:
-    """Guidance that answers once, then does something else."""
+    """Guidance that makes an ordinary first plan, then does something else at 3 s."""
 
     def __init__(self, real, then):
-        self.real, self.then, self.calls = real, then, 0
+        self.real, self.then, self.asked = real, then, False
 
     def solve(self, problem):
-        self.calls += 1
-        solution = self.real.solve(problem)
-        return solution if self.calls == 1 else self.then(problem, solution)
+        return self.real.solve(problem)
+
+    def update(self, problem, plan):
+        if self.asked or problem.initial.time_ns < 3_000_000_000:
+            return None
+        self.asked = True
+        return self.then(self, problem, plan)
 
 
-def crash(problem, solution):
+def crash(self, problem, plan):
     raise RuntimeError("no licence")
 
 
-def give_up(problem, solution):
+def give_up(self, problem, plan):
     return GuidanceSolution(
         GuidanceStatus.NUMERICAL_FAILURE, SolverDiagnostics("x", "x", 0, 0.0, {}, "gave up"), None
     )
 
 
-def lie(problem, solution):
-    plan = solution.trajectory
-    return replace(solution, trajectory=replace(plan, position_m=plan.position_m - [0, 0, 5.0]))
+def altered(**changes):
+    def then(self, problem, plan):
+        solution = self.solve(problem)
+        t = solution.trajectory
+        return replace(solution, trajectory=replace(t, **{k: f(t) for k, f in changes.items()}))
+
+    return then
 
 
-def answer_the_wrong_question(problem, solution):
-    plan = solution.trajectory
-    return replace(solution, trajectory=replace(plan, epoch_ns=plan.epoch_ns + 1_000_000_000))
+lie = altered(position_m=lambda t: t.position_m - [0, 0, 5.0])
+start_in_the_past = altered(epoch_ns=lambda t: t.epoch_ns - 1)
+start_too_late = altered(epoch_ns=lambda t: t.epoch_ns + 12_000_000_000)
+stop_early = altered(time_s=lambda t: t.time_s * 0.999)
 
 
-def stop_early(problem, solution):
-    plan = solution.trajectory
-    return replace(solution, trajectory=replace(plan, time_s=plan.time_s * 0.999))
-
-
-@pytest.mark.parametrize("then", [crash, give_up, lie, answer_the_wrong_question, stop_early])
-def test_guidance_that_fails_in_flight_leaves_the_first_plan_flying(monkeypatch, then):
+def fly_with(monkeypatch, then, **more):
     real = experiment.make_guidance
     monkeypatch.setattr(experiment, "make_guidance", lambda *a: Fickle(real(*a), then))
-    run = execute(*case(replanning=REPLANNING))
-    refused = seen(run, "refused")
-    assert refused and all(e["reason"] for e in refused) and not seen(run, "started")
+    return execute(*case(**more))
+
+
+@pytest.mark.parametrize(
+    "then, event",
+    [
+        (crash, "no_plan"),
+        (give_up, "no_plan"),
+        (lie, "refused"),
+        (start_in_the_past, "refused"),
+        (start_too_late, "refused"),
+        (stop_early, "refused"),
+    ],
+)
+def test_guidance_that_fails_in_flight_leaves_the_first_plan_flying(monkeypatch, then, event):
+    run = fly_with(monkeypatch, then)
+    (only,) = run.replans
+    assert only["event"] == event and only["reason"] and not run.plans
     assert set(run.telemetry["plan_start_s"]) == {0.0}
     assert run.passed
-    plain = execute(*case())
-    assert run.telemetry["position_m"] == plain.telemetry["position_m"]
+    monkeypatch.undo()
+    assert run.telemetry["position_m"] == execute(*case()).telemetry["position_m"]
 
 
-@pytest.fixture(scope="module")
-def plan():
-    return execute(*case()).solution.trajectory
+@pytest.mark.parametrize("ahead_ns", [0, 510_000_000])
+def test_a_plan_takes_over_at_the_first_tick_from_its_start(monkeypatch, ahead_ns):
+    """Now, or later, even between two ticks. Nothing is said about when guidance may plan."""
+
+    def then(self, problem, plan):
+        start = problem.initial.time_ns + ahead_ns
+        r, v, m, _ = plan.sample(start / 1e9)
+        there = NavigationState(start, r, v, m)
+        left = (plan.end_ns - start) / 1e9
+        return self.solve(replace(problem, initial=there, final_time_s=left))
+
+    run = fly_with(monkeypatch, then)
+    accepted, started = run.replans
+    assert (accepted["event"], started["event"]) == ("accepted", "started")
+    assert accepted["time_s"] == 3.0 and 0 <= started["time_s"] - (3 + ahead_ns / 1e9) < 0.02
+    assert run.passed
 
 
-def drive(plan, settings, planner, ticks=280):
-    """The executive alone, 50 ms a tick, with navigation exactly on the plan it follows."""
-    end = round(plan.duration_s * 1e9)
-    boss, flown = Executive(plan, settings, planner, end), []
-    for tick in range(ticks):
-        now, on = tick * 50_000_000, boss.active
-        r, v, m, _ = on.sample((now - on.epoch_ns) / 1e9)
-        flown.append((now, boss.tick(NavigationState(now, r, v, m))))
-    return boss, flown
+@pytest.mark.parametrize("change_s", [-0.5, 2.0])
+def test_guidance_may_change_the_landing_time(monkeypatch, change_s):
+    def then(self, problem, plan):
+        return self.solve(replace(problem, final_time_s=problem.final_time_s + change_s))
+
+    run = fly_with(monkeypatch, then)
+    assert run.passed, (run.outcome, run.replans)
+    assert run.telemetry["time_s"][-1] == pytest.approx(15 + change_s, abs=0.03)
 
 
-def same_plan_from(plan):
-    """Pretends to plan: moves the start of the same plan."""
+def test_the_newest_plan_replaces_one_still_waiting(monkeypatch):
+    def twice(self, problem, plan):
+        self.waiting = not getattr(self, "waiting", False)
+        self.asked = not self.waiting  # so that it is asked once more
+        start = problem.initial.time_ns + 1_000_000_000
+        r, v, m, _ = plan.sample(start / 1e9)
+        left = (plan.end_ns - start) / 1e9
+        there = NavigationState(start, r, v, m)
+        return self.solve(replace(problem, initial=there, final_time_s=left))
 
-    def planner(state, left):
-        return replace(
-            plan, epoch_ns=state.time_ns, time_s=plan.time_s * left / plan.duration_s
-        ), ""
-
-    return planner
-
-
-def test_a_late_answer_is_never_flown(plan):
-    slow = Replanning(every_s=3, lead_s=0.5, solve_s=2.0, min_to_go_s=4)
-    boss, flown = drive(plan, slow, same_plan_from(plan))
-    assert {p.epoch_ns for _, p in flown} == {0}
-    assert {e["event"] for e in boss.events} == {"asked", "late"}
-    assert (
-        len([e for e in boss.events if e["event"] == "asked"]) > 2
-    )  # one lost answer is not the end
+    run = fly_with(monkeypatch, twice)
+    assert [e["event"] for e in run.replans] == ["accepted", "accepted", "started"]
+    assert run.replans[-1]["plan_start_s"] == run.replans[1]["plan_start_s"] == 4.02
 
 
-def test_no_plan_is_flown_before_it_starts(plan):
-    quick = Replanning(every_s=3, lead_s=0.5, solve_s=0, min_to_go_s=4)
-    boss, flown = drive(plan, quick, same_plan_from(plan))
-    assert len({p.epoch_ns for _, p in flown}) > 2
-    assert all(p.epoch_ns <= now for now, p in flown)
-    starts = [e for e in boss.events if e["event"] == "started"]
-    assert all(e["time_s"] == e["plan_start_s"] for e in starts)
+# --- How the built-in guidance uses it ------------------------------------------------
 
 
-@pytest.mark.parametrize("late_s, short_s", [(1, 1), (0, 1), (-0.05, -0.05)])
-def test_a_plan_for_another_moment_is_refused(plan, late_s, short_s):
-    """By itself it may be a perfect plan, so only its times show it is the wrong one."""
-
-    def planner(state, left):
-        start = state.time_ns + round(late_s * 1e9)
-        return replace(
-            plan, epoch_ns=start, time_s=plan.time_s * (left - short_s) / plan.duration_s
-        ), ""
-
-    boss, flown = drive(plan, Replanning(**REPLANNING), planner)
-    assert {p.epoch_ns for _, p in flown} == {0}
-    assert {e["event"] for e in boss.events} == {"asked", "refused"}
+def test_built_in_guidance_plans_again_only_if_asked_to():
+    first = execute(*case())
+    problem, plan = first.problem, first.solution.trajectory
+    late = replace(problem, initial=replace(problem.initial, time_ns=5_000_000_000))
+    guidance = GFoldGuidance(intervals=30)
+    assert isinstance(guidance, InFlightGuidance) and guidance.update(late, plan) is None
 
 
-def test_the_new_plan_is_asked_for_from_where_the_lander_will_be(plan):
-    asked = []
+def test_gfold_plans_from_where_the_craft_will_be():
+    first, asked = execute(*case()), []
+    posed, plan = first.problem, first.solution.trajectory
 
-    def planner(state, left):
-        asked.append((state, left))
-        return None, "only listening"
+    class Listening(GFoldGuidance):
+        def solve(self, problem):
+            asked.append(problem)
 
-    drive(plan, Replanning(**REPLANNING), planner)
-    state, left = asked[0]
+    guidance = Listening(**REPLANNING)
+    for tick in range(160):
+        now = tick * 20_000_000
+        r, v, m, _ = plan.sample(now / 1e9)
+        # A metre east of the plan, and drifting further.
+        nav = NavigationState(now, r + [1, 0, 0], v + [0.1, 0, 0], m)
+        guidance.update(replace(posed, initial=nav), plan)
+    (ask,) = asked
     r, v, m, _ = plan.sample(3.5)
-    assert state.time_ns == 3_500_000_000 and left == pytest.approx(plan.duration_s - 3.5)
-    np.testing.assert_allclose(state.position_m, r, atol=1e-9)
-    np.testing.assert_allclose(state.velocity_m_s, v, atol=1e-9)
-    assert state.mass_kg == pytest.approx(m)
+    assert ask.initial.time_ns == 3_500_000_000
+    assert ask.final_time_s == pytest.approx(plan.duration_s - 3.5)
+    np.testing.assert_allclose(ask.initial.position_m, r + [1.05, 0, 0], atol=1e-9)
+    np.testing.assert_allclose(ask.initial.velocity_m_s, v + [0.1, 0, 0], atol=1e-9)
+    assert ask.initial.mass_kg == pytest.approx(m)
 
 
-def test_a_replan_must_fit_the_control_clock():
-    with pytest.raises(ValueError, match="whole number of control periods"):
-        case(replanning=REPLANNING | {"lead_s": 0.51})
+def test_gfold_makes_no_plan_for_the_last_moments():
+    def ends(min_to_go_s):
+        run = execute(*case(REPLANNING | dict(replan_min_to_go_s=min_to_go_s)))
+        return [e["plan_end_s"] - e["plan_start_s"] for e in seen(run, "accepted")]
+
+    assert ends(4) == pytest.approx([11.5, 8.5, 5.5])
+    assert ends(6) == pytest.approx([11.5, 8.5])
+
+
+def test_guidance_is_not_asked_once_its_plan_is_done():
+    """The last metres straight down are not its to change."""
+    assert execute(*case(final_descent=DESCENT)).replans == []
+
+
+@pytest.mark.parametrize(
+    "bad", [dict(replan_every_s=1, replan_lead_s=1), dict(replan_min_to_go_s=0)]
+)
+def test_gfold_refuses_timing_that_cannot_work(bad):
+    with pytest.raises(ValueError, match="replan"):
+        GFoldGuidance(**bad)
+
+
+def test_planning_again_is_the_only_feedback_and_enough():
+    """Pushed aside, with nothing holding it to a plan: what replanning alone is worth."""
+    push = dict(
+        truth=dict(gravity_m_s2=[0.2, 0.1, -3.711]),
+        control=dict(bandwidth_rad_s=0),
+        constraints=dict(glide_slope_half_angle_deg=80),
+    )
+
+    def fly(**config):
+        s, v = case(**push)
+        guidance = s.guidance.model_copy(update=dict(algorithm="polynomial", config=config))
+        return execute(s.model_copy(update=dict(guidance=guidance)), v)
+
+    def miss(run):
+        return np.hypot(*run.telemetry["position_m"][-1][:2])
+
+    once, again = fly(), fly(replan_every_s=2)
+    assert miss(once) > 20 and once.outcome != "target_reached"
+    assert miss(again) < 1 and len(seen(again, "started")) >= 6
 
 
 def test_navigation_errors_have_the_size_asked_for():

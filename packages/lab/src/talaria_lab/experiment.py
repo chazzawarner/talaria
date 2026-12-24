@@ -9,6 +9,7 @@ import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
+from functools import partial
 from importlib.metadata import version
 from pathlib import Path
 from typing import Any
@@ -19,6 +20,7 @@ from talaria_contracts import (
     NS_PER_S,
     GuidanceAlgorithm,
     GuidanceSolution,
+    InFlightGuidance,
     NavigationState,
     PlantEvent,
     PoweredDescentProblem,
@@ -108,7 +110,8 @@ class Run:
     checks: list[Check]
     backend: dict[str, Any]
     telemetry: dict[str, list[Any]] = field(default_factory=dict)
-    replans: list[dict[str, Any]] | None = None  # what the executive did, if there was one
+    replans: list[dict[str, Any]] = field(default_factory=list)  # what guidance offered in flight
+    plans: list[Trajectory] = field(default_factory=list)  # those accepted
     problem_name = "landing"
 
     @property
@@ -171,17 +174,13 @@ def execute(scenario: Scenario, vehicle: Vehicle, plant: SimulationBackend | Non
     def make_problem(tf: float) -> PoweredDescentProblem:
         return descent_problem(scenario, vehicle, navigation, tf)
 
-    def plan_again(state: NavigationState, tf: float) -> tuple[Trajectory | None, str]:
-        """Nothing guidance does in flight may stop the flight: it only means no new plan."""
-        try:
-            posed = descent_problem(scenario, vehicle, state, tf)
-            answer = algorithm.solve(posed)
-            if answer.trajectory is None:
-                return None, f"{answer.status}: {answer.diagnostics.message}".strip(": ")
-            failed = [c for c in planning_checks(posed, answer.trajectory) if not c.passed]
-        except Exception as error:
-            return None, f"{type(error).__name__}: {error}"
-        return (None, failed[0].name) if failed else (answer.trajectory, "")
+    def refusal(plan: Trajectory) -> str:
+        """Judged from where the plan itself starts. The flight shows whether that was right."""
+        start = NavigationState(
+            plan.epoch_ns, plan.position_m[0], plan.velocity_m_s[0], float(plan.mass_kg[0])
+        )
+        posed = descent_problem(scenario, vehicle, start, plan.duration_s)
+        return next((c.name for c in planning_checks(posed, plan) if not c.passed), "")
 
     if isinstance(scenario.final_time, FixedTime):
         problem, solves = make_problem(scenario.final_time.fixed_s), 1
@@ -203,15 +202,16 @@ def execute(scenario: Scenario, vehicle: Vehicle, plant: SimulationBackend | Non
     plant.reset(truth)
     tracker = Tracker(reference, capability(vehicle, 0.0), scenario.control)
     period = scenario.control.period_ms * 1_000_000
-    planned_ns = end_ns = round(reference.duration_s * NS_PER_S)
+    end_ns = reference.end_ns
     following = reference
     executive = None
-    if scenario.replanning:
-        executive = Executive(reference, scenario.replanning, plan_again, planned_ns)
-        run.replans = executive.events
+    if isinstance(algorithm, InFlightGuidance):
+        pose = partial(descent_problem, scenario, vehicle)
+        executive = Executive(reference, algorithm, pose, refusal)
+        run.replans, run.plans = executive.events, executive.plans
     descending = scenario.final_descent is None
     extra = ["navigated_position_m", "navigated_velocity_m_s"] if scenario.navigation else []
-    extra += ["plan_start_s"] if executive else []
+    extra += ["plan_start_s"]
     log: dict[str, list[Any]] = {
         k: []
         for k in (
@@ -246,7 +246,7 @@ def execute(scenario: Scenario, vehicle: Vehicle, plant: SimulationBackend | Non
                 applied,
                 saturated,
                 *seen,
-                *([following.epoch_ns / NS_PER_S] if executive else []),
+                following.epoch_ns / NS_PER_S,
             ),
             strict=True,
         ):
@@ -261,19 +261,22 @@ def execute(scenario: Scenario, vehicle: Vehicle, plant: SimulationBackend | Non
             thirst = problem.capability.mass_flow_per_newton
             following = straight_down(scenario, following, thirst)
             tracker.follow(following)
-            end_ns = following.epoch_ns + round(following.duration_s * NS_PER_S)
+            end_ns, executive = following.end_ns, None
         # The first reading is the one the plan was made from.
         if truth.time_ns:
             navigation = navigator.read(ideal_navigation(truth))
-        if executive and truth.time_ns < planned_ns:
+        if executive:
             following = executive.tick(navigation)
             tracker.follow(following)
+            end_ns = executive.end_ns
         until = min(truth.time_ns + period, end_ns)
         command = tracker.command(navigation, until)
         result = plant.advance(command, until)
         record(command.force_n, result.applied_force_n, result.saturated, navigation)
         truth, event = result.state, result.event
     record(np.zeros(3), np.zeros(3), False, navigation)
+    if not run.replans:
+        del log["plan_start_s"]  # one plan throughout says nothing
     run.telemetry = log
 
     if scenario.final_descent:
@@ -354,21 +357,27 @@ def manifest_of(randomness: str, sha256: str) -> dict[str, Any]:
     )
 
 
+def written(t: Trajectory) -> dict[str, Any]:
+    return dict(
+        time_s=t.time_s.tolist(),
+        position_m=t.position_m.tolist(),
+        velocity_m_s=t.velocity_m_s.tolist(),
+        mass_kg=t.mass_kg.tolist(),
+        # Thrust acceleration at both ends of each interval, linear between them.
+        thrust_accel_start_m_s2=t.thrust_accel_start.tolist(),
+        thrust_accel_end_m_s2=t.thrust_accel_end.tolist(),
+    )
+
+
 def artefact(run: Run) -> dict[str, Any]:
     """The run.json document. The app and `replay` read this and nothing else."""
-    reference = None
-    if (t := run.solution.trajectory) is not None:
-        reference = dict(
-            time_s=t.time_s.tolist(),
-            position_m=t.position_m.tolist(),
-            velocity_m_s=t.velocity_m_s.tolist(),
-            mass_kg=t.mass_kg.tolist(),
-            # Thrust acceleration at both ends of each interval, linear between them.
-            thrust_accel_start_m_s2=t.thrust_accel_start.tolist(),
-            thrust_accel_end_m_s2=t.thrust_accel_end.tolist(),
-        )
+    planned = run.solution.trajectory
+    reference = None if planned is None else written(planned)
     d = run.solution.diagnostics
-    replans = {} if run.replans is None else {"replans": run.replans}
+    replans: dict[str, Any] = {}
+    if run.replans:
+        plans = [dict(start_s=p.epoch_ns / NS_PER_S, **written(p)) for p in run.plans]
+        replans = dict(replans=run.replans, plans=plans)
     return dict(
         schema=RUN_SCHEMA,
         scenario=run.scenario.model_dump(mode="json", by_alias=True),

@@ -17,17 +17,19 @@ upper bound and quadratic-Taylor lower bound about the maximum-thrust mass histo
 from __future__ import annotations
 
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Literal
 
 import cvxpy as cp
 import numpy as np
 from numpy.typing import NDArray
 from talaria_contracts import (
+    NS_PER_S,
     FlatGravityPointMass,
     GuidanceSolution,
     GuidanceStatus,
     InfeasibilityProof,
+    NavigationState,
     PoweredDescentProblem,
     SolverDiagnostics,
     Trajectory,
@@ -198,6 +200,21 @@ class _Transcription:
         )
 
 
+def _predict(nav: NavigationState, plan: Trajectory, start_ns: int) -> NavigationState:
+    """Where the craft will be if it goes on as planned, carrying the error it has now."""
+    r0, v0, m0, _ = plan.sample((nav.time_ns - plan.epoch_ns) / NS_PER_S)
+    r1, v1, m1, _ = plan.sample((start_ns - plan.epoch_ns) / NS_PER_S)
+    ahead = (start_ns - nav.time_ns) / NS_PER_S
+    off, drift = nav.position_m - r0, nav.velocity_m_s - v0
+    return replace(
+        nav,
+        time_ns=start_ns,
+        position_m=r1 + off + drift * ahead,
+        velocity_m_s=v1 + drift,
+        mass_kg=nav.mass_kg * m1 / m0,
+    )
+
+
 class GFoldGuidance:
     def __init__(
         self,
@@ -208,18 +225,53 @@ class GFoldGuidance:
         relaxation_tolerance: float = 1e-4,
         solver_tolerance: float = 1e-9,
         time_limit_s: float = 10.0,
+        replan_every_s: float | None = None,
+        replan_lead_s: float = 0.5,
+        replan_min_to_go_s: float = 5.0,
     ):
-        """relaxation_tolerance bounds (sigma - |u|) m as a fraction of maximum thrust."""
+        """relaxation_tolerance bounds (sigma - |u|) m as a fraction of maximum thrust.
+
+        With `replan_every_s` it plans again in flight, that often. Each new plan starts
+        `replan_lead_s` after it is asked for, to leave time to work it out, and none is made for
+        the last `replan_min_to_go_s`.
+        """
         if intervals < 2 or max_passes < 1:
             raise ValueError("need intervals >= 2 and max_passes >= 1")
         if formulation not in ("refined", "paper"):
             raise ValueError(f"unknown formulation {formulation!r}")
+        if replan_every_s is not None and not 0 <= replan_lead_s < replan_every_s:
+            raise ValueError("need 0 <= replan_lead_s < replan_every_s")
+        if replan_min_to_go_s <= 0:
+            raise ValueError("replan_min_to_go_s must be positive")
+        self.replan_every_s, self.replan_lead_s = replan_every_s, replan_lead_s
+        self.replan_min_to_go_s = replan_min_to_go_s
+        self._next_ns: int | None = None
         self.intervals, self.formulation = intervals, formulation
         self.max_passes, self.fuel_tolerance_kg = max_passes, fuel_tolerance_kg
         self.relaxation_tolerance = relaxation_tolerance
         self.time_limit_s = time_limit_s
         self._settings = dict(
             tol_feas=solver_tolerance, tol_gap_abs=solver_tolerance, tol_gap_rel=solver_tolerance
+        )
+
+    def update(self, problem: PoweredDescentProblem, plan: Trajectory) -> GuidanceSolution | None:
+        """The same landing time, planned again from where the craft will be a little later."""
+        if self.replan_every_s is None:
+            return None
+        now, every = problem.initial.time_ns, round(self.replan_every_s * NS_PER_S)
+        if self._next_ns is None:
+            self._next_ns = plan.epoch_ns + every
+        start = now + round(self.replan_lead_s * NS_PER_S)
+        left_ns = plan.end_ns - start
+        if now < self._next_ns or left_ns < round(self.replan_min_to_go_s * NS_PER_S):
+            return None
+        self._next_ns = now + every
+        return self.solve(
+            replace(
+                problem,
+                initial=_predict(problem.initial, plan, start),
+                final_time_s=left_ns / NS_PER_S,
+            )
         )
 
     def solve(self, problem: PoweredDescentProblem) -> GuidanceSolution:

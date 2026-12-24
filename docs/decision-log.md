@@ -71,7 +71,9 @@ Smaller decisions, all 2026-12-23:
 | Diagrams are draw.io files in `docs/diagrams`, drawn by `export.sh` into light and dark SVGs (2026-12-24) | Owner's choice. Anyone can edit them, and GitHub shows the SVGs without a plugin |
 | Mathematics is LaTeX, as GitHub renders it (2026-12-24) | Owner's choice. It works in the repository and the wiki |
 | The wiki and the README leave out the plan, open questions and decision records (2026-12-24) | Owner's choice. They are for people working on Talaria, and stay in `docs/` |
-| Formal checks run on any scenario, not one proof for each (2026-12-24) | Owner's choice. The model takes its timing from the scenario, and a proved checker reads each plan. What does not apply says "not run" |
+| Formal checks run on any scenario, not one proof for each (2026-12-24) | Owner's choice. The model assumes nothing about guidance, and a proved checker reads each plan. What does not apply says "not run" |
+| When to plan again belongs to guidance, not to the scenario or Talaria (2026-12-24) | Owner's choice. Talaria used to ask on a timer set in the scenario, and to predict where the lander would be. Guidance now offers plans when it likes (`InFlightGuidance`), and Talaria checks, records and flies them. The noisy descent flew bit for bit the same after the move |
+| A campaign's tubes count only the spread across the path, at one time (2026-12-24) | Being early is not being off the path. So 95% is the chance at any one moment, not of staying inside all the way |
 | The Lean checker is proved sound and works in exact fractions | A plan it accepts is safe at every instant. Proving G-FOLD itself would say nothing about a plan from anything else |
 | Lean's proofs need Mathlib, several GB, so they are built at night; the checker does not | Anyone can run `verify` after a 700 MB download |
 | A new plan starts at a set moment, a little after it is asked for, and a late one is thrown away | A plan is right only for the state it starts from |
