@@ -363,7 +363,8 @@ def test_the_air_recorded_is_the_air_worked_out_again(log):
 
 def test_the_arms_give_by_what_they_carry(caught, log):
     weight = log["mass_kg"][-1] * SCENARIO.gravity_m_s2
-    np.testing.assert_allclose(log["arm_force_n"][-1], [0, 0, -weight], atol=1e-3 * weight)
+    held = log["arm_travel_m"][-1].sum() * SCENARIO.tower.stiffness_n_m
+    assert held == pytest.approx(weight, rel=1e-3)
     each = weight / 2 / SCENARIO.tower.stiffness_n_m
     np.testing.assert_allclose(log["arm_travel_m"][-1], each, rtol=0.02)
     touched = np.argmax(log["arm_force_n"][:, 2] < 0)
@@ -393,6 +394,17 @@ def test_catching_it_takes_the_impulse_that_newton_says(log):
     gained = m[-1] * log["velocity_m_s"][stop, 2] - m[0] * log["velocity_m_s"][start, 2]
     arms = -np.trapezoid(log["arm_force_n"][start : stop + 1, 2], t)
     assert arms == pytest.approx(gained - np.trapezoid(net, t), rel=0.02)
+
+
+def test_it_stands_up_before_the_engine_stops(caught, log):
+    """Let go while still leaning, it swings from its pins like a pendulum."""
+    after = log["time_s"] - caught.results["contact_time_s"]
+    lean = np.degrees(np.arccos(np.clip(turned(log).apply([0, 0, 1])[:, 2], -1, 1)))
+    stop = np.argmax((after > 0) & (log["throttle"].sum(1) == 0))
+    assert after[stop] <= SCENARIO.flight.capture.steady_s + 0.1  # its orders, then a row
+    touched = caught.results["contact_lean_deg"]
+    assert lean[stop] < touched / 2
+    assert lean[stop:].max() < touched / 2
 
 
 # Planted bugs: each check has to see the fault it is there for.
@@ -530,10 +542,10 @@ def test_a_push_the_arms_do_not_give_is_not_weight(monkeypatch):
 
     def light(self, truth):
         inner(self, truth)
-        self.log["arm_force_n"][-1] = [0.99 * f for f in self.log["arm_force_n"][-1]]
+        self.log["arm_travel_m"][-1] = [0.99 * x for x in self.log["arm_travel_m"][-1]]
 
     monkeypatch.setattr(tc._Catch, "_note", light)
-    assert not check(solve(case()), "rest: arms' push").passed
+    assert not check(solve(case()), "rest: arms' springs").passed
 
 
 def test_one_pin_off_the_arms_is_seen(monkeypatch):
@@ -646,7 +658,7 @@ def test_the_real_curve_tells_another_flight_apart(flight15, later_s, slower):
 
 @pytest.mark.example
 def test_a_shorter_burn_is_caught_and_seen():
-    """A lighter ship lit 117 m lower ends on the arms too, 1.5 s sooner than the real one."""
+    """A lighter ship lit 117 m lower ends on the arms too, over 1 s sooner than the real one."""
     d = yaml.safe_load((ROOT / "scenarios" / "starship_flight15.yaml").read_text())
     d["ship"]["dry_mass_kg"], d["truth"]["settle_s"] = 130000, 2
     d["flight"]["flip"]["ignition_height_m"] = 800

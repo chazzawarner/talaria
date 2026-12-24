@@ -91,6 +91,6 @@
 38. How does the real ship steer across the arms while it falls? Ours cannot. Yaw is the likely answer.
 39. How would guidance choose its own moment to light, and spare throttle for later? Most of what defeats this
     flight comes from a fixed timetable.
-40. How do the real arms hold a ship still? Ours rocks on its pins for a minute.
+40. How do the real arms hold a ship still? Ours rocks on its pins by 3°, and is within 1° after 15 s.
 41. How wrong is the air in mid-flip? Lift there is 25 to 45% below the one flow solution we have.
 42. Which way does the pattern of engines face, belly or back? It sets how far the ship leans on its last one.

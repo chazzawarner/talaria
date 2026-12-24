@@ -21,7 +21,8 @@ Vector = NDArray[np.float64]
 
 def _vector(value: ArrayLike, name: str) -> Vector:
     array = np.array(value, dtype=float)
-    if array.shape != (3,) or not np.all(np.isfinite(array)):
+    # Plain floats: this runs several times a step, and numpy is slow on three numbers.
+    if array.shape != (3,) or not all(abs(v) < np.inf for v in array.tolist()):
         raise ValueError(f"{name} must be three finite numbers, got {value!r}")
     array.flags.writeable = False
     return array
@@ -74,7 +75,7 @@ class _RigidState:
             object.__setattr__(self, name, _vector(getattr(self, name), name))
         q = np.array(self.quaternion, dtype=float)
         _require(
-            q.shape == (4,) and abs(float(np.linalg.norm(q)) - 1) < 1e-6,
+            q.shape == (4,) and abs(sum(v * v for v in q.tolist()) ** 0.5 - 1) < 1e-6,
             "quaternion must be four numbers of unit length",
         )
         q.flags.writeable = False

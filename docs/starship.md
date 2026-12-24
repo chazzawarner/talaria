@@ -18,15 +18,15 @@ Real times are before the last engine stopped, read from the webcast frame by fr
 | | Real | Flown here | Is the match by construction? |
 |---|---|---|---|
 | Speed of the steady fall | 97 to 99 m/s, from the altitude shown | 98.6 m/s | Partly: the drag is worked out, but the mass was inferred |
-| First engine lit | 18.6 s before | 19.0 s before | Yes: spacing and phase lengths are the real ones |
-| Three engines to two | 7.6 s before | 8.0 s before | Yes |
-| Two engines to one | 1.3 s before | 1.7 s before | Mostly: it follows from when the pins touch |
+| First engine lit | 18.6 s before | 19.2 s before | Yes: spacing and phase lengths are the real ones |
+| Three engines to two | 7.6 s before | 8.2 s before | Yes |
+| Two engines to one | 1.3 s before | 1.9 s before | Mostly: it follows from when the pins touch |
 | Altitude, 18 readings from 1950 m to 150 m | [Listed in the scenario](../scenarios/starship_flight15.yaml) | 13 m rms, 22 m at worst | Partly: ignition height, times, and the display's zero and delay are fitted |
 | Leans back past upright | 15 to 25°, judged by eye | 21° | Yes: ordered |
-| Last engine stops after touching | Yes | 1.0 s after | Yes |
+| Last engine stops after touching | Yes | 1.3 s after | Yes |
 | Touch, from the middle of the catch | Not published | 0.77 m along the arms, 0.04 m to one side | |
 
-The altitude shown has an unknown zero and an unknown delay. The comparison finds both, 159 m and 0.8 s, and what is
+The altitude shown has an unknown zero and an unknown delay. The comparison finds both, 159 m and 1.0 s, and what is
 left is the shape of the curve. That still fails a flight 2 s or a tenth of the speed out, but not a finer error: one
 lit 117 m lower passed it, by 0.2 m, and failed on the length of its burn.
 
@@ -69,7 +69,8 @@ nothing of Mach number, so it must not be used above about Mach 0.4, nor of exha
 SpaceX has not said how it does this. Flaps hold the belly to the air and tilt it a little to steer along the
 arms. The flip follows a smooth turn, worked out beforehand, with the engines swivelled to match. Then each phase is
 planned once, when it starts: D'Souza's law upwards, and least jerk along the ground, because a
-50 m ship cannot change its lean at once. On its last engine it comes down at 0.9 m/s until the arms carry it.
+50 m ship cannot change its lean at once. On its last engine it comes down at 0.9 m/s until it touches,
+then stands up straight for 1.25 s before the engine stops.
 
 Both plans are checked against solvers that know nothing of the formulas.
 
@@ -89,7 +90,7 @@ Set before the results they judge, and not changed since.
 | Lean | 5° | Standing on one engine off the middle takes 3.5° |
 | Twist | 3° | Turns a pin 0.25 m along its pad |
 | Load on the arms | 3 weights | Chosen |
-| Rest | 5 mm/s, both pins on, load within 0.2% of weight | |
+| Rest | 5 mm/s, both pins on, arms' springs within 0.2% of weight | |
 | Air, twice | 1e-6 of weight | Two programs, one method |
 | Speed not accounted for | 0.1 m/s in 100 | |
 | Half the step | First touch moves under 5 cm | A quarter of the tightest gate |
@@ -100,11 +101,12 @@ Set before the results they judge, and not changed since.
 
 - **Sideways speed.** The reconstruction gives about 50 m/s of drift after the flip and a stop 200 m up beside the
   arms, then a slide in. Ours reaches 43 m/s and comes in on one curve.
-- **It rocks.** Ours touches, lifts one pin and then the other, and swings by up to 7° at first and 4° twenty
-  seconds later. The real one looks steadier. How its arms hold the hull is not published.
+- **It rocks a little.** Ours swings from its pins by up to 3° when the engine stops, is within 1° after 15 s and
+  still after 25 s. The real one looks steadier. How its arms hold the hull is not published. Holding the engine
+  longer would steady ours more, but its burn is already 0.6 s longer than the real one.
 - **The arms do not close.** They wait shut. The real ones swung in at the end.
 - **Weather.** It was cloudy, and the wind is not known. Ours flies in still air.
-- **Propellant, loads and turn rates** have no published record. 15.2 t burned here is unconfirmed.
+- **Propellant, loads and turn rates** have no published record. 15.3 t burned here is unconfirmed.
 
 ## Where Talaria falls short
 
@@ -126,7 +128,7 @@ Set before the results they judge, and not changed since.
   flaps steer only along it. It would have to yaw. Wind along the arms is survived at 3 m/s and not always at 5.
 - **Any engine lost.** Whichever of the three fails to light, it misses. The real ship can choose others.
 - **Air that is not as believed.** 5% thicker is caught within every limit. 5% thinner lands 0.22 m to one side, past
-  the 0.2 m gate. At 10% either way it is held but twisted, and fails.
+  the 0.2 m gate. At 10% either way it touches twisted, hangs by one pin, and fails.
 - **Room to spare.** Three engines at 42% are near their least throttle, 40%, so there is little to give back. Lighting
   100 m late, or starting with 8 t less propellant, runs the tank dry.
 - **Replanning.** Phases keep to a timetable. A guidance that searches for its own ignition height would mend several

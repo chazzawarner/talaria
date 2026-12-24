@@ -228,10 +228,15 @@ def _lean_deg(truth: RigidTruth, away_from: Vector) -> float:
     return math.degrees(math.acos(float(np.clip(axis @ away_from, -1, 1))))
 
 
+def _axis(truth: RigidTruth) -> Vector:
+    """The body's own z axis in world axes. Written out, as it is needed at every step."""
+    w, x, y, z = truth.quaternion.tolist()
+    return np.array([2 * (x * z + w * y), 2 * (y * z - w * x), 1 - 2 * (x * x + y * y)])
+
+
 def _work_j(before: RigidTruth, after: RigidTruth, thrust_n: float, torque_n_m: Vector) -> float:
     """What a steady push did over one step, taking the axis midway through it."""
-    turned = Rotation.from_quat([before.quaternion, after.quaternion], scalar_first=True)
-    axis = turned.apply([0.0, 0.0, 1.0]).mean(axis=0)
+    axis = (_axis(before) + _axis(after)) / 2
     moved = after.position_m - before.position_m
     seconds = (after.time_ns - before.time_ns) / NS_PER_S
     turn = (before.omega_rad_s + after.omega_rad_s) / 2 * seconds
