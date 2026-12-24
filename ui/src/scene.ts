@@ -18,6 +18,8 @@ export type Shape =
   | { kind: 'model'; model: 'blue_ghost'; soles: number; stroke: number[][]; padTilt: number[][]; rcs: number[][]; main: number[] }
   | { kind: 'model'; model: 'crew_dragon'; port: number; jets: Jet[]; firing: number[][]; ring: number[][]; tilt: number[][]; latched: number[]; hooked: number[] }
   | { kind: 'model'; model: 'iss'; port: P }
+  /** `low` is how far the bottom of its skirt is below the centre of mass. Flaps turn about `hinges` as they fold away from the belly; each engine swivels about x, then y. */
+  | { kind: 'model'; model: 'starship'; low: number; hinges: P[]; folds: number[][]; pivots: P[]; swivel: number[][]; throttle: number[][] }
   | { kind: 'point' }
 /** A thruster in body axes, and the way its exhaust goes. */
 export type Jet = { position_m: P; exhaust: P }
@@ -58,6 +60,8 @@ export type Scene = {
   ground?: { slope: number }
   /** A real place, drawn from images of it, with the light it has there. */
   site?: { radius: number } & (
+    /** A launch tower whose arms point along `bearing`, their pads at `rail` and pushed down by `give`. */
+    | { name: 'starbase'; bearing: number; rail: number; along: number; give: number[][] }
     | { name: 'blue_ghost_m1'; altitude: number[]; firing: (k: number) => number }
     /** Over a planet, seen from axes that turn with the orbit: how far round it is at each row. */
     | { name: 'earth_orbit'; orbit: number; round: number[] }
@@ -72,6 +76,14 @@ export type Scene = {
   latchNote?: string
   glideHalfAngleDeg?: number
 }
+
+const [X, Y] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0)]
+const radians = (deg = 0) => (deg * Math.PI) / 180
+/** How an engine is turned by its recorded swivel, two angles for each: about x first, then y. */
+export const swivelled = (swivel: number[] | undefined, engine: number) =>
+  new Quaternion().setFromAxisAngle(Y, radians(swivel?.[2 * engine + 1])).multiply(new Quaternion().setFromAxisAngle(X, radians(swivel?.[2 * engine])))
+/** How a flap is turned by its recorded fold. */
+export const folded = (hinge: P, fold?: number) => new Quaternion().setFromAxisAngle(new Vector3(...hinge), radians(fold))
 
 const STILL = new Quaternion()
 const UP = new Vector3(0, 0, 1)
@@ -200,6 +212,26 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
       up: -1,
       site: Math.abs(orbit.mu_m3_s2 / 3.986e14 - 1) < 0.001 ? { name: 'earth_orbit', radius: 6371000, orbit: orbit.radius_m, round: r.time.map((t) => (t - met) * turning) } : undefined,
       ...(modelled ? { latchNote: 'A mark round the ring from soft capture, and a second round the port once the hooks have closed. Neither is part of the craft', pushLabel: 'Exhaust', pushNote: 'Drawn from each thruster for the share of time it fired since the row before. Its look is invented: in a vacuum it can hardly be seen' } : {}),
+    }
+  },
+  tower_catch(r, path) {
+    const { ship, tower } = r.scenario
+    if (!ship || !tower) return
+    const rows = (key: string) => (r.telemetry[key] as number[][] | undefined) ?? []
+    const { forward, aft } = ship.shape
+    const low = ship.centre_of_mass_m
+    const long = ship.shape.length_m
+    const modelled = ship.visual === 'starship'
+    // A flap on the other side is a mirror image, so it turns the other way about the mirrored line.
+    const hinges = [forward, aft].flatMap(({ hinge_along: [x, y, z] }) => { const n = Math.hypot(x, y, z); return [[x / n, y / n, z / n], [-x / n, y / n, -z / n]] as P[] })
+    const look: Look = modelled ? {
+      shape: { kind: 'model', model: 'starship', low, hinges, folds: rows('flap_deg'), pivots: ship.engines.positions_m.map(([x, y]: number[]) => [x, y, ship.engines.pivot_height_m]), swivel: rows('gimbal_deg'), throttle: rows('throttle') },
+      spine: [[0, 0, -low], [0, 0, long - low]], girth: 0.16, tall: long, eye: [0, 0, long / 2 - low],
+    } : UNSIZED
+    return {
+      craft: [{ label: 'Starship', path, turn: facing(r, 'quaternion'), ...look }],
+      site: { name: 'starbase', radius: 6371000, bearing: tower.bearing_deg, rail: tower.rail_height_m, along: tower.catch_m, give: rows('arm_travel_m') },
+      ...(modelled ? { pushLabel: 'Exhaust', pushNote: 'Leaves each engine the way it is recorded to point. Its length is the throttle. Its look is invented' } : {}),
     }
   },
   rendezvous(r, path) {

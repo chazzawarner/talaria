@@ -18,6 +18,7 @@ import { State, useTip } from './State'
 
 /** Its images are megabytes, so they are fetched only when a run needs them. */
 const Moon = lazy(() => import('./Moon').then((m) => ({ default: m.Moon })))
+const Starbase = lazy(() => import('./Starbase').then((m) => ({ default: m.Starbase })))
 const Earth = lazy(() => import('./Earth').then((m) => ({ default: m.Earth })))
 
 const ANGLE: P = [0.75, -1, 0.42]
@@ -79,12 +80,13 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
           {scene.plan.length > 0 && row('plan', 'Plan', 6)}
           {scene.planDots.length > 0 && <li title="The plan's own points. Nothing is drawn between them"><DotsIcon />Plan</li>}
           {scene.pushLabel && <li title={scene.pushNote}><i className="key" style={{ background: 'var(--force)', height: 3 }} />{scene.pushLabel}</li>}
-          {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : c.shape.kind === 'model' && c.shape.model !== 'blue_ghost' ? <PortIcon turned={c.shape.model === 'crew_dragon'} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
+          {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : c.shape.kind === 'model' && c.shape.model === 'starship' ? <ShipIcon /> : c.shape.kind === 'model' && c.shape.model !== 'blue_ghost' ? <PortIcon turned={c.shape.model === 'crew_dragon'} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
         </>}
         {scene.glideHalfAngleDeg !== undefined && <li><MeshIcon color="limit" />Glide Slope</li>}
         {scene.latchNote && <li title={scene.latchNote}><i className="key" style={{ background: 'var(--limit)', height: 3 }} />Latched</li>}
         {site?.name === 'blue_ghost_m1' && <li title="NASA's Lunar Reconnaissance Orbiter Camera images and heights of the real place. Stones and pits under a metre are too small for them and are invented, and so is the dust. Images: NASA/GSFC/Arizona State University"><MeshIcon color="text-dim" />Mare Crisium <Tag>Fine Detail Invented</Tag></li>}
         {site?.name === 'earth_orbit' && <li title="The ground is NASA's Blue Marble image. The clouds, where the sun is and which way the craft pass over the ground are invented. So is how the station's solar arrays and radiators are turned"><MeshIcon color="text-dim" />Earth <Tag>Light And Clouds Invented</Tag></li>}
+        {site?.name === 'starbase' && <li title="The ground is an aerial photograph of Starbase from October 2024 (USDA) and a satellite image (USGS). The tower's outline and height are from a map and pictures of it; its details, the launch mount and the haze are invented. The sun is where it was for the photograph. On the day it was cloudy"><MeshIcon color="text-dim" />Starbase <Tag>Light And Detail Invented</Tag></li>}
         {scene.orbitPlane && <li><MeshIcon color="text-faint" />Orbit Plane</li>}
       </ul>
       <div className="views" role="group" aria-label="Camera">
@@ -111,6 +113,7 @@ function Ground({ scene }: { scene: Scene }) {
   const k = useStore((s) => s.k)
   const [site, craft] = [scene.site!, scene.craft[0]!]
   if (site.name === 'earth_orbit') return <Earth radius={site.radius} orbit={site.orbit} round={site.round[k] ?? 0} on={eye(craft, k) ?? [0, 0, 0]} />
+  if (site.name === 'starbase') return <Starbase bearing={site.bearing} rail={site.rail} along={site.along} give={site.give[k] ?? []} on={eye(craft, k) ?? [0, 0, 0]} />
   return <Moon radius={site.radius} craft={craft.path[k]} altitude={site.altitude[k] ?? 0} firing={site.firing(k)} k={k} />
 }
 
@@ -125,6 +128,7 @@ const MeshIcon = ({ color }: { color: string }) => <svg className="swatch" viewB
 const DotsIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden>{[2.5, 8, 13.5].map((x) => <circle key={x} cx={x} cy="6" r="2" fill="var(--plan)" />)}</svg>
 const LanderIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M5 2h6l1 5H4z" fill="var(--craft)" /><path d="M4.5 6 2 11M11.5 6 14 11" stroke="var(--craft)" strokeWidth="1.4" /></svg>
 
+const ShipIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M8 0c1.4 1 2 2.4 2 4v7H6V4c0-1.6.6-3 2-4z" fill="var(--craft)" /><path d="M6 7 4 9v2h2zM10 7l2 2v2h-2z" fill="var(--craft-dark)" /></svg>
 const PortIcon = ({ turned }: { turned: boolean }) => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><g transform={turned ? 'matrix(-1 0 0 1 16 0)' : undefined}><path d="M1 2h10v8H1z" fill="var(--craft)" /><path d="M11 4h3v4h-3z" fill="var(--craft-dark)" /></g></svg>
 
 /** Finds what is under the pointer: a craft first, then the nearest recorded row on the first one's path. */
@@ -193,11 +197,11 @@ function Camera({ rig, follow, scene }: { rig: RefObject<Rig | null>; follow: bo
     const at = new Vector3(...now)
     // Up is away from the middle of the Moon, which is not the site's up from hundreds of kilometres off.
     if (site?.name === 'blue_ghost_m1') camera.up.set(now[0], now[1], now[2] + site.radius).normalize()
-    // On the Moon, from the south and a little above, where the sun is to one side. In orbit, from beside the path on the sunny side.
-    place(at, !entered ? offset() : site?.name === 'earth_orbit' ? new Vector3(0.3, -1, -0.3).setLength(tall * 2.3) : site ? new Vector3(-0.42, -1, 0.16).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), camera.up)).setLength(tall * 3.4) : offset().clampLength(0, tall * 11))
+    // On the Moon, from the south and a little above, where the sun is to one side. In orbit, from beside the path on the sunny side. At Starbase, from beside the arms.
+    place(at, !entered ? offset() : site?.name === 'earth_orbit' ? new Vector3(0.3, -1, -0.3).setLength(tall * 2.3) : site?.name === 'starbase' ? new Vector3(-0.75, -1, 0.12).setLength(tall * 2.9) : site ? new Vector3(-0.42, -1, 0.16).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), camera.up)).setLength(tall * 3.4) : offset().clampLength(0, tall * 11))
   }, [follow, now, scene])
   // Near the ground, stay above it.
-  const low = site?.name === 'blue_ghost_m1' && (site.altitude[k] ?? 0) < 300 ? 1.5 : Math.PI
+  const low = site?.name === 'starbase' && now && now[2] < 400 ? 1.62 : site?.name === 'blue_ghost_m1' && (site.altitude[k] ?? 0) < 300 ? 1.5 : Math.PI
   return <OrbitControls ref={controls as never} makeDefault enableDamping={false} enablePan={!follow} maxPolarAngle={low} minDistance={closest} maxDistance={scene.size * 12} />
 }
 

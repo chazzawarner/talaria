@@ -30,11 +30,14 @@ export type Setting = { path: string; group: string; was: Value } & (Plain | { k
 const GROUPS: Record<string, string> = {
   initial: 'Start', final_time: 'Flight Time', vehicle: 'Vehicle', truth: 'Actual Conditions', constraints: 'Flight Limits',
   final: 'Finish', duration_orbits: 'Flight Time', limits: 'Flight Limits', lander: 'Lander', chaser: 'Chaser', target: 'Target', mechanism: 'Docking Ring', capture_limits: 'Capture Limits',
-  ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', control: 'Control', gates: 'Pass Limits',
+  ship: 'Ship', tower: 'Tower', air: 'Air', ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', control: 'Control', gates: 'Pass Limits',
 }
 const LABELS: Record<string, string> = { 'scenario.guidance.gravity_m_s2': 'Assumed Gravity', 'vehicle.engine.isp_s': 'Specific Impulse' }
-/** Drawing hints; nothing in a run reads them. */
-const HIDDEN = /\.visual$/
+/** Drawing hints, which nothing in a run reads, and measurements of a real flight, which are not settings. */
+const HIDDEN = /\.visual$|^scenario\.reference$/
+
+/** Parts of a craft or a flight whose settings would otherwise share a name. */
+const PARTS: Record<string, string> = { forward: 'Fore Flap', aft: 'Aft Flap', engines: 'Engine', pins: 'Pin', fall: 'Fall', flip: 'Flip', capture: 'Capture' }
 
 const numeric = (s: Schema) => s.type === 'number' || s.type === 'integer'
 const limits = (s: Schema, optional = false): Limits =>
@@ -47,20 +50,24 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
   const PAIRS: Record<string, string[]> = { lateral_m: BODY.slice(1), aim_error_m: BODY.slice(1), target_m: ENU.slice(0, 2), positions_m: BODY.slice(0, 2), strut_top_m: ['Out', 'Up'] }
   /** Only these run along the frame's axes. The rest turn about them, or belong to a body. Two numbers
    *  are a range, except those in PAIRS. */
-  const parts = (key: string, n: number) =>
-    n === 3 ? (/^(position|velocity|gravity|target)_/.test(key) ? ENU : BODY) : n === 2 ? (PAIRS[key] ?? ['From', 'To']) : Array.from({ length: n }, (_, i) => String(i + 1))
+  const parts = (key: string, n: number, path: string) =>
+    // A landing on a tower is planned the way its arms point.
+    files.scenario.tower && path.includes('.phases.') ? ['Along The Arms', 'Across', 'Up'].slice(0, n) :
+    n === 3 ? (/^(position|velocity|gravity|target|wind)_/.test(key) ? ENU : BODY) : n === 2 ? (PAIRS[key] ?? ['From', 'To']) : Array.from({ length: n }, (_, i) => String(i + 1))
 
   for (const root of ['scenario', 'vehicle'] as const) {
     const [from, top] = [files[root], schema[root]]
     if (!from || !top) continue
     const resolve = (s: Schema): Schema => (s.$ref ? top.$defs![s.$ref.split('/').pop()!]! : s)
-    const plain = (key: string, s: Schema): Plain | undefined => {
+    const plain = (key: string, s: Schema, path = ''): Plain | undefined => {
       const some = s.anyOf?.filter((o) => o.type !== 'null')
       if (numeric(s)) return { ...naming(key), kind: 'number', limits: limits(s) }
       if (some?.length === 1 && numeric(some[0]!)) return { ...naming(key), kind: 'number', limits: limits(some[0]!, true) }
       const vector = s.prefixItems ? s : some?.length === 1 ? some[0]! : undefined
-      if (vector?.prefixItems?.length && vector.prefixItems.every(numeric))
-        return { ...naming(key), kind: 'vector', parts: parts(key, vector.prefixItems.length), limits: vector.prefixItems.map((i) => limits(i)), optional: vector !== s }
+      // One of its numbers may be left out by itself.
+      const items = vector?.prefixItems?.map((i) => { const free = i.anyOf?.filter((o) => o.type !== 'null'); return free?.length === 1 ? { of: free[0]!, free: true } : { of: i, free: false } })
+      if (items?.length && items.every((i) => numeric(i.of)))
+        return { ...naming(key), kind: 'vector', parts: parts(key, items.length, path), limits: items.map((i) => limits(i.of, i.free)), optional: vector !== s }
     }
     /** `item` names the member of a list that these settings belong to, where it has no group of its own. */
     const walk = (value: Tree, s: Schema, path: string, group?: string, item = '') => {
@@ -70,13 +77,13 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
         const here = resolve(raw)
         const where = group ?? GROUPS[key] ?? label(key)
         const was = value[key] as Value
-        const one = plain(key, here)
+        const one = plain(key, here, at)
         if (one) { out.push({ ...one, label: item + (LABELS[at] ?? one.label), path: at, group: where, was }); continue }
         const kinds = here.anyOf?.map(resolve)
         if (kinds?.every((o) => o.properties)) {
           const options = kinds.map((o) => ({ label: label(o.title ?? ''), fields: Object.entries(o.properties!).flatMap(([k, f]) => plain(k, resolve(f)) ?? []) }))
           out.push({ ...naming(key), kind: 'choice', options, path: at, group: where, was })
-        } else if (here.properties) walk(was as Tree, here, at, where, item)
+        } else if (here.properties) walk(was as Tree, here, at, where, PARTS[key] ? `${PARTS[key]} ` : item)
         else if (here.type === 'array' && here.items) {
           const member = resolve(here.items)
           for (const [i, v] of (was as unknown as unknown[]).entries()) {

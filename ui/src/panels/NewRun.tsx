@@ -83,7 +83,7 @@ function Row({ setting: s, value }: { setting: Setting; value: Value }) {
           const v = (inside ? (value as Record<string, Value>)[f.key] : value) as number | null | Vector
           const put = (n: number | null | Vector) => set(inside ? { ...(value as Record<string, number | null | Vector>), [f.key]: n } : n)
           if (f.kind === 'number') return <NumberInput key={f.key} label={f.label} value={v as number | null} onChange={put} placeholder={f.limits.optional ? 'None' : undefined} problem={problem(v as number | null, f.limits)} />
-          return f.parts.map((part, i) => <NumberInput key={f.key + part} label={`${f.label} ${part}`} prefix={part} placeholder={f.optional ? 'None' : undefined} value={(v as Vector | null)?.[i] ?? null} onChange={(n) => { const next = ((v as Vector | null) ?? f.parts.map(() => null)).with(i, n); put(f.optional && next.every((x) => x === null) ? null : next) }} problem={partProblem(v as Vector | null, i, f)} />)
+          return f.parts.map((part, i) => <NumberInput key={f.key + part} label={`${f.label} ${part}`} prefix={part} placeholder={f.optional || f.limits[i]!.optional ? 'None' : undefined} value={(v as Vector | null)?.[i] ?? null} onChange={(n) => { const next = ((v as Vector | null) ?? f.parts.map(() => null)).with(i, n); put(f.optional && next.every((x) => x === null) ? null : next) }} problem={partProblem(v as Vector | null, i, f)} />)
         })}
         <span>{fields[0]!.unit}</span>
       </div>

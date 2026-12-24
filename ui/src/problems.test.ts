@@ -4,21 +4,21 @@ import { Vector3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { events } from './events'
 import { endTime, parseRecord } from './record'
-import { sceneOf } from './scene'
+import { folded, type Model, sceneOf, swivelled } from './scene'
 import { signals, stateOf, valueAt } from './signals'
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { AUTO, speedFor } = await import('./store')
 
 const raw = (f: string) => JSON.parse(readFileSync(`tests/fixtures/${f}.json`, 'utf8'))
-const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743', dragon: 'crew_dragon_demo2-76cdcc81', missed: 'crew_dragon_off_centre-0cd1371c' }
+const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743', dragon: 'crew_dragon_demo2-76cdcc81', missed: 'crew_dragon_off_centre-0cd1371c', ship: 'starship_flight15-1d704557', lost: 'starship_engine_out-3878e64e' }
 const open = (f: keyof typeof FILES) => { const d = raw(FILES[f]); const r = parseRecord(JSON.stringify(d)); return { d, r, scene: sceneOf(r)!, by: (key: string) => signals(r).find((s) => s.key === key)! } }
 const world = (f: keyof typeof FILES, craft: number, k: number, body: [number, number, number]) => { const c = open(f).scene.craft[craft]!; return new Vector3(...body).applyQuaternion(c.turn(k)).add(new Vector3(...c.path[k]!)) }
 
 describe('every problem', () => {
   it('keeps the verdict the library gave', () => {
     const got = Object.fromEntries(Object.keys(FILES).map((f) => { const { verdict } = open(f as 'docked').r; return [f, [verdict.passed, verdict.reason]] }))
-    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'], moon: [true, 'landed'], dragon: [true, 'docked'], missed: [false, 'not captured'] })
+    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'], moon: [true, 'landed'], dragon: [true, 'docked'], missed: [false, 'not captured'], ship: [true, 'caught'], lost: [false, 'missed the arms'] })
   })
   it('names every signal, draws a scene, and starts with a readable number of plots', () => {
     for (const f of Object.keys(FILES)) {
@@ -231,5 +231,52 @@ describe('docking in orbit', () => {
   })
   it('slows down where it was recorded more finely', () => {
     expect(speedFor(undefined, open('dragon').r, 1)).not.toBe(1)
+  })
+})
+
+describe('a catch by a tower', () => {
+  const ship = () => { const o = open('ship'); return { ...o, shape: o.scene.craft[0]!.shape as Model<'starship'>, last: o.r.time.length - 1 } }
+  it('draws the ship from its model at Starbase, every moving part from the record', () => {
+    const { scene, d, r, shape } = ship()
+    expect(shape).toMatchObject({ model: 'starship', folds: d.telemetry.flap_deg, swivel: d.telemetry.gimbal_deg, throttle: d.telemetry.throttle })
+    expect(scene.site).toMatchObject({ name: 'starbase', bearing: 153, rail: 129, along: 24, give: r.telemetry.arm_travel_m })
+    delete d.scenario.ship.visual
+    expect(sceneOf(parseRecord(JSON.stringify(d)))!.craft[0]!.tag).toBe('Size Not Recorded')
+  })
+  it('has the pins where the record puts them from the catch, and on the pushed-down pads at rest', () => {
+    const { d, last } = ship()
+    const { ship: body, tower } = d.scenario
+    const way = (tower.bearing_deg * Math.PI) / 180
+    const [along, across] = [new Vector3(Math.sin(way), Math.cos(way), 0), new Vector3(-Math.cos(way), Math.sin(way), 0)]
+    const out = (body.pins.inner_m + body.pins.outer_m) / 2
+    for (const k of [0, 60, last]) [1, -1].forEach((side, i) => {
+      const pin = world('ship', 0, k, [0, side * out, body.pins.height_m - body.centre_of_mass_m])
+      const drawn = [pin.dot(along) - tower.catch_m, pin.dot(across), pin.z - tower.rail_height_m]
+      drawn.forEach((v, j) => expect(v).toBeCloseTo(d.telemetry.pins_m[k][3 * i + j], 4))
+      if (k === last) expect(drawn[2]).toBeCloseTo(-d.telemetry.arm_travel_m[k][i], 2)
+    })
+  })
+  it('folds all four flaps away from the belly, the same on both sides', () => {
+    const { d, shape } = ship()
+    const { forward, aft } = d.scenario.ship.shape
+    const tips = [[forward, 1], [forward, -1], [aft, 1], [aft, -1]].map(([flap, side], i) => new Vector3(flap.reach[0], side * flap.reach[1], flap.reach[2]).applyQuaternion(folded(shape.hinges[i]!, 80)))
+    expect(Math.max(...tips.map((t) => t.x))).toBeLessThan(-0.8)
+    for (const i of [0, 2]) expect(tips[i]!.distanceTo(tips[i + 1]!.clone().multiply(new Vector3(1, -1, 1)))).toBeLessThan(1e-9)
+  })
+  it('points the engines so that, with the air, they give the acceleration the velocities show', () => {
+    const { r, d, scene, shape } = ship()
+    const k = r.time.findIndex((t) => t > 24)
+    const { thrust_n: most } = d.scenario.ship.engines
+    const push = new Vector3(...(d.telemetry.air_force_n[k] as [number, number, number]))
+    shape.throttle[k]!.forEach((share, i) => push.addScaledVector(new Vector3(0, 0, 1).applyQuaternion(swivelled(shape.swivel[k], i)), share * most))
+    push.applyQuaternion(scene.craft[0]!.turn(k)).divideScalar(d.telemetry.mass_kg[k])
+    const [a, b] = [d.telemetry.velocity_m_s[k - 1], d.telemetry.velocity_m_s[k + 1]]
+    const dt = r.time[k + 1]! - r.time[k - 1]!
+    const felt = new Vector3((b[0] - a[0]) / dt, (b[1] - a[1]) / dt, (b[2] - a[2]) / dt + d.scenario.gravity_m_s2)
+    expect(push.distanceTo(felt)).toBeLessThan(0.03 * felt.length())
+  })
+  it('marks the flip, each engine phase and the first touch, and no touch where it missed', () => {
+    expect(events(open('ship').r).map((e) => e.label)).toEqual(expect.arrayContaining(['Caught', 'Flip', 'Three Engines', 'Two Engines', 'Capture', 'First Contact']))
+    expect(events(open('lost').r).map((e) => e.label)).not.toContain('First Contact')
   })
 })

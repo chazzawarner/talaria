@@ -8,12 +8,12 @@ export function chance(seed: number) {
 }
 
 /** The shadow box follows the craft, so a few metres of it get every pixel. */
-export function Sun({ from: way, on, shaded, reach, strength = 5.5 }: { from: Vector3; on: P; shaded: boolean; reach: number; strength?: number }) {
+export function Sun({ from: way, on, shaded, reach, strength = 5.5, away = 30 }: { from: Vector3; on: P; shaded: boolean; reach: number; strength?: number; /** How far off it stands, in metres: past the craft's far end. */ away?: number }) {
   const light = useRef<DirectionalLight>(null)
   const aim = useMemo(() => new Object3D(), [])
   aim.position.set(...on)
   aim.updateMatrixWorld()
-  const from = new Vector3(...on).addScaledVector(way, 30)
+  const from = new Vector3(...on).addScaledVector(way, away)
   return <>
     <primitive object={aim} />
     <directionalLight ref={light} position={from} target={aim} intensity={strength} color={new Color(1, 0.985, 0.96)} castShadow={shaded} shadow-mapSize={[4096, 4096]} shadow-radius={2} shadow-bias={-0.0004} shadow-normalBias={0.012}>

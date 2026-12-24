@@ -4,15 +4,15 @@ import { blank, changes, partProblem, problem, settings, type ScenarioFile } fro
 
 const file: ScenarioFile = JSON.parse(readFileSync('tests/scenario.json', 'utf8'))
 const all = settings(file, 'gfold')
-const others = ['docking', 'mars_touchdown', 'szmuk2018_out_of_plane', 'carter1991_case3', 'blue_ghost_m1', 'crew_dragon_demo2'].map((n) => JSON.parse(readFileSync(`tests/scenarios/${n}.json`, 'utf8')) as ScenarioFile)
+const others = ['docking', 'mars_touchdown', 'szmuk2018_out_of_plane', 'carter1991_case3', 'blue_ghost_m1', 'crew_dragon_demo2', 'starship_flight15'].map((n) => JSON.parse(readFileSync(`tests/scenarios/${n}.json`, 'utf8')) as ScenarioFile)
 const at = (path: string) => all.find((s) => s.path === path)!
 
 /** Readings from the real flight are evidence, not settings. Neither is a list with nothing in it. */
-const NOT_SET = /\.retargets$|\.reference\./
+const NOT_SET = /\.retargets$|\.dead_engines$|\.reference\./
 
 test('every number in the scenario and vehicle is a setting, except drawing hints and measurements', () => {
   const numbers = (v: unknown, path: string): string[] =>
-    typeof v === 'number' || v === null || (Array.isArray(v) && v.every((x) => typeof x === 'number')) ? [path]
+    typeof v === 'number' || v === null || (Array.isArray(v) && v.every((x) => typeof x === 'number' || x === null)) ? [path]
       : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => numbers(x, `${path}.${k}`)) : []
   for (const f of [file, ...others]) {
     const expected = [...numbers(f.files.scenario, 'scenario'), ...numbers(f.files.vehicle, 'vehicle')]
@@ -106,4 +106,18 @@ test("a docking in orbit names its phases, its thrusters and both craft's parts"
   expect(at('mechanism.tilt_damping_n_m_s_rad')).toMatchObject({ label: 'Tilt Damping', unit: 'N m s/rad' })
   expect(all.filter((s) => !s.label.trim()).map((s) => s.path)).toEqual([])
   expect(new Set(all.map((s) => `${s.group} ${s.label} ${s.unit}`)).size).toBe(all.length)
+})
+
+test("a tower catch names its engine phases, and the ship's and the tower's parts", () => {
+  const all = settings(others[6]!, '')
+  const at = (path: string) => all.find((s) => s.path === `scenario.${path}`)!
+  expect([...new Set(all.map((s) => s.group))]).toEqual(expect.arrayContaining(['Start', 'Ship', 'Tower', 'Air', 'Three Engines', 'Two Engines', 'Pass Limits', 'Actual Conditions']))
+  expect(at('flight.phases.0.target_m')).toMatchObject({ parts: ['Along The Arms', 'Across', 'Up'], was: [null, 0, 110], optional: false })
+  expect((at('flight.phases.0.target_m') as unknown as { limits: { optional: boolean }[] }).limits.map((l) => l.optional)).toEqual([true, false, false])
+  expect(at('air.wind_m_s')).toMatchObject({ parts: ['East', 'North', 'Up'] })
+  expect(at('tower.stiffness_n_m')).toMatchObject({ group: 'Tower', unit: 'N/m' })
+  expect(at('ship.shape.aft.folded_deg')).toMatchObject({ group: 'Ship', unit: '°', was: 80 })
+  expect(all.filter((s) => !s.label.trim()).map((s) => s.path)).toEqual([])
+  const names = all.map((s) => `${s.group} | ${s.label} | ${s.unit}`)
+  expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([])
 })
