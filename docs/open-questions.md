@@ -65,7 +65,8 @@
 26. Crush force, inertia, centre of mass and starting mass are chosen. Has Firefly published any?
 27. Mass is held once the legs are in the model, about 0.7 kg of propellant. Worth fixing if the last metres
     are ever studied closely.
-28. Blue Ghost slowed to about 0.5 m/s over its last half metre. By command, by thrust reflected from the
-    ground, or because a foot had touched? Until that is modelled the landing here is too hard.
-29. The new-run window cannot edit values inside lists, so the flight's phases can be changed only in the
-    scenario file.
+28. Blue Ghost slowed over its last metre. By command, by thrust reflected from the ground, or because a foot
+    had touched? It is fitted here, not explained.
+29. With other lengths for the last guided phase, 3 of 12 tried fail the check on energy after the engines stop,
+    by up to 0.07 J, and one bounces 7 cm. The engines stopped while it was still settling. What bound is right
+    then? The published flight's own settings pass.

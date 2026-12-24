@@ -82,11 +82,31 @@ class Phase(_Model):
 
 class Landing(_Model):
     descent_speed_m_s: Positive
+    slow_from_m: Positive  # height of the soles; from here the speed falls in step with height
+    touchdown_speed_m_s: Positive  # what it would reach at the ground
     speed_gain_per_s: Positive
     position_bandwidth_rad_s: Positive
     max_lean_deg: Positive
+    weight_held: Annotated[float, Field(ge=0, lt=1)]  # share, from then until engines off
     feet_to_stop: Annotated[int, Field(ge=1, le=4)]
-    confirm_s: NonNegative  # how long they must all be touching
+    confirm_s: NonNegative  # from when that many have touched to engines off
+
+    @model_validator(mode="after")
+    def _slows(self) -> Self:
+        if self.touchdown_speed_m_s > self.descent_speed_m_s:
+            raise ValueError("touchdown_speed_m_s must not be above descent_speed_m_s")
+        return self
+
+    def sink(self, height_m: float) -> tuple[float, float]:
+        """The speed downwards to hold at a height, and the upward acceleration that keeps to it."""
+        fast, slow = self.descent_speed_m_s, self.touchdown_speed_m_s
+        if height_m >= self.slow_from_m:
+            return fast, 0.0
+        if height_m <= 0:
+            return slow, 0.0
+        per_metre = (fast - slow) / self.slow_from_m
+        speed = slow + per_metre * height_m
+        return speed, per_metre * speed
 
 
 class Flight(_Model):
@@ -149,7 +169,7 @@ class Computer:
         self._index, self._arrive_s = -1, 0.0
         self._target = np.zeros(3)
         self._last: tuple[float, float, Vector, Vector] | None = None
-        self._touching_since: float | None = None
+        self._down_since: float | None = None
         self.starts: dict[str, float] = {}
         self.names = [*(p.name for p in config.phases), LANDING, SHUT_DOWN]
         self.phase = self.names[0]
@@ -205,10 +225,12 @@ class Computer:
         most = self._site.gravity_m_s2 * math.tan(math.radians(c.max_lean_deg))
         level = float(np.hypot(out[0], out[1]))
         out *= min(1.0, most / level) if level else 1.0
-        out[2] = c.speed_gain_per_s * (-c.descent_speed_m_s - v[2])
+        sink, slowing = c.sink(float(soles[2]))
+        out[2] = slowing + c.speed_gain_per_s * (-sink - v[2])
         return np.asarray(out)
 
-    def command(self, nav: RigidNavigation, feet: list[bool]) -> Orders:
+    def command(self, nav: RigidNavigation, pressed: list[bool]) -> Orders:
+        """`pressed`: each foot's switch, which stays set once the foot has touched."""
         t, c = nav.time_ns / NS_PER_S, self._config
         here = self._site.on_map(nav.position_m, nav.velocity_m_s)
         soles = here.position_m - self._sole * UP
@@ -217,17 +239,19 @@ class Computer:
         ):
             self._next_phase(t, here, soles)
         if self.phase in (LANDING, SHUT_DOWN):
-            if sum(feet) < c.landing.feet_to_stop:
-                self._touching_since = None
-            elif self._touching_since is None:
-                self._touching_since = t
-            since = self._touching_since
+            if self._down_since is None and sum(pressed) >= c.landing.feet_to_stop:
+                self._down_since = t
+            since = self._down_since
             down = since is not None and t - since >= c.landing.confirm_s
             if down and self.phase == LANDING:
                 self.phase = SHUT_DOWN
                 self.starts[SHUT_DOWN] = t
             if self.phase == SHUT_DOWN:
                 return Orders((0,) * len(self._rcs.positions_m), False, 0.0)
+            if since is not None:
+                # Down. Holding a speed now would bounce it; hold up part of its weight instead.
+                rest = c.landing.weight_held * nav.mass_kg * self._site.gravity_m_s2
+                return Orders(self._allocate.ticks(rest, 0.0, 0.0), False, 0.0)
             wanted, main_on = self._straight_down(here, soles), False
             soon = wanted
         else:

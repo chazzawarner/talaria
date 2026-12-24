@@ -251,19 +251,20 @@ caught.
 
 ## Landing on the Moon
 
-`blue_ghost_m1`, Basilisk at 10 ms, then MuJoCo for the last metres. 13 of 13 checks pass.
+`blue_ghost_m1`, Basilisk at 10 ms, then MuJoCo for the last metres. 14 of 14 checks pass.
 
 | | Flown | Limit or real value |
 |---|---|---|
-| Height against the real altimeter, 48 m to 6 m, rms | 0.23 m, worst 0.42 m | 0.5 m rms |
-| Main engine off before contact | 97 s | 100 s, published |
-| Sink rate at contact | 1.05 m/s | 1.5 m/s; the real one was about 0.5 |
-| Drift at contact | 0.08 m/s | 0.3 m/s |
-| Rests from its target | 0.014 m, with perfect navigation | 3 m |
-| Tilt at rest | 1.5°, on ground sloping 1.6° | 6° |
-| Deepest leg crush | 30.5 mm | 110 mm |
+| Height against the real altimeter, from 48 m, rms | 0.22 m, worst 0.44 m | 0.5 m rms |
+| Time over the last half metre | 1.03 s | 1.1 s, within 0.25 s |
+| Main engine off before contact | 98 s | 100 s, published |
+| Sink rate at contact | 0.24 m/s | 1.5 m/s |
+| Drift at contact | 0.03 m/s | 0.3 m/s |
+| Rests from its target | 0.03 m, with perfect navigation | 3 m |
+| Tilt at rest | 1.6°, on ground sloping 1.6° | 6° |
+| Deepest leg crush | 3.9 mm | 110 mm |
 | Propellant used | 524 kg, 67 kg left | |
-| Resting place moves at half the step | 0.15 mm | 5 mm |
+| Resting place moves at half the step | 0.9 mm | 5 mm |
 
 The height match is partly by construction: [Blue Ghost](blue-ghost.md#the-guidance-inferred).
 
@@ -271,7 +272,11 @@ The height match is partly by construction: [Blue Ghost](blue-ghost.md#the-guida
 by Clarabel, and its best time with a search over such programs. A hundred seconds of free fall agrees to 1 mm with
 SciPy integrating the turning frame's own equations.
 
-**Planted bugs caught:** a law 3% weak, one dead thruster, a last phase 12 s short, and a law 20% weak.
+**Energy after the engines stop** rises by 0.05 J. Halving the time step does not remove it. It follows the
+square of the time MuJoCo's ground settles over (0.008, 0.059 and 0.20 J at 5, 10 and 20 ms), so it is energy
+the springy ground gives back. The check allows what the ground holds under the resting craft, 0.07 J.
+
+**Planted bugs caught:** a law 3% weak, no slowing before touchdown, one dead thruster, a last phase 12 s short, and a law 20% weak.
 
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 

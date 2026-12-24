@@ -52,7 +52,7 @@ Each is checked against something we did not produce:
 | Docking | Conservation of momentum, and impacts worked out by hand |
 | Landing with attitude | Szmuk and Açıkmeşe 2018, and a second solver |
 | Rendezvous | Carter 1991, two cases within its rounding |
-| [Landing on the Moon](docs/blue-ghost.md) | Blue Ghost Mission 1's real altimeter from 48 m to 6 m, 0.23 m rms, partly by construction |
+| [Landing on the Moon](docs/blue-ghost.md) | Blue Ghost Mission 1's real altimeter from 48 m down, 0.22 m rms, partly by construction |
 
 [Results](docs/test-results.md) has the numbers and their caveats. Some of the 2018 paper's inputs are not
 printed and had to be inferred, so part of that match is by construction.

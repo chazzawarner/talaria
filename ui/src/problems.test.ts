@@ -11,7 +11,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { AUTO, speedFor } = await import('./store')
 
 const raw = (f: string) => JSON.parse(readFileSync(`tests/fixtures/${f}.json`, 'utf8'))
-const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-909ec5a3' }
+const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743' }
 const open = (f: keyof typeof FILES) => { const d = raw(FILES[f]); const r = parseRecord(JSON.stringify(d)); return { d, r, scene: sceneOf(r)!, by: (key: string) => signals(r).find((s) => s.key === key)! } }
 const world = (f: keyof typeof FILES, craft: number, k: number, body: [number, number, number]) => { const c = open(f).scene.craft[craft]!; return new Vector3(...body).applyQuaternion(c.turn(k)).add(new Vector3(...c.path[k]!)) }
 
@@ -170,7 +170,13 @@ describe('landing on the Moon', () => {
     const { d, r } = open('moon')
     const soles = world('moon', 0, r.time.length - 1, [0, 0, -d.scenario.lander.centre_of_mass_height_m])
     expect(soles.length()).toBeLessThan(0.1)
-    expect(Math.min(...d.telemetry.stroke_m.at(-1))).toBeGreaterThan(0.01)
+    expect(Math.min(...d.telemetry.stroke_m.at(-1))).toBeGreaterThan(0.001)
+  })
+  it('shows leg crush in millimetres, as it is a few of them', () => {
+    const { d, by } = open('moon')
+    const crush = by('stroke_m')
+    expect(crush.unit).toBe('mm')
+    expect(valueAt(crush, 0, d.telemetry.stroke_m.length - 1)).toBeCloseTo(d.telemetry.stroke_m.at(-1)[0] * 1000, 9)
   })
   it('marks each phase the record gives a start to', () => {
     expect(events(open('moon').r).map((e) => e.label)).toEqual(expect.arrayContaining(['Pitch Over', 'Terminal Guidance', 'Landing', 'First Contact']))

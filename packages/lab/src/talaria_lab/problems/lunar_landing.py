@@ -133,6 +133,12 @@ class Reference(_Model):
     sensor_height_m: float  # reading when standing on the ground
     altitude: tuple[tuple[float, float], ...] = Field(min_length=2)
 
+    @model_validator(mode="after")
+    def _reaches_the_ground(self) -> Self:
+        if min(reading for _, reading in self.altitude) > self.sensor_height_m:
+            raise ValueError("the real heights must go down to the ground")
+        return self
+
 
 class Gates(_Model):
     sink_rate_m_s: Positive
@@ -140,6 +146,7 @@ class Gates(_Model):
     miss_m: Positive
     rest_tilt_deg: Positive
     altitude_rms_m: Positive  # against the reference
+    last_half_metre_s: Positive  # difference from the reference in the time it takes
 
 
 class Scenario(ScenarioBase):
@@ -232,9 +239,12 @@ def _model(s: Scenario, start: RigidTruth) -> str:
 
 
 class _Descent:
-    """One landing at one choice of step lengths, and what it left behind."""
+    """One landing at one choice of step lengths, and what it left behind. Given another's orders it
+    repeats them blindly: rounding a pulse the other way would make it a different flight."""
 
-    def __init__(self, s: Scenario, finer: int = 1):
+    def __init__(self, s: Scenario, finer: int = 1, repeat: _Descent | None = None):
+        self.orders: list[tuple[Orders, str]] = []
+        self._repeat = repeat.orders if repeat else None
         self.s, self.site = s, s.place.site
         self._finer = finer
         lander = s.lander
@@ -251,6 +261,7 @@ class _Descent:
         self._row_ns = 0
         self.main_n_s, self.rcs_n_s = 0.0, 0.0
         self.feet = [False] * LEGS
+        self.pressed = [False] * LEGS  # the same, but it stays set
         self.contact_s: float | None = None
         self.contact_velocity_m_s = np.zeros(3)
         self.contact_energy_j = self.energy_gain_j = 0.0
@@ -263,6 +274,16 @@ class _Descent:
         before = self._orbit()
         if before is not None:
             self._ground(before)
+
+    def _ask(self, seen: RigidTruth) -> Orders:
+        """The orders for the next window."""
+        if self._repeat is None:
+            orders = self.computer.command(ideal_rigid_navigation(seen), self.pressed)
+        else:
+            k = min(len(self.orders), len(self._repeat) - 1)
+            orders, self.computer.phase = self._repeat[k]
+        self.orders.append((orders, self.computer.phase))
+        return orders
 
     # In flight: one body, in ICRF.
 
@@ -307,7 +328,7 @@ class _Descent:
                 self._note(seen, orders)
             if self._soles_m(seen) <= s.truth.contact_from_m:
                 return seen
-            orders = self.computer.command(ideal_rigid_navigation(seen), self.feet)
+            orders = self._ask(seen)
             for tick in range(n):
                 on, main = self._fire(orders, tick, tick_ns)
                 push = float(on.sum()) * rcs.thrust_n + main * lander.main.thrust_n
@@ -369,7 +390,7 @@ class _Descent:
 
         truth, orders = start, Orders((0,) * len(rcs.positions_m), False, 0.0)
         while truth.time_ns < end_ns:
-            orders = self.computer.command(ideal_rigid_navigation(truth), self.feet)
+            orders = self._ask(truth)
             stopped = self.computer.phase == SHUT_DOWN
             if stopped:
                 end_ns = min(end_ns, truth.time_ns + round(s.truth.settle_s * NS_PER_S))
@@ -411,6 +432,7 @@ class _Descent:
             sole = np.array(pad.position_m) - legs.joint_height_m * axis
             edge = legs.pad_radius_m * math.sqrt(max(0.0, 1 - float(axis @ n) ** 2))
             self.feet[k] = float(sole @ n) - edge <= SENSED_M
+            self.pressed[k] |= self.feet[k]
             self.strokes[k] = scene.joint(f"stroke_{k}")
         self.peak_stroke_m = max(self.peak_stroke_m, *self.strokes)
 
@@ -479,6 +501,26 @@ def real_heights(s: Scenario, log: dict[str, list[Any]]) -> tuple[Vector, Vector
     return here + float(np.interp(-at, -real, before)) - before, real
 
 
+def _held_by_ground_j(mass_kg: float, site: Site) -> float:
+    """Energy MuJoCo's springy ground holds under the resting craft, and can give back: the energies
+    recorded leave it out. The spring gives way by g t^2, t being the time it settles over."""
+    return 0.5 * mass_kg * (site.gravity_m_s2 * CONTACT_TIME_S) ** 2
+
+
+def last_half_metre(
+    s: Scenario, log: dict[str, list[Any]], contact_s: float
+) -> tuple[float, float]:
+    """How long the last half metre of descent took, here and in the real flight. Unlike the
+    heights, it does not depend on how the two clocks are matched."""
+    assert s.reference is not None
+    t, real = real_heights(s, log)
+    flown, times = np.array(log["altitude_m"]), np.array(log["time_s"])
+    k = int(np.flatnonzero(flown >= 0.5)[-1])
+    here = contact_s - float(np.interp(-0.5, -flown[k : k + 2], times[k : k + 2]))
+    down = int(np.flatnonzero(real <= 1e-9)[0])
+    return here, float(t[down] - np.interp(-0.5, -real[: down + 1], t[: down + 1]))
+
+
 def against_reference(s: Scenario, log: dict[str, list[Any]]) -> Vector:
     """Flown height minus the real lander's, at each of its readings."""
     t, real = real_heights(s, log)
@@ -545,7 +587,7 @@ def execute(s: Scenario) -> Record:
         return record
 
     end = {k: v[-1] for k, v in run.log.items()}
-    half = _Descent(s, finer=2)
+    half = _Descent(s, finer=2, repeat=run)
     moved = float(np.linalg.norm(np.array(end["position_m"]) - half.log["position_m"][-1]))
     down, stopped = run.contact_velocity_m_s, float(np.linalg.norm(end["velocity_m_s"]))
     target = np.array(run.computer.target_m[:2])
@@ -583,7 +625,7 @@ def execute(s: Scenario) -> Record:
         Check(
             "contact: energy gained once shut down",
             run.energy_gain_j,
-            ENERGY_TOL * run.contact_energy_j,
+            ENERGY_TOL * run.contact_energy_j + _held_by_ground_j(run.log["mass_kg"][-1], run.site),
             "J",
         ),
         Check("guidance: phases never reached", float(len(unflown)), 0.0, ""),
@@ -604,6 +646,17 @@ def execute(s: Scenario) -> Record:
         record.results["reference_altitude_worst_m"] = float(np.abs(off).max())
         record.checks.append(
             Check("real flight: height, rms difference", rms, s.gates.altitude_rms_m, "m")
+        )
+        took, real = last_half_metre(s, run.log, run.contact_s)
+        record.results["last_half_metre_s"] = took
+        record.results["real_last_half_metre_s"] = real
+        record.checks.append(
+            Check(
+                "real flight: last half metre, time difference",
+                abs(took - real),
+                s.gates.last_half_metre_s,
+                "s",
+            )
         )
     if run.peak_lean_deg > TIPPED_LEAN_DEG:
         record.outcome = "tipped_over"

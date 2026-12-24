@@ -38,4 +38,4 @@ records do not change.
    gravity, not the linear model that planned it, with the difference explained. **Met**; see
    [results](test-results.md#rendezvous).
 6. **Landing on the Moon:** lands within its gates; height within 0.5 m rms of the real altimeter's
-   from 48 m to 6 m. **Met**, partly by construction. It touches down about twice as fast as the real one; see [Blue Ghost](blue-ghost.md).
+   and the last half metre within 0.25 s. **Met**, partly by construction; see [Blue Ghost](blue-ghost.md).

@@ -66,6 +66,7 @@ Smaller decisions, all 2026-12-23:
 | Real and flown clocks are matched at 9.8 m, not at touchdown | The real touchdown signal came an unknown time after contact |
 | Crushed legs are friction, not springs | Honeycomb takes a steady force and does not spring back |
 | The app may draw a real place, and says what it invented | Ground, dust and stones are not in the record. The legend is labelled |
+| The Moon landing's half-step check repeats the first flight's pulses | Its flight software rounds pulses to whole ticks, so a hair's difference made it another flight, 28 mm away |
 
 ## Mistakes worth remembering
 
@@ -98,3 +99,7 @@ Smaller decisions, all 2026-12-23:
   navigation read the speed at its end, always the lowest of the cycle. Pulses now sit mid-window.
 - A landing that hit the ground before its last phase crashed the report instead of failing. A planted bug
   found it: every test until then had reached the end.
+- The Moon lander touched down at twice the real speed with every check green. The height check averaged 48 m
+  of descent, and the last 6 m of readings had been left out. A check must cover the moment that matters.
+- Landing softly, it then bounced, and no two time steps agreed on where it stopped. The tolerances were
+  right: its switches were read too seldom, and its engines held a speed while standing on the ground.

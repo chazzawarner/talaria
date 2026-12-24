@@ -144,13 +144,16 @@ def test_propellant_follows_the_rocket_equation(landed):
 
 def test_crushed_honeycomb_stays_crushed(landed):
     stroke = np.array(landed.telemetry["stroke_m"])
-    assert stroke[-1].min() > 0.005
+    assert stroke[-1].min() > 0.001
     assert np.diff(stroke, axis=0).min() > -1e-4
     # At most, the fall's energy and the weight's work went into it.
     s = landed.scenario
     m, v = landed.telemetry["mass_kg"][-1], landed.results["contact_sink_rate_m_s"]
     work = s.lander.legs.crush_force_n * stroke[-1].sum()
-    assert work < 0.5 * m * v**2 + m * SITE.gravity_m_s2 * stroke[-1].max() * 1.2
+    # It bounces once, about this high, before its weight is let down.
+    hop = np.array(landed.telemetry["altitude_m"])
+    hop = hop[np.array(landed.telemetry["time_s"]) > landed.results["contact_time_s"]].max()
+    assert work < 0.5 * m * v**2 + m * SITE.gravity_m_s2 * (stroke[-1].max() + hop)
 
 
 def test_crush_force_sets_the_stroke():
@@ -168,6 +171,26 @@ def test_running_dry_is_not_a_landing():
     d["initial"]["mass_kg"] = 900
     record = solve(d)
     assert record.outcome == "out_of_propellant" and not record.passed
+
+
+def test_touches_down_as_gently_as_the_real_one(landed):
+    r = landed.results
+    # AIAA 2026-1311: 1.1 s over the last half metre.
+    assert r["real_last_half_metre_s"] == pytest.approx(1.1)
+    assert r["last_half_metre_s"] == pytest.approx(1.1, abs=0.15)
+    assert r["contact_sink_rate_m_s"] < 0.6
+    # The last firing was about 0.8 s before the touchdown signal, which is 1.4 s after contact.
+    log = landed.telemetry
+    fired = np.array(log["time_s"])[np.array(log["rcs_share"]).max(1) > 0]
+    assert fired.max() - r["contact_time_s"] == pytest.approx(1.4, abs=0.35)
+
+
+def test_the_speed_and_its_slowing_agree():
+    c = pose(document())[1].flight.landing
+    for h in (0.9, 0.5, 0.1):
+        (v, a), dt = c.sink(h), 1e-5
+        assert (v - c.sink(h - v * dt)[0]) / dt == pytest.approx(a, rel=1e-6)
+    assert c.sink(5) == (c.descent_speed_m_s, 0) and c.sink(-0.1) == (c.touchdown_speed_m_s, 0)
 
 
 # Planted bugs: each must be caught by the check that is there for it.
@@ -193,6 +216,21 @@ def test_hitting_the_ground_early_fails_and_does_not_break_the_report(monkeypatc
     record = weaken(monkeypatch, 0.8)
     assert not record.passed
     assert not check(record, "guidance: phases never reached").passed
+
+
+def test_the_half_step_check_compares_the_same_flight():
+    """With this phase shorter, half steps once rounded a pulse differently, 28 mm away."""
+    d = document()
+    d["flight"]["phases"][2]["duration_s"] = 75
+    record = solve(d)
+    assert check(record, "half step: resting place moves").passed
+    assert check(record, "half step: peak stroke changes").passed
+
+
+def test_not_slowing_down_misses_the_real_landing():
+    d = document()
+    d["flight"]["landing"]["touchdown_speed_m_s"] = d["flight"]["landing"]["descent_speed_m_s"]
+    assert not check(solve(d), "real flight: last half metre, time difference").passed
 
 
 def test_one_dead_engine_is_noticed(monkeypatch):
