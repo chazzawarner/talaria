@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import ctypes
+import importlib.util
 from collections.abc import Sequence
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -14,9 +17,28 @@ from talaria_contracts import (
     TruthState,
 )
 
-from ._native import BASILISK_COMMIT, MAX_STEP_NS, Lander
 
-__all__ = ["BasiliskPlant"]
+def _load_mujoco() -> None:
+    """The extension needs MuJoCo's library in memory first: it cannot find it for itself."""
+    found = importlib.util.find_spec("mujoco")
+    if found is None or not found.submodule_search_locations:
+        raise ImportError("talaria_basilisk needs the mujoco package")
+    folder = Path(found.submodule_search_locations[0])
+    ctypes.CDLL(str(next(folder.glob("libmujoco.*3.17.0*"))), mode=ctypes.RTLD_GLOBAL)
+
+
+_load_mujoco()
+
+from ._native import (  # noqa: E402
+    BASILISK_COMMIT,
+    MAX_STEP_NS,
+    Body,
+    Lander,
+    Scene,
+    Totals,
+)
+
+__all__ = ["BASILISK_COMMIT", "BasiliskPlant", "Body", "Scene", "Totals"]
 
 
 class BasiliskPlant:

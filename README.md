@@ -1,8 +1,8 @@
 # Talaria
 
-A library for posing, running and checking spacecraft guidance problems. So far: one vertical
-slice, Mars powered descent. Physics comes from
-[Basilisk](https://github.com/AVSLab/basilisk), called directly from Rust. Next: four
+A library for posing, running and checking spacecraft guidance problems. So far: Mars powered
+descent, and touchdown on legs. Physics comes from
+[Basilisk](https://github.com/AVSLab/basilisk), called directly from Rust. Next:
 [more problems](docs/problems.md) ([plan](docs/plan.md)).
 
 A declared lander, a standalone G-FOLD-style guidance package, an independent truth
@@ -22,6 +22,7 @@ builds Basilisk from source in this repository, in under a minute.
 uv sync --all-groups
 uv run talaria run scenarios/mars_descent_min_fuel.yaml     # solve, fly, check, record
 uv run talaria run scenarios/mars_descent_min_fuel.yaml --guidance polynomial
+uv run talaria run scenarios/mars_touchdown.yaml            # another problem, same commands
 uv run talaria replay runs/<run>                            # re-execute and compare
 uv run talaria export runs/* --out results.zip              # everything, in open formats
 uv run talaria view runs/<run>                              # 3D replay (first build: minutes)
@@ -44,6 +45,8 @@ import talaria_lab as lab
 run = lab.execute(*lab.load(Path("scenarios/mars_descent.yaml")))
 lab.export([lab.save(run, Path("runs"))], Path("results.zip"))
 ```
+
+Problems after landing take one document: `lab.solve(yaml.safe_load(...))`.
 
 ## Layout
 

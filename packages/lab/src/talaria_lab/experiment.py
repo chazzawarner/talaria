@@ -27,6 +27,7 @@ from talaria_contracts import (
 from .config import FixedTime, Scenario, Vehicle, capability, descent_problem, initial_truth
 from .control import Tracker, ideal_navigation
 from .plant import PointMassPlant
+from .record import Record
 from .verification import Check, constraint_checks, propagation_checks
 
 RUN_SCHEMA = "talaria.run/1"
@@ -229,7 +230,7 @@ def _digest(path: Path) -> str | None:
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 
-def manifest(run: Run) -> dict[str, Any]:
+def manifest(run: Run | Record) -> dict[str, Any]:
     status = _git("status", "--porcelain")
     root = _git("rev-parse", "--show-toplevel")
     return dict(
@@ -298,11 +299,14 @@ def artefact(run: Run) -> dict[str, Any]:
     )
 
 
-def save(run: Run, root: Path) -> Path:
-    document = artefact(run)
-    inputs = json.dumps([document["scenario"], document["vehicle"]], sort_keys=True)
-    key = hashlib.sha256(inputs.encode()).hexdigest()[:8]
-    out = root / f"{run.scenario.name}-{run.scenario.guidance.algorithm}-{key}"
+def save(run: Run | Record, root: Path) -> Path:
+    if isinstance(run, Record):
+        document, out = run.document, root / run.directory_name
+    else:
+        document = artefact(run)
+        inputs = json.dumps([document["scenario"], document["vehicle"]], sort_keys=True)
+        key = hashlib.sha256(inputs.encode()).hexdigest()[:8]
+        out = root / f"{run.scenario.name}-{run.scenario.guidance.algorithm}-{key}"
     out.mkdir(parents=True, exist_ok=True)
     (out / "run.json").write_text(json.dumps(document, allow_nan=False))
     (out / "manifest.json").write_text(json.dumps(manifest(run), indent=2))

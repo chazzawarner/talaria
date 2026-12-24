@@ -3,10 +3,13 @@ name = "talaria-basilisk"
 version = "0.1.0"
 edition = "2024"
 publish = false
-description = "Point-mass lander on Basilisk's spacecraft dynamics, linked directly, without Python."
+description = "Basilisk's spacecraft and contact dynamics, linked directly, without Python."
 
 [lib]
 crate-type = ["rlib", "cdylib"]
+# Tests are in tests/, which build.rs can give a search path for MuJoCo. It cannot do so here.
+test = false
+doctest = false
 
 [features]
 python = ["dep:pyo3"]
@@ -18,3 +21,6 @@ pyo3 = { version = "0.30", optional = true }
 cc = { version = "1", features = ["parallel"] }
 
 [workspace]
+
+[profile.release]
+strip = false # stripping can leave the symbol table misaligned, which macOS 27 refuses to load

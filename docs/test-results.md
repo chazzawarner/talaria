@@ -101,6 +101,41 @@ About 13 µs per step. The peak force, 88 times weight, reflects MuJoCo's defaul
 
 Unchanged from 49 to 800 intervals.
 
+## Touchdown
+
+A 1550 kg lander on four sprung legs, Mars gravity, Basilisk's MuJoCo layer. `mars_touchdown` lands at
+1.5 m/s, drifting 0.36 m/s, on a 5 degree slope:
+
+| Check | Measured | Limit |
+|---|---|---|
+| Force at rest minus weight | 8e-5 N of 5752 N | 0.1% |
+| Speed at rest | 0.19 mm/s, see below | 1 mm/s |
+| Energy gained in contact | 0.14 J of 1847 J | 0.1% |
+| Resting place, step halved | 0.13 mm | 5 mm |
+| Peak leg stroke, step halved | 0.07% | 1% |
+
+Against hand calculations, with legs made 50 times stiffer to match the rigid ones assumed:
+
+| | Tips at | By hand |
+|---|---|---|
+| Slope, two legs downhill | 37.8° | 38.2° |
+| Slope, one leg downhill | 47.2° | 48.0° |
+| Sideways speed, two legs leading | 2.79 m/s | 2.64 m/s |
+| Sideways speed, one leg leading | 4.42 m/s | 4.09 m/s |
+
+With the scenario's own legs the slopes fall to 36.4° and 43.7°: they give, and the lander leans. The
+hand value for speed assumes the feet stop dead and nothing gives, so real legs should do better, and
+do. Tests check 1.5° and 15% either side.
+
+- The lander creeps downhill at 0.19 mm/s. MuJoCo's friction is slightly soft and never quite holds.
+- Energy "gained" is what the ground's cushion takes and returns; it does not shrink with the step.
+  When a hull hits the ground, as in `mars_touchdown_tips_over`, it reaches 1% and fails the check.
+
+Of 23 bugs planted in the Python, the first tests missed 9; of 13 in the Rust and C++, 6. One of those
+showed that a line did nothing, and it went. Tests were added for the rest and all but one are now
+caught. That one, skipping the extra evaluation that makes contact forces belong to the end of a step,
+changes no result we could measure.
+
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 
 | Intervals | 50 | 100 | 200 | 400 | 800 |
@@ -118,6 +153,6 @@ Touchdown speed in m/s, limit 0.5. The two mismatches are 3% thrust and 1% gravi
 
 ## Not tested
 
-Noise, dispersions, replanning, attitude, contact, other machines, real-time execution.
+Noise, dispersions, replanning, other machines, real-time execution.
 Viewer images were inspected by eye; no test compares pixels. Its keyboard and mouse controls have
 not been exercised.

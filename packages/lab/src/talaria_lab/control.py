@@ -7,6 +7,8 @@ from talaria_contracts import (
     NS_PER_S,
     Capability,
     NavigationState,
+    RigidNavigation,
+    RigidTruth,
     ThrustCommand,
     Trajectory,
     TruthState,
@@ -21,6 +23,20 @@ def ideal_navigation(truth: TruthState) -> NavigationState:
         truth.time_ns,
         truth.position_m,
         truth.velocity_m_s,
+        truth.mass_kg,
+        truth.frame,
+        source="ideal",
+    )
+
+
+def ideal_rigid_navigation(truth: RigidTruth) -> RigidNavigation:
+    """The same, for a body with attitude."""
+    return RigidNavigation(
+        truth.time_ns,
+        truth.position_m,
+        truth.velocity_m_s,
+        truth.quaternion,
+        truth.omega_rad_s,
         truth.mass_kg,
         truth.frame,
         source="ideal",

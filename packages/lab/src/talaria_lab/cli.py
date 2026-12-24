@@ -10,11 +10,28 @@ import numpy as np
 import yaml
 from pydantic import ValidationError
 
-from .config import Scenario, Vehicle, load
+from .config import Scenario, Vehicle, load, load_yaml
 from .experiment import Run, execute, guidance_names, make_guidance, save
 from .export import export
+from .problems import pose, solve
+from .record import RECORD_SCHEMA, Record
+from .verification import Check
 
 REPLAY_TOLERANCE = 1e-6  # SI units, for replay on a different machine or library build
+
+
+def _report_checks(checks: list[Check]) -> None:
+    for c in checks:
+        mark = "pass" if c.passed else "FAIL"
+        print(f"  {mark}  {c.name:<46}{c.value: .3e}  (limit {c.limit:g} {c.unit})")
+
+
+def _report_record(record: Record) -> None:
+    print(f"problem   {record.problem}: {record.scenario.name}")
+    for key, value in record.results.items():
+        print(f"          {key} = {value:.6g}")
+    _report_checks(record.checks)
+    print(f"outcome   {record.outcome}: {'PASS' if record.passed else 'FAIL'}")
 
 
 def _report(run: Run) -> None:
@@ -28,9 +45,7 @@ def _report(run: Run) -> None:
         print(f"          {d.message}")
     for key, value in d.metrics.items():
         print(f"          {key} = {value:.6g}")
-    for c in run.checks:
-        mark = "pass" if c.passed else "FAIL"
-        print(f"  {mark}  {c.name:<46}{c.value: .3e}  (limit {c.limit:g} {c.unit})")
+    _report_checks(run.checks)
     if run.telemetry:
         used = run.vehicle.wet_mass_kg - run.telemetry["mass_kg"][-1]
         saturated = sum(run.telemetry["saturated"])
@@ -41,6 +56,16 @@ def _report(run: Run) -> None:
 def _run(args: argparse.Namespace) -> int:
     from .plots import save_plots
 
+    if posed := pose(load_yaml(args.scenario)):
+        if args.guidance:
+            raise ValueError("--guidance only applies to landing scenarios")
+        problem, posed_scenario = posed
+        record = problem.execute(posed_scenario)
+        out = save(record, args.out)
+        problem.plot(record, out / "plots.png")
+        _report_record(record)
+        print(f"artefacts {out}")
+        return 0 if record.passed else 1
     scenario, vehicle = load(args.scenario)
     if args.guidance and args.guidance != scenario.guidance.algorithm:
         # Another algorithm's options would be meaningless, so it starts from its defaults.
@@ -55,6 +80,9 @@ def _run(args: argparse.Namespace) -> int:
 
 
 def _validate(args: argparse.Namespace) -> int:
+    if posed := pose(load_yaml(args.scenario)):
+        print(f"valid: {posed[1].name}, {posed[0].name}")
+        return 0
     scenario, vehicle = load(args.scenario)
     make_guidance(scenario.guidance.algorithm, scenario.guidance.config)
     print(f"valid: {scenario.name}, {vehicle.id}, {scenario.guidance.algorithm}")
@@ -63,11 +91,16 @@ def _validate(args: argparse.Namespace) -> int:
 
 def _replay(args: argparse.Namespace) -> int:
     document = json.loads((args.run / "run.json").read_text())
-    # Records from before there was a choice were all flown on the analytic plant.
-    document["scenario"]["truth"].setdefault("backend", "analytic")
-    run = execute(
-        Scenario.model_validate(document["scenario"]), Vehicle.model_validate(document["vehicle"])
-    )
+    run: Run | Record
+    if document["schema"] == RECORD_SCHEMA:
+        run = solve(document["scenario"])
+    else:
+        # Records from before there was a choice were all flown on the analytic plant.
+        document["scenario"]["truth"].setdefault("backend", "analytic")
+        run = execute(
+            Scenario.model_validate(document["scenario"]),
+            Vehicle.model_validate(document["vehicle"]),
+        )
     if document["telemetry"] == run.telemetry and document["outcome"] == run.outcome:
         print("identical: every telemetry value matches bit for bit")
         return 0

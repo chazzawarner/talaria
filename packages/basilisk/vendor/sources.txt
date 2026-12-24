@@ -25,3 +25,15 @@ simulation/dynamics/_GeneralModuleFiles/stateVecStochasticIntegrator.cpp
 simulation/dynamics/_GeneralModuleFiles/stochasticRKIntegratorBase.cpp
 simulation/dynamics/_GeneralModuleFiles/svIntegratorRK4.cpp
 simulation/dynamics/_GeneralModuleFiles/svIntegratorWeakSIESME.cpp
+# The MuJoCo layer. Its headers and library come from the `mujoco` Python package.
+architecture/_GeneralModuleFiles/sys_model_task.cpp
+simulation/mujocoDynamics/_GeneralModuleFiles/MJActuator.cpp
+simulation/mujocoDynamics/_GeneralModuleFiles/MJBody.cpp
+simulation/mujocoDynamics/_GeneralModuleFiles/MJEquality.cpp
+simulation/mujocoDynamics/_GeneralModuleFiles/MJFwdKinematics.cpp
+simulation/mujocoDynamics/_GeneralModuleFiles/MJJoint.cpp
+simulation/mujocoDynamics/_GeneralModuleFiles/MJQuaternionStatePolicy.cpp
+simulation/mujocoDynamics/_GeneralModuleFiles/MJScene.cpp
+simulation/mujocoDynamics/_GeneralModuleFiles/MJSite.cpp
+simulation/mujocoDynamics/_GeneralModuleFiles/MJSpec.cpp
+simulation/mujocoDynamics/_GeneralModuleFiles/MJUtils.cpp

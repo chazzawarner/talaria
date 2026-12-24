@@ -30,7 +30,8 @@
 12. The Linux target is the owner's ThinkPad: x64, 8 CPU threads, 16 GB. Its distribution and GPU are
     not recorded, and nothing has been built on Linux. Deferred.
 13. How should a Rust host call guidance written in Python?
-14. Landing legs: what stiffness, damping and friction? MuJoCo's defaults gave a peak of 88 times
-    weight in a 1.5 m drop, which is no real leg.
-15. How should uniform gravity reach a MuJoCo scene? The spike sets it on the compiled model, which any
-    recompile discards. Basilisk's own gravity module is the supported way.
+14. Landing legs: what stiffness, damping and friction? `mars_touchdown` uses 40 kN/m and 4 kN s/m a leg,
+    chosen to stop 1550 kg in about 0.1 m, not taken from a real leg.
+15. Uniform gravity is set on MuJoCo's compiled model before every step, since a recompile discards
+    it. Basilisk's own gravity module is the supported way; worth moving to if bodies ever need
+    different gravity.

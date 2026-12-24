@@ -1,0 +1,188 @@
+//! The contact scene against answers worked out by hand.
+
+use talaria_basilisk::{Error, Scene};
+
+const MS: u64 = 1_000_000;
+const S: u64 = 1000 * MS;
+
+/// Two 2 kg balls 1 m either side of the origin, with a weld that starts open.
+const BALLS: &str = r#"<mujoco><worldbody>
+  <body name="a" pos="-1 0 0"><freejoint/><site name="a_site" euler="0 90 0"/>
+    <geom type="sphere" size="0.25" mass="2"/></body>
+  <body name="b" pos="1 0 0"><freejoint/><geom type="sphere" size="0.25" mass="2"/></body>
+</worldbody>
+<equality><weld name="latch" body1="a" body2="b" active="false"/></equality></mujoco>"#;
+
+/// A 100 kg block on a spring of 10 kN/m, able to slide up and down.
+const SPRING: &str = r#"<mujoco><worldbody><body name="block" pos="0 0 2">
+  <joint name="slide" type="slide" axis="0 0 1" stiffness="10000" damping="DAMPING"/>
+  <geom type="box" size="0.5 0.5 0.5" mass="100"/></body></worldbody></mujoco>"#;
+
+const BLOCK: &str = r#"<mujoco><worldbody><geom type="plane" size="0 0 1"/>
+  <body name="block" pos="0 0 0.6"><freejoint/><geom type="box" size="0.5 0.5 0.5" mass="100"/>
+  </body></worldbody></mujoco>"#;
+
+fn close(got: &[f64], expected: &[f64], tolerance: f64) {
+    assert_eq!(got.len(), expected.len());
+    for (g, e) in got.iter().zip(expected) {
+        assert!(
+            (g - e).abs() <= tolerance,
+            "{got:?} is not {expected:?} within {tolerance}"
+        );
+    }
+}
+
+#[test]
+fn gravity_and_thrown_motion() {
+    let mut s = Scene::new(BALLS, [0.0, 0.0, -3.711], 10 * MS, &[]).unwrap();
+    close(&s.body("a").unwrap().velocity_m_s, &[0.0; 3], 0.0);
+    s.set_velocity("a", [1.0, 2.0, 3.0], [0.0; 3]).unwrap();
+    close(&s.body("a").unwrap().velocity_m_s, &[1.0, 2.0, 3.0], 1e-15);
+    s.advance(2 * S).unwrap();
+    let a = s.body("a").unwrap();
+    close(&a.position_m, &[1.0, 4.0, 6.0 - 0.5 * 3.711 * 4.0], 1e-12);
+    close(&a.velocity_m_s, &[1.0, 2.0, 3.0 - 2.0 * 3.711], 1e-12);
+    let t = s.totals().unwrap();
+    let speed = |v: [f64; 3]| v.iter().map(|x| x * x).sum::<f64>();
+    let b = s.body("b").unwrap();
+    close(
+        &[t.kinetic_j],
+        &[speed(a.velocity_m_s) + speed(b.velocity_m_s)],
+        1e-10,
+    );
+    close(
+        &[t.potential_j],
+        &[2.0 * 3.711 * (a.position_m[2] + b.position_m[2])],
+        1e-10,
+    );
+}
+
+#[test]
+fn force_and_torque_follow_the_sites_axes() {
+    // The site's z axis is the body's x axis.
+    let mut s = Scene::new(BALLS, [0.0; 3], 10 * MS, &["a_site"]).unwrap();
+    s.set_velocity("b", [0.0, 50.0, 0.0], [0.0; 3]).unwrap(); // out of the way
+    s.push("a_site", [0.0, 0.0, 4.0], [0.0, 0.0, 0.1]).unwrap();
+    s.advance(S).unwrap();
+    let a = s.body("a").unwrap();
+    close(&a.velocity_m_s, &[2.0, 0.0, 0.0], 1e-12);
+    let inertia = 0.4 * 2.0 * 0.25 * 0.25;
+    close(&a.omega_rad_s, &[0.1 / inertia, 0.0, 0.0], 1e-9);
+    s.push("a_site", [0.0; 3], [0.0; 3]).unwrap();
+    s.advance(2 * S).unwrap();
+    close(&s.body("a").unwrap().velocity_m_s, &[2.0, 0.0, 0.0], 1e-12);
+}
+
+#[test]
+fn turn_rate_is_in_body_axes_and_angular_momentum_about_the_origin() {
+    // Off centre, so that the motion of the centre of mass counts too.
+    let model = BALLS.replace(r#"pos="1 0 0""#, r#"pos="3 0 0""#);
+    let mut s = Scene::new(&model, [0.0; 3], 10 * MS, &[]).unwrap();
+    s.set_velocity("a", [0.0, 0.5, 0.0], [0.0, 0.0, 1.0])
+        .unwrap();
+    s.set_velocity("b", [0.0, 0.0, 0.3], [2.0, 0.0, 0.0])
+        .unwrap();
+    s.advance(S).unwrap();
+    close(&s.body("a").unwrap().omega_rad_s, &[0.0, 0.0, 1.0], 1e-12);
+    let inertia = 0.4 * 2.0 * 0.25 * 0.25;
+    let t = s.totals().unwrap();
+    close(
+        &t.angular_momentum_n_m_s,
+        &[2.0 * inertia, -3.0 * 2.0 * 0.3, inertia - 1.0 * 2.0 * 0.5],
+        1e-12,
+    );
+    close(&t.momentum_n_s, &[0.0, 1.0, 0.6], 1e-12);
+}
+
+#[test]
+fn a_turned_body_reports_its_turn_rate_in_its_own_axes() {
+    // A quarter turn about y takes the body's x axis to the world's -z.
+    let turned = BALLS.replace(r#"pos="1 0 0""#, r#"pos="1 0 0" euler="0 90 0""#);
+    let mut s = Scene::new(&turned, [0.0; 3], 10 * MS, &[]).unwrap();
+    s.set_velocity("b", [0.0; 3], [2.0, 0.0, 0.0]).unwrap();
+    s.advance(S).unwrap();
+    close(&s.body("b").unwrap().omega_rad_s, &[2.0, 0.0, 0.0], 1e-12);
+    let spin = 2.0 * 0.4 * 2.0 * 0.25 * 0.25;
+    close(
+        &s.totals().unwrap().angular_momentum_n_m_s,
+        &[0.0, 0.0, -spin],
+        1e-12,
+    );
+}
+
+#[test]
+fn what_is_read_belongs_to_the_end_of_the_step() {
+    let model = SPRING.replace("DAMPING", "0");
+    let mut s = Scene::new(&model, [0.0, 0.0, -9.0], 20 * MS, &[]).unwrap();
+    s.advance(20 * MS).unwrap();
+    let expected = 0.09 * (0.2_f64.cos() - 1.0);
+    close(&[s.joint("slide").unwrap()], &[expected], 1e-7);
+}
+
+#[test]
+fn a_spring_settles_under_the_weight() {
+    let model = SPRING.replace("DAMPING", "2000");
+    let mut s = Scene::new(&model, [0.0, 0.0, -9.0], MS, &[]).unwrap();
+    s.advance(10 * S).unwrap();
+    close(&[s.joint("slide").unwrap()], &[-0.09], 1e-12);
+    let t = s.totals().unwrap();
+    close(
+        &[t.potential_j],
+        &[100.0 * 9.0 * (2.0 - 0.09) + 0.5 * 10_000.0 * 0.09 * 0.09],
+        1e-8,
+    );
+}
+
+#[test]
+fn an_undamped_spring_keeps_its_energy_and_its_period() {
+    let model = SPRING.replace("DAMPING", "0");
+    let mut s = Scene::new(&model, [0.0, 0.0, -9.0], MS, &[]).unwrap();
+    let energy = |s: &Scene| {
+        let t = s.totals().unwrap();
+        t.kinetic_j + t.potential_j
+    };
+    let start = energy(&s);
+    let period = std::f64::consts::TAU / 10.0;
+    s.advance((period / 2.0 * 1e9) as u64).unwrap();
+    close(&[s.joint("slide").unwrap()], &[-0.18], 1e-9);
+    s.advance(10 * S).unwrap();
+    close(&[energy(&s)], &[start], 1e-6);
+}
+
+#[test]
+fn a_block_at_rest_presses_with_its_weight() {
+    let mut s = Scene::new(BLOCK, [0.0, 0.0, -3.711], MS, &[]).unwrap();
+    s.advance(5 * S).unwrap();
+    let t = s.totals().unwrap();
+    assert_eq!(t.contacts, 4);
+    close(&[t.normal_force_n], &[371.1], 1e-3);
+    close(&t.contact_force_n, &[0.0, 0.0, 371.1], 1e-3);
+}
+
+#[test]
+fn a_closed_latch_holds_and_an_open_one_does_not() {
+    for closed in [true, false] {
+        let mut s = Scene::new(BALLS, [0.0; 3], MS, &[]).unwrap();
+        s.set_velocity("a", [-0.1, 0.0, 0.0], [0.0; 3]).unwrap();
+        s.latch("latch", closed).unwrap();
+        s.advance(10 * S).unwrap();
+        let gap = s.body("b").unwrap().position_m[0] - s.body("a").unwrap().position_m[0];
+        close(&[gap], &[if closed { 2.0 } else { 3.0 }], 1e-3);
+        close(&s.totals().unwrap().momentum_n_s, &[-0.2, 0.0, 0.0], 1e-12);
+    }
+}
+
+#[test]
+fn wrong_names_and_models_are_refused() {
+    assert!(Scene::new("<mujoco><nonsense/></mujoco>", [0.0; 3], MS, &[]).is_err());
+    assert!(Scene::new(BALLS, [0.0; 3], 0, &[]).is_err());
+    assert!(Scene::new(BALLS, [0.0; 3], MS, &["nowhere"]).is_err());
+    let mut s = Scene::new(BALLS, [0.0; 3], MS, &[]).unwrap();
+    assert_eq!(s.body("c").unwrap_err(), Error::NoSuchName("c".into()));
+    assert!(s.joint("c").is_err() && s.latch("c", true).is_err());
+    assert!(s.push("a_site", [0.0; 3], [0.0; 3]).is_err());
+    assert!(s.set_velocity("c", [0.0; 3], [0.0; 3]).is_err());
+    assert_eq!(s.advance(0), Err(Error::NotInFuture));
+    s.advance(MS).unwrap();
+    assert!(s.set_velocity("a", [0.0; 3], [0.0; 3]).is_err()); // too late
+}

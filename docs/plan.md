@@ -32,7 +32,7 @@ Linux waits. Shape: [architecture](architecture.md). Limits below are proposals 
 
 ## Phase 3: problems 2 to 5
 
-One at a time, each to its "done means". Rendezvous first. The Rust
+One at a time, each to its ["done means"](problems.md#done-means). Touchdown is done. The Rust
 library grows with them: each piece moves once, against Python.
 
 Landing gains replanning, seeded noise and dispersions along the way. Gates: 1 cm to 1 m of height

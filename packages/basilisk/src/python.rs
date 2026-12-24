@@ -2,7 +2,9 @@
 
 use pyo3::{exceptions::PyValueError, prelude::*};
 
-use crate::{BASILISK_COMMIT, Error, Event, MAX_STEP_NS, PointMass, State, Vehicle};
+use crate::{
+    BASILISK_COMMIT, Body, Error, Event, MAX_STEP_NS, PointMass, Scene, State, Totals, Vehicle,
+};
 
 impl From<Error> for PyErr {
     fn from(error: Error) -> Self {
@@ -72,9 +74,68 @@ impl Lander {
     }
 }
 
+#[pyclass(unsendable, name = "Scene")]
+struct PyScene(Scene);
+
+#[pymethods]
+impl PyScene {
+    #[new]
+    #[pyo3(signature = (model, *, gravity_m_s2, step_ns, sites))]
+    fn new(
+        model: &str,
+        gravity_m_s2: [f64; 3],
+        step_ns: u64,
+        sites: Vec<String>,
+    ) -> PyResult<Self> {
+        let sites: Vec<_> = sites.iter().map(String::as_str).collect();
+        Ok(Self(Scene::new(model, gravity_m_s2, step_ns, &sites)?))
+    }
+
+    #[getter]
+    fn time_ns(&self) -> u64 {
+        self.0.time_ns()
+    }
+
+    fn set_velocity(
+        &mut self,
+        body: &str,
+        velocity_m_s: [f64; 3],
+        omega_rad_s: [f64; 3],
+    ) -> PyResult<()> {
+        Ok(self.0.set_velocity(body, velocity_m_s, omega_rad_s)?)
+    }
+
+    fn push(&mut self, site: &str, force_n: [f64; 3], torque_n_m: [f64; 3]) -> PyResult<()> {
+        Ok(self.0.push(site, force_n, torque_n_m)?)
+    }
+
+    fn latch(&mut self, name: &str, closed: bool) -> PyResult<()> {
+        Ok(self.0.latch(name, closed)?)
+    }
+
+    fn advance(&mut self, until_ns: u64) -> PyResult<()> {
+        Ok(self.0.advance(until_ns)?)
+    }
+
+    fn body(&self, name: &str) -> PyResult<Body> {
+        Ok(self.0.body(name)?)
+    }
+
+    fn joint(&self, name: &str) -> PyResult<f64> {
+        Ok(self.0.joint(name)?)
+    }
+
+    fn totals(&self) -> PyResult<Totals> {
+        Ok(self.0.totals()?)
+    }
+}
+
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Lander>()?;
+    m.add_class::<PyScene>()?;
+    m.add_class::<Body>()?;
+    m.add_class::<Totals>()?;
     m.add("BASILISK_COMMIT", BASILISK_COMMIT)?;
     m.add("MAX_STEP_NS", MAX_STEP_NS)
 }

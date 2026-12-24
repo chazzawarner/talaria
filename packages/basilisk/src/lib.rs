@@ -1,24 +1,27 @@
-//! A point-mass lander on Basilisk's spacecraft dynamics.
+//! Basilisk's dynamics, linked directly.
 //!
-//! Basilisk integrates the motion. This crate enforces the engine's limits, and finds the exact
-//! nanosecond of ground contact or an empty tank, which Basilisk on its own would step over.
+//! - [`PointMass`]: a lander with engine limits, which finds the exact nanosecond of ground contact
+//!   or an empty tank. Basilisk on its own would step over both.
+//! - [`Craft`]: one rigid spacecraft that can turn.
+//! - [`Scene`]: bodies that touch, with joints and latches, on Basilisk's MuJoCo layer.
+//!
+//! Basilisk integrates the motion in all of them.
 
-use std::{ffi::c_void, fmt, ptr::NonNull, sync::Mutex};
+use std::{fmt, sync::Mutex};
 
+mod craft;
 #[cfg(feature = "python")]
 mod python;
+mod scene;
+
+pub use craft::{Craft, CraftState, Gravity, Push};
+pub use scene::{Body, Scene, Totals};
 
 pub const STANDARD_GRAVITY_M_S2: f64 = 9.80665;
 /// Longest single integration step (Basilisk's fourth-order Runge-Kutta).
 pub const MAX_STEP_NS: u64 = 20_000_000;
 /// Upstream commit of the vendored source.
 pub const BASILISK_COMMIT: &str = "afdd5e70015728428a10919774adaf7e0b59c0c3";
-
-unsafe extern "C" {
-    fn lander_new(dry: f64, prop: f64, r: *const f64, v: *const f64, g: *const f64) -> *mut c_void;
-    fn lander_step(this: *mut c_void, f: *const f64, flow: f64, until: u64, out: *mut f64) -> i32;
-    fn lander_free(this: *mut c_void);
-}
 
 /// Basilisk numbers its modules from global counters, on creation and on destruction.
 static LIFECYCLE: Mutex<()> = Mutex::new(());
@@ -57,7 +60,7 @@ pub struct Advance {
     pub event: Event,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Error {
     /// A vehicle, state, gravity or force that is not physical.
     Invalid(&'static str),
@@ -65,6 +68,8 @@ pub enum Error {
     NotInFuture,
     /// Basilisk raised an error.
     Basilisk,
+    /// The scene has no body, joint, site or latch of that name.
+    NoSuchName(String),
 }
 
 impl fmt::Display for Error {
@@ -72,7 +77,8 @@ impl fmt::Display for Error {
         match self {
             Self::Invalid(what) => write!(f, "{what}"),
             Self::NotInFuture => write!(f, "until_ns must be in the future"),
-            Self::Basilisk => write!(f, "Basilisk failed to take the step"),
+            Self::Basilisk => write!(f, "Basilisk failed; its message is on standard error"),
+            Self::NoSuchName(name) => write!(f, "nothing in the scene is called {name:?}"),
         }
     }
 }
@@ -83,60 +89,38 @@ fn norm(v: [f64; 3]) -> f64 {
     v.iter().map(|x| x * x).sum::<f64>().sqrt()
 }
 
-/// One Basilisk simulation, counting time from the state it was made with.
-struct Simulation {
-    raw: NonNull<c_void>,
-    start: State,
-}
+/// Any inertia will do: nothing turns a point mass.
+const POINT_INERTIA: [[f64; 3]; 3] = [[900.0, 0.0, 0.0], [0.0, 900.0, 0.0], [0.0, 0.0, 900.0]];
+
+struct Simulation(Craft);
 
 impl Simulation {
     fn new(vehicle: &Vehicle, gravity: [f64; 3], start: State) -> Result<Self, Error> {
-        let _guard = LIFECYCLE.lock().unwrap_or_else(|e| e.into_inner());
-        // SAFETY: each array holds three doubles and is only read during the call.
-        let raw = unsafe {
-            lander_new(
-                vehicle.dry_mass_kg,
-                start.mass_kg - vehicle.dry_mass_kg,
-                start.position_m.as_ptr(),
-                start.velocity_m_s.as_ptr(),
-                gravity.as_ptr(),
-            )
+        let start = CraftState {
+            time_ns: start.time_ns,
+            position_m: start.position_m,
+            velocity_m_s: start.velocity_m_s,
+            mass_kg: start.mass_kg,
+            sigma: [0.0; 3],
+            omega_rad_s: [0.0; 3],
         };
-        let raw = NonNull::new(raw).ok_or(Error::Basilisk)?;
-        Ok(Self { raw, start })
+        let gravity = Gravity::Uniform(gravity);
+        Craft::new(vehicle.dry_mass_kg, POINT_INERTIA, gravity, start).map(Self)
     }
 
-    /// One integration step to `until_ns`, under constant force and flow.
     fn step(&mut self, force: [f64; 3], flow: f64, until_ns: u64) -> Result<State, Error> {
-        let mut out = [0.0; 7];
-        let elapsed = until_ns - self.start.time_ns;
-        // SAFETY: `raw` is live until drop, `force` holds three doubles and `out` the seven written.
-        let status = unsafe {
-            lander_step(
-                self.raw.as_ptr(),
-                force.as_ptr(),
-                flow,
-                elapsed,
-                out.as_mut_ptr(),
-            )
+        let push = Push {
+            force_world_n: force,
+            flow_kg_s: flow,
+            ..Push::default()
         };
-        if status != 0 || out.iter().any(|x| !x.is_finite()) {
-            return Err(Error::Basilisk);
-        }
+        let s = self.0.step(&push, until_ns)?;
         Ok(State {
-            time_ns: until_ns,
-            position_m: [out[0], out[1], out[2]],
-            velocity_m_s: [out[3], out[4], out[5]],
-            mass_kg: out[6],
+            time_ns: s.time_ns,
+            position_m: s.position_m,
+            velocity_m_s: s.velocity_m_s,
+            mass_kg: s.mass_kg,
         })
-    }
-}
-
-impl Drop for Simulation {
-    fn drop(&mut self) {
-        let _guard = LIFECYCLE.lock().unwrap_or_else(|e| e.into_inner());
-        // SAFETY: made by lander_new and freed only here.
-        unsafe { lander_free(self.raw.as_ptr()) }
     }
 }
 

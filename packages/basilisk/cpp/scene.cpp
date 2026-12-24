@@ -1,0 +1,178 @@
+// C interface over Basilisk's MuJoCo scene: bodies that touch, joints and latches.
+// No exception crosses it. The caller must not overlap creating and freeing (see craft.cpp).
+#include "simulation/mujocoDynamics/_GeneralModuleFiles/MJScene.h"
+
+#include <cstdio>
+#include <memory>
+#include <vector>
+
+namespace {
+struct Thruster {
+    Message<ForceAtSiteMsgPayload> force;
+    Message<TorqueAtSiteMsgPayload> torque;
+};
+
+struct Scene {
+    std::vector<std::unique_ptr<Thruster>> thrusters;  // the scene reads these messages
+    std::unique_ptr<MJScene> basilisk;
+    double gravity[3];
+    bool stale = true;  // MuJoCo's data does not match Basilisk's states yet
+
+    mjModel* model() { return basilisk->getMujocoModel(); }
+    mjData* data() { return basilisk->getMujocoData(); }
+    // Basilisk zeroes MuJoCo's gravity whenever it compiles the model, without saying so.
+    void restoreGravity() { for (int i = 0; i < 3; ++i) model()->opt.gravity[i] = gravity[i]; }
+    void refresh() {
+        if (!stale) return;
+        restoreGravity();
+        basilisk->equationsOfMotion(0, 0);
+        stale = false;
+    }
+};
+
+template <typename F>
+int guarded(void* self, const char* what, F&& body) {
+    try {
+        return body(*static_cast<Scene*>(self));
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "Basilisk scene, %s: %s\n", what, e.what());
+        return 1;
+    } catch (...) { return 1; }
+}
+}  // namespace
+
+extern "C" {
+// `sites` are where a force and torque can be applied, in each site's own axes.
+void* scene_new(const char* xml, const double gravity[3], const char* const* sites, size_t count) {
+    try {
+        auto s = std::make_unique<Scene>();
+        s->basilisk = std::make_unique<MJScene>(xml);
+        s->basilisk->extraEoMCall = true;  // leave MuJoCo's contacts matching the final state
+        for (size_t i = 0; i < count; ++i) {
+            auto& t = *s->thrusters.emplace_back(std::make_unique<Thruster>());
+            auto& a = s->basilisk->addForceTorqueActuator("thruster_" + std::to_string(i), std::string(sites[i]));
+            a.forceInMsg.subscribeTo(&t.force);
+            a.torqueInMsg.subscribeTo(&t.torque);
+            ForceAtSiteMsgPayload f{};
+            TorqueAtSiteMsgPayload q{};
+            t.force.write(&f, 1, 0);
+            t.torque.write(&q, 1, 0);
+        }
+        s->basilisk->SelfInit();
+        s->basilisk->Reset(0);
+        for (int i = 0; i < 3; ++i) s->gravity[i] = gravity[i];
+        return s.release();
+    } catch (const std::exception& e) {
+        std::fprintf(stderr, "Basilisk scene: %s\n", e.what());
+        return nullptr;
+    } catch (...) { return nullptr; }
+}
+
+// Linear velocity in world axes, turn rate in the body's. Before the first step only.
+int scene_set_velocity(void* self, const char* body, const double v[3], const double w[3]) {
+    return guarded(self, "set velocity", [&](Scene& s) {
+        auto& b = s.basilisk->getBody(body);
+        b.setVelocity(Eigen::Vector3d(v[0], v[1], v[2]));
+        b.setAttitudeRate(Eigen::Vector3d(w[0], w[1], w[2]));
+        s.stale = true;
+        return 0;
+    });
+}
+
+int scene_push(void* self, size_t thruster, const double force[3], const double torque[3], uint64_t now) {
+    return guarded(self, "push", [&](Scene& s) {
+        auto& t = *s.thrusters.at(thruster);
+        ForceAtSiteMsgPayload f{};
+        TorqueAtSiteMsgPayload q{};
+        for (int i = 0; i < 3; ++i) { f.force_S[i] = force[i]; q.torque_S[i] = torque[i]; }
+        t.force.write(&f, 1, now);
+        t.torque.write(&q, 1, now);
+        return 0;
+    });
+}
+
+int scene_latch(void* self, const char* name, int closed) {
+    return guarded(self, "latch", [&](Scene& s) {
+        s.basilisk->getEquality(name).setActive(closed != 0);
+        return 0;
+    });
+}
+
+int scene_step(void* self, uint64_t until_ns) {
+    return guarded(self, "step", [&](Scene& s) {
+        s.restoreGravity();
+        s.basilisk->UpdateState(until_ns);
+        s.stale = false;
+        return 0;
+    });
+}
+
+// Position, quaternion (scalar first, body to world), velocity in world axes, turn rate in body axes.
+int scene_body(void* self, const char* name, double out[13]) {
+    return guarded(self, "body", [&](Scene& s) {
+        s.refresh();
+        mjModel* m = s.model();
+        mjData* d = s.data();
+        const int id = mj_name2id(m, mjOBJ_BODY, name);
+        if (id < 0) return 2;
+        mjtNum v[6];
+        mj_objectVelocity(m, d, mjOBJ_BODY, id, v, 0);
+        // Its own "local" option would use the axes of inertia, not the body frame.
+        mjtNum rate[3];
+        mju_mulMatTVec3(rate, d->xmat + 9 * id, v);
+        for (int i = 0; i < 3; ++i) { out[i] = d->xpos[3 * id + i]; out[7 + i] = v[3 + i]; out[10 + i] = rate[i]; }
+        for (int i = 0; i < 4; ++i) out[3 + i] = d->xquat[4 * id + i];
+        return 0;
+    });
+}
+
+int scene_joint(void* self, const char* name, double* out) {
+    return guarded(self, "joint", [&](Scene& s) {
+        s.refresh();
+        const int id = mj_name2id(s.model(), mjOBJ_JOINT, name);
+        if (id < 0) return 2;
+        *out = s.data()->qpos[s.model()->jnt_qposadr[id]];
+        return 0;
+    });
+}
+
+// Mass, centre of mass (3), momentum (3), angular momentum about the world origin (3), kinetic
+// energy, potential energy (gravity and springs), contacts, total contact force on the upper of each
+// pair (3), sum of normal forces.
+int scene_totals(void* self, double out[17]) {
+    return guarded(self, "totals", [&](Scene& s) {
+        s.refresh();
+        mjModel* m = s.model();
+        mjData* d = s.data();
+        mj_subtreeVel(m, d);
+        mj_energyPos(m, d);
+        mj_energyVel(m, d);
+        const double mass = m->body_subtreemass[0];
+        const mjtNum *c = d->subtree_com, *v = d->subtree_linvel;
+        mjtNum p[3], orbital[3];
+        mju_scl3(p, v, mass);
+        mju_cross(orbital, c, p);
+        out[0] = mass;
+        for (int i = 0; i < 3; ++i) {
+            out[1 + i] = c[i];
+            out[4 + i] = p[i];
+            out[7 + i] = d->subtree_angmom[i] + orbital[i];
+            out[13 + i] = 0;
+        }
+        out[10] = d->energy[1];
+        out[11] = d->energy[0];
+        out[12] = d->ncon;
+        out[16] = 0;
+        for (int i = 0; i < d->ncon; ++i) {
+            mjtNum f[6], world[3];
+            mj_contactForce(m, d, i, f);
+            mju_mulMatTVec3(world, d->contact[i].frame, f);
+            for (int k = 0; k < 3; ++k) out[13 + k] += world[k];
+            out[16] += f[0];
+        }
+        return 0;
+    });
+}
+
+void scene_free(void* self) { delete static_cast<Scene*>(self); }
+}

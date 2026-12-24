@@ -141,14 +141,14 @@ class Scenario(_Model):
     gates: Gates = Gates()
 
 
-def _load_yaml(path: Path) -> Any:
+def load_yaml(path: Path) -> Any:
     with path.open() as stream:
         return yaml.safe_load(stream)
 
 
 def load(path: Path) -> tuple[Scenario, Vehicle]:
-    scenario = Scenario.model_validate(_load_yaml(path))
-    return scenario, Vehicle.model_validate(_load_yaml(path.parent / scenario.vehicle))
+    scenario = Scenario.model_validate(load_yaml(path))
+    return scenario, Vehicle.model_validate(load_yaml(path.parent / scenario.vehicle))
 
 
 def initial_truth(scenario: Scenario, vehicle: Vehicle) -> TruthState:

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 
@@ -11,6 +12,14 @@ import numpy as np
 from .experiment import Run
 
 PLAN, TRUTH, LIMIT = "#8a8f98", "#1f6feb", "#c2410c"
+
+
+def grid(fig: Any, axes: Any) -> None:
+    for ax in axes.flat:
+        ax.grid(alpha=0.25)
+        ax.spines[["top", "right"]].set_visible(False)
+        if not ax.get_xlabel():
+            ax.set_xlabel("time (s)")
 
 
 def save_plots(run: Run, path: Path) -> None:
@@ -71,8 +80,6 @@ def save_plots(run: Run, path: Path) -> None:
         ax.plot(t, height * np.tan(np.radians(half_angle)) - ground, color=TRUTH)
         ax.axhline(0, ls="--", color=LIMIT)
     ax.set(title="Glide slope margin (truth)", xlabel="time (s)", ylabel="horizontal margin (m)")
-    for ax in axes.flat:
-        ax.grid(alpha=0.25)
-        ax.spines[["top", "right"]].set_visible(False)
+    grid(fig, axes)
     fig.savefig(path, dpi=110)
     plt.close(fig)

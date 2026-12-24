@@ -21,3 +21,36 @@ class Lander:
     def advance(
         self, force_n: Sequence[float], until_ns: int
     ) -> tuple[int, list[float], list[float], float, list[float], bool, str]: ...
+
+class Body:
+    position_m: list[float]
+    quaternion: list[float]
+    velocity_m_s: list[float]
+    omega_rad_s: list[float]
+
+class Totals:
+    mass_kg: float
+    centre_of_mass_m: list[float]
+    momentum_n_s: list[float]
+    angular_momentum_n_m_s: list[float]
+    kinetic_j: float
+    potential_j: float
+    contacts: int
+    contact_force_n: list[float]
+    normal_force_n: float
+
+class Scene:
+    def __init__(
+        self, model: str, *, gravity_m_s2: Sequence[float], step_ns: int, sites: Sequence[str]
+    ) -> None: ...
+    @property
+    def time_ns(self) -> int: ...
+    def set_velocity(
+        self, body: str, velocity_m_s: Sequence[float], omega_rad_s: Sequence[float]
+    ) -> None: ...
+    def push(self, site: str, force_n: Sequence[float], torque_n_m: Sequence[float]) -> None: ...
+    def latch(self, name: str, closed: bool) -> None: ...
+    def advance(self, until_ns: int) -> None: ...
+    def body(self, name: str) -> Body: ...
+    def joint(self, name: str) -> float: ...
+    def totals(self) -> Totals: ...

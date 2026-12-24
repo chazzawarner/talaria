@@ -35,6 +35,12 @@ Smaller decisions, all 2026-12-23:
 | Exports never overwrite | An export may be the only copy of a result |
 | `run.json` rather than Parquet | One small file both languages read. Revisit for Monte Carlo |
 | Exponential-cone and CVXPY internals pinned by exact version | Residuals come from below CVXPY's public API |
+| Touchdown, docking, attitude landing, then rendezvous if at all | Owner's choice of all four, doubting rendezvous |
+| Problems after landing share one record, `talaria.record/1`, and one registry keyed by the scenario's schema | Landing keeps `talaria.run/1` untouched, since the UI reads it |
+| One file per scenario, craft included, for those problems | Two files bought landing nothing that these need |
+| MuJoCo comes from its own Python package, pinned to 3.17.0 | It holds the library and the headers. Vendoring would add 12 MB of binary per platform |
+| Tipping is judged on the worst lean from square to the ground | One lander rolled down its slope and ended upright |
+| Work done by the engine is taken out of the energy check | Otherwise the check could only start once thrust had died away, after the impact it is about |
 
 ## Mistakes worth remembering
 
@@ -51,3 +57,7 @@ Smaller decisions, all 2026-12-23:
 - The first Basilisk comparison looked good to 14 nm because it was closed loop: feedback hid a
   gravity error. Replaying fixed commands showed 0.1 mm. The spike imitates uniform gravity with a
   distant planet, and the planet was too close. Compare plants open loop.
+- The first energy check on touchdown read exactly zero. It waited for the engine to stop, 1.6 s after
+  the impact it was meant to judge. A check that reads zero has probably not run.
+- Basilisk loaded from Python on one build and not the next. Rust strips release libraries, which can
+  leave the symbol table misaligned, and macOS 27 refuses those. We no longer strip.

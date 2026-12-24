@@ -3,9 +3,9 @@ name = "talaria-basilisk"
 version = "0.1.0"
 description = "Basilisk's spacecraft dynamics as a Talaria simulation backend."
 requires-python = ">=3.13"
-dependencies = ["talaria-contracts", "numpy>=2"]
+dependencies = ["talaria-contracts", "numpy>=2", "mujoco==3.17.0"]
 [build-system]
-requires = ["maturin>=1.9,<2"]
+requires = ["maturin>=1.9,<2", "mujoco==3.17.0"]
 build-backend = "maturin"
 [tool.maturin]
 features = ["python"]
