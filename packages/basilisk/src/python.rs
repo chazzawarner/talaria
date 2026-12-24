@@ -259,6 +259,32 @@ impl PyScene {
         Ok(self.0.burn(body, flow_kg_s)?)
     }
 
+    fn hold_in_tank(
+        &mut self,
+        body: &str,
+        joint: &str,
+        kg_per_m: f64,
+        bottom_m: f64,
+        top_m: f64,
+    ) -> PyResult<()> {
+        Ok(self
+            .0
+            .hold_in_tank(body, joint, kg_per_m, bottom_m, top_m)?)
+    }
+
+    fn pipe(&mut self, from: &str, to: &str, through: Vec<String>) -> PyResult<usize> {
+        let through: Vec<_> = through.iter().map(String::as_str).collect();
+        Ok(self.0.pipe(from, to, &through)?)
+    }
+
+    fn pump(&mut self, pipe: usize, flow_kg_s: f64, over_ns: u64) -> PyResult<()> {
+        Ok(self.0.pump(pipe, flow_kg_s, over_ns)?)
+    }
+
+    fn mass(&self, name: &str) -> PyResult<f64> {
+        Ok(self.0.mass(name)?)
+    }
+
     fn latch(&mut self, name: &str, closed: bool) -> PyResult<()> {
         Ok(self.0.latch(name, closed)?)
     }

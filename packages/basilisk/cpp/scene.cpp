@@ -1,6 +1,7 @@
 // C interface over Basilisk's MuJoCo scene: bodies that touch, joints and latches.
 // No exception crosses it. The caller must not overlap creating and freeing (see craft.cpp).
 #include "air.h"
+#include "plumbing.h"
 #include "simulation/mujocoDynamics/NBodyGravity/NBodyGravity.h"
 #include "simulation/mujocoDynamics/_GeneralModuleFiles/MJScene.h"
 #include "simulation/dynamics/_GeneralModuleFiles/gravityEffector.h"
@@ -41,6 +42,8 @@ struct Scene {
     std::unique_ptr<Orbit> orbit;                      // and these, when it falls round a planet
     std::unique_ptr<Air> air;
     std::map<std::string, Message<SCMassPropsMsgPayload>> flows;
+    Tanks tanks;
+    Pipes pipes;
     std::unique_ptr<MJScene> basilisk;
     double gravity[3];
     bool stale = true;  // MuJoCo's data does not match Basilisk's states yet
@@ -199,7 +202,84 @@ int scene_burn(void* self, const char* name, double flow, uint64_t now) {
         SCMassPropsMsgPayload rate{};
         rate.massSC = -flow;
         message.write(&rate, 1, now);
+        s.pipes.burns[name] = flow;
         if (!body.derivativeMassPropertiesInMsg.isLinked()) body.derivativeMassPropertiesInMsg.subscribeTo(&message);
+        return 0;
+    });
+}
+
+// Makes a body the liquid in a tank. `joint` slides it along the tank, and reads the height of its middle on the
+// same scale as `bottom` and `top`. See plumbing.h.
+int scene_tank(void* self, const char* body, const char* joint, double kg_per_m, double bottom, double top) {
+    return guarded(self, "tank", [&](Scene& s) {
+        const mjModel* m = s.model();
+        const int b = mj_name2id(m, mjOBJ_BODY, body), j = mj_name2id(m, mjOBJ_JOINT, joint);
+        if (b < 0 || j < 0) return 2;
+        if (m->jnt_bodyid[j] != b || m->jnt_type[j] != mjJNT_SLIDE || !m->jnt_limited[j])
+            throw std::invalid_argument("a tank needs a sliding joint of its own body, with limits");
+        if (!s.tanks.scene) {
+            s.tanks.ModelTag = "tanks";
+            s.tanks.scene = s.basilisk.get();
+            s.basilisk->AddModelToDynamicsTask(&s.tanks, MJScene::FWD_KINEMATICS_PRIORITY + 1);
+        }
+        s.tanks.tanks.push_back({body, joint, kg_per_m, bottom, top});
+        s.stale = true;
+        return 0;
+    });
+}
+
+// A pipe from one body to another through sites, in order. Its number is how many there were before it.
+int scene_pipe(void* self, const char* from, const char* to, const char* const* through, size_t count) {
+    return guarded(self, "pipe", [&](Scene& s) {
+        const mjModel* m = s.model();
+        for (const char* name : {from, to}) if (mj_name2id(m, mjOBJ_BODY, name) < 0) return 2;
+        for (size_t i = 0; i < count; ++i) if (mj_name2id(m, mjOBJ_SITE, through[i]) < 0) return 2;
+        if (!s.pipes.scene) {
+            s.pipes.ModelTag = "pipes";
+            s.pipes.scene = s.basilisk.get();
+            s.pipes.flows = &s.flows;
+            s.basilisk->AddModelToDynamicsTask(&s.pipes);
+        }
+        auto p = std::make_unique<Pipes::Pipe>();
+        p->from = from;
+        p->to = to;
+        p->through.assign(through, through + count);
+        ForceAtSiteMsgPayload f{};
+        TorqueAtSiteMsgPayload q{};
+        p->force.write(&f, 1, 0);
+        p->torque.write(&q, 1, 0);
+        auto& push = s.basilisk->addForceTorqueActuator("pipe_" + std::to_string(s.pipes.pipes.size()), p->through.front());
+        push.forceInMsg.subscribeTo(&p->force);
+        push.torqueInMsg.subscribeTo(&p->torque);
+        for (const auto& name : {p->from, p->to}) {
+            auto& message = s.flows[name];
+            SCMassPropsMsgPayload none{};
+            message.write(&none, 1, 0);
+            auto& in = s.basilisk->getBody(name).derivativeMassPropertiesInMsg;
+            if (!in.isLinked()) in.subscribeTo(&message);
+        }
+        s.pipes.pipes.push_back(std::move(p));
+        s.stale = true;
+        return 0;
+    });
+}
+
+// Brings a pipe's flow evenly to `flow` between now and `until`.
+int scene_pump(void* self, size_t pipe, double flow, uint64_t now, uint64_t until) {
+    return guarded(self, "pump", [&](Scene& s) {
+        auto& p = *s.pipes.pipes.at(pipe);
+        p.target = flow;
+        p.until = until;
+        if (until <= now) p.flow = flow;
+        return 0;
+    });
+}
+
+int scene_mass(void* self, const char* name, double* out) {
+    return guarded(self, "mass", [&](Scene& s) {
+        const int id = mj_name2id(s.model(), mjOBJ_BODY, name);
+        if (id < 0) return 2;
+        *out = s.basilisk->getBody(name).getMass();
         return 0;
     });
 }
@@ -263,10 +343,12 @@ int scene_latch(void* self, const char* name, int closed) {
     });
 }
 
-int scene_step(void* self, uint64_t until_ns) {
+int scene_step(void* self, uint64_t now_ns, uint64_t until_ns) {
     return guarded(self, "step", [&](Scene& s) {
         s.restoreGravity();
+        s.pipes.begin(now_ns);
         s.basilisk->UpdateState(until_ns);
+        s.pipes.end(until_ns);
         s.stale = false;
         return 0;
     });

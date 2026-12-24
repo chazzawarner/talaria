@@ -43,9 +43,26 @@ unsafe extern "C" {
     fn scene_plate(this: *mut c_void, plate: usize, angle: f64) -> i32;
     fn scene_air_load(this: *mut c_void, out: *mut f64) -> i32;
     fn scene_burn(this: *mut c_void, body: *const c_char, flow: f64, now: u64) -> i32;
+    fn scene_tank(
+        this: *mut c_void,
+        body: *const c_char,
+        joint: *const c_char,
+        kg_per_m: f64,
+        bottom: f64,
+        top: f64,
+    ) -> i32;
+    fn scene_pipe(
+        this: *mut c_void,
+        from: *const c_char,
+        to: *const c_char,
+        through: *const *const c_char,
+        count: usize,
+    ) -> i32;
+    fn scene_pump(this: *mut c_void, pipe: usize, flow: f64, now: u64, until: u64) -> i32;
+    fn scene_mass(this: *mut c_void, name: *const c_char, out: *mut f64) -> i32;
     fn scene_planet(this: *mut c_void, r: *const f64, v: *const f64, now: u64) -> i32;
     fn scene_latch(this: *mut c_void, name: *const c_char, closed: i32) -> i32;
-    fn scene_step(this: *mut c_void, until: u64) -> i32;
+    fn scene_step(this: *mut c_void, now: u64, until: u64) -> i32;
     fn scene_body(this: *mut c_void, name: *const c_char, out: *mut f64) -> i32;
     fn scene_joint(this: *mut c_void, name: *const c_char, out: *mut f64) -> i32;
     fn scene_totals(this: *mut c_void, out: *mut f64) -> i32;
@@ -137,6 +154,9 @@ pub struct Scene {
     motors: Vec<String>,
     /// How many plates the air pushes on, once there is air.
     plates: Option<usize>,
+    /// Bodies that are liquid in a tank.
+    tanks: Vec<String>,
+    pipes: usize,
     step_ns: u64,
     time_ns: u64,
 }
@@ -238,6 +258,8 @@ impl Scene {
             sites: sites.iter().map(|s| s.to_string()).collect(),
             motors: motors.iter().map(|s| s.to_string()).collect(),
             plates: None,
+            tanks: Vec::new(),
+            pipes: 0,
             step_ns,
             time_ns: 0,
         })
@@ -442,6 +464,102 @@ impl Scene {
         Self::check(status, body)
     }
 
+    /// Makes a body the liquid in an upright tank with flat ends. `joint` must slide it along the tank, with
+    /// limits, and read the height of its middle on the scale of `bottom_m` and `top_m`. Between the ends it
+    /// drifts freely, all together. At either end it rests as a flat layer, `kg_per_m` to each metre of depth,
+    /// so its middle moves as mass comes and goes. Before the first step.
+    pub fn hold_in_tank(
+        &mut self,
+        body: &str,
+        joint: &str,
+        kg_per_m: f64,
+        bottom_m: f64,
+        top_m: f64,
+    ) -> Result<(), Error> {
+        if self.time_ns != 0 || self.tanks.iter().any(|b| b == body) {
+            return Err(Error::Invalid("a tank is set once, before the first step"));
+        }
+        finite(&[kg_per_m, bottom_m, top_m])?;
+        if kg_per_m <= 0.0 || top_m <= bottom_m {
+            return Err(Error::Invalid("the tank holds nothing"));
+        }
+        if self.mass(body)? >= kg_per_m * (top_m - bottom_m) {
+            return Err(Error::Invalid("the tank is too small for its liquid"));
+        }
+        let (b, j) = (c(body)?, c(joint)?);
+        // SAFETY: `raw` is live until drop; the names outlive the call.
+        let status = unsafe {
+            scene_tank(
+                self.raw.as_ptr(),
+                b.as_ptr(),
+                j.as_ptr(),
+                kg_per_m,
+                bottom_m,
+                top_m,
+            )
+        };
+        Self::check(status, joint)?;
+        self.tanks.push(body.into());
+        Ok(())
+    }
+
+    /// Lays a pipe from one body to another, through sites in order, and gives its number. The first site
+    /// feels the push of the liquid as it starts, stops and turns. Before the first step.
+    pub fn pipe(&mut self, from: &str, to: &str, through: &[&str]) -> Result<usize, Error> {
+        if self.time_ns != 0 {
+            return Err(Error::Invalid("pipes are laid before the first step"));
+        }
+        if through.is_empty() || from == to {
+            return Err(Error::Invalid(
+                "a pipe goes from one body to another, through a site",
+            ));
+        }
+        let (a, b) = (c(from)?, c(to)?);
+        let names = through
+            .iter()
+            .map(|s| c(s))
+            .collect::<Result<Vec<_>, _>>()?;
+        let at: Vec<_> = names.iter().map(|n| n.as_ptr()).collect();
+        // SAFETY: `raw` is live until drop; the names outlive the call, and `at` holds as many as we say.
+        let status = unsafe {
+            scene_pipe(
+                self.raw.as_ptr(),
+                a.as_ptr(),
+                b.as_ptr(),
+                at.as_ptr(),
+                at.len(),
+            )
+        };
+        Self::check(status, "an end of the pipe")?;
+        self.pipes += 1;
+        Ok(self.pipes - 1)
+    }
+
+    /// Brings a pipe's flow to `flow_kg_s` evenly over a time. That time must be a whole number of steps, and
+    /// a change from or to a flow in no time at all leaves out the jolt.
+    pub fn pump(&mut self, pipe: usize, flow_kg_s: f64, over_ns: u64) -> Result<(), Error> {
+        if !(flow_kg_s.is_finite() && flow_kg_s >= 0.0) {
+            return Err(Error::Invalid("the flow must be zero or more"));
+        }
+        if pipe >= self.pipes || !over_ns.is_multiple_of(self.step_ns) {
+            return Err(Error::Invalid("no such pipe, or a part of a step"));
+        }
+        let (now, until) = (self.time_ns, self.time_ns + over_ns);
+        // SAFETY: `raw` is live until drop, and the pipe exists.
+        let status = unsafe { scene_pump(self.raw.as_ptr(), pipe, flow_kg_s, now, until) };
+        Self::check(status, "")
+    }
+
+    /// A body's own mass now, without those of the bodies it carries.
+    pub fn mass(&self, name: &str) -> Result<f64, Error> {
+        let c_name = c(name)?;
+        let mut out = 0.0;
+        // SAFETY: as above.
+        let status = unsafe { scene_mass(self.raw.as_ptr(), c_name.as_ptr(), &mut out) };
+        Self::check(status, name)?;
+        Ok(out)
+    }
+
     /// Closes or opens one of the model's welds. Closing holds the bodies as they are now.
     pub fn latch(&mut self, name: &str, closed: bool) -> Result<(), Error> {
         let c_name = c(name)?;
@@ -464,9 +582,13 @@ impl Scene {
             return Err(Error::NotInFuture);
         }
         while self.time_ns < until_ns {
-            self.time_ns = until_ns.min(self.time_ns + self.step_ns);
+            let now_ns = self.time_ns;
+            self.time_ns = until_ns.min(now_ns + self.step_ns);
             // SAFETY: `raw` is live until drop.
-            Self::check(unsafe { scene_step(self.raw.as_ptr(), self.time_ns) }, "")?;
+            Self::check(
+                unsafe { scene_step(self.raw.as_ptr(), now_ns, self.time_ns) },
+                "",
+            )?;
             if let Some((craft, orbit)) = &mut self.origin {
                 let at = craft.step(&Push::default(), self.time_ns)?;
                 orbit.position_m = at.position_m;
