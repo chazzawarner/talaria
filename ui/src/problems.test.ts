@@ -11,7 +11,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { speedFor } = await import('./store')
 
 const raw = (f: string) => JSON.parse(readFileSync(`tests/fixtures/${f}.json`, 'utf8'))
-const FILES = { docked: 'docking-3f10a0a9', fast: 'docking_too_fast-26e06b11', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-f0ae3035', orbit: 'carter1991_case3-0c2a5aa0' }
+const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0' }
 const open = (f: keyof typeof FILES) => { const d = raw(FILES[f]); const r = parseRecord(JSON.stringify(d)); return { d, r, scene: sceneOf(r)!, by: (key: string) => signals(r).find((s) => s.key === key)! } }
 const world = (f: keyof typeof FILES, craft: number, k: number, body: [number, number, number]) => { const c = open(f).scene.craft[craft]!; return new Vector3(...body).applyQuaternion(c.turn(k)).add(new Vector3(...c.path[k]!)) }
 
@@ -36,6 +36,24 @@ describe('every problem', () => {
     const r = parseRecord(JSON.stringify({ ...d, problem: 'ascent' }))
     expect(sceneOf(r)).toBeUndefined()
     expect(signals(r).length).toBeGreaterThan(10)
+  })
+})
+
+describe('size', () => {
+  it('is the recorded one, and nothing in the legend has to excuse it', () => {
+    for (const f of ['docked', 'fast'] as const) {
+      const { scene, d } = open(f)
+      expect(scene.craft.map((c) => c.shape)).toMatchObject([d.scenario.chaser, d.scenario.target].map((c) => ({ kind: 'port', radius: c.visual.body_radius_m, half: c.visual.body_length_m / 2 })))
+      expect(scene.craft.every((c) => !c.tag)).toBe(true)
+    }
+    const { scene, d } = open('attitude')
+    expect(scene.craft[0]).toMatchObject({ shape: { kind: 'lander', radius: d.scenario.lander.visual.body_radius_m, height: d.scenario.lander.visual.body_height_m }, tall: d.scenario.lander.visual.body_height_m })
+    expect(scene.craft[0]!.tag).toBeUndefined()
+  })
+  it('is never guessed: a record without one gets a dot and says so', () => {
+    const without = (f: keyof typeof FILES, drop: (s: any) => void) => { const d = raw(FILES[f]); drop(d.scenario); return sceneOf(parseRecord(JSON.stringify(d)))!.craft }
+    const seen = [...without('docked', (s) => { delete s.chaser.visual; delete s.target.visual }), ...without('attitude', (s) => { delete s.lander.visual })]
+    expect(seen.map((c) => [c.label, c.shape.kind, c.tag])).toEqual([['Chaser', 'point', 'Size Not Recorded'], ['Target', 'point', 'Size Not Recorded'], ['Lander', 'point', 'Size Not Recorded']])
   })
 })
 
@@ -87,6 +105,12 @@ describe('docking', () => {
     expect(open('docked').scene.ground).toBeUndefined()
     expect(events(open('docked').r).map((e) => e.label)).toEqual(['Docked', 'First Contact', 'Latched'])
     expect(events(open('fast').r).map((e) => e.label)).toEqual(['Not Captured', 'First Contact'])
+  })
+  it('says that the contact force includes the latch, and shows it fall away once docked', () => {
+    const force = open('docked').by('contact_force_n')
+    expect(force.note).toMatch(/latch/)
+    expect(Math.hypot(...force.values.map((v) => v.at(-1)!))).toBeLessThan(1)
+    expect(open('landed').by('contact_force_n').note).toBeUndefined()
   })
   it("gives a craft its own state, without the other's", () => {
     const labels = stateOf(signals(open('docked').r), 'chaser').map((s) => s.label)

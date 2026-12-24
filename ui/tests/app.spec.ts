@@ -531,7 +531,11 @@ test('a run that records nothing after its window was closed still says so', asy
 })
 
 test('design system page', async ({ page }) => {
+  // Tall from the start. Chromium has twice failed to take a full-page picture, which resizes the page, while
+  // other tests drew in 3D. It could not be made to happen again, so the resize is only the likely cause.
+  await page.setViewportSize({ width: 1440, height: 2600 })
   await page.goto('/design.html')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
-  await page.screenshot({ path: shots() + 'design.png', fullPage: true })
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBeLessThanOrEqual(2600)
+  await page.screenshot({ path: shots() + 'design.png' })
 })

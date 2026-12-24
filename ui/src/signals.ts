@@ -50,6 +50,7 @@ const KNOWN: Record<string, Known> = {
   'touchdown.stroke_m': { label: 'Leg Stroke', parts: ['Leg 1', 'Leg 2', 'Leg 3', 'Leg 4'], limits: (r) => MAX(r.scenario.lander?.legs?.travel_m) },
   'touchdown.thrust_n': { label: 'Thrust', note: "Along the body's axis", limits: (r) => MAX(r.scenario.lander?.max_thrust_n) },
   'attitude_landing.thrust_n': { label: 'Thrust Vector', parts: BODY, held: true, note: 'Along the body axes' },
+  'docking.contact_force_n': { label: 'Contact Force', note: "The whole force between the craft, contact and latch together, on the chaser's ring" },
   'docking.stroke_m': { label: 'Ring Stroke', limits: (r) => MAX(r.scenario.mechanism?.travel_m) },
   'docking.force_n': { label: 'Thruster Force', parts: BODY, held: true, note: "Along the chaser's body axes" },
   'docking.torque_n_m': { label: 'Thruster Torque', parts: BODY, held: true, note: "About the chaser's body axes" },

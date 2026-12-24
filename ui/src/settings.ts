@@ -34,7 +34,7 @@ const GROUPS: Record<string, string> = {
 }
 const LABELS: Record<string, string> = { 'scenario.guidance.gravity_m_s2': 'Assumed Gravity', 'vehicle.engine.isp_s': 'Specific Impulse' }
 /** Drawing hints; nothing in a run reads them. */
-const HIDDEN = new Set(['vehicle.visual'])
+const HIDDEN = /\.visual$/
 
 const numeric = (s: Schema) => s.type === 'number' || s.type === 'integer'
 const limits = (s: Schema, optional = false): Limits =>
@@ -63,7 +63,7 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
     const walk = (value: Tree, s: Schema, path: string, group?: string) => {
       for (const [key, raw] of Object.entries(s.properties ?? {})) {
         const at = `${path}.${key}`
-        if (HIDDEN.has(at)) continue
+        if (HIDDEN.test(at)) continue
         const here = resolve(raw)
         const where = group ?? GROUPS[key] ?? label(key)
         const was = value[key] as Value

@@ -13,7 +13,7 @@ test('every number in the scenario and vehicle is a setting, except drawing hint
       : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => numbers(x, `${path}.${k}`)) : []
   for (const f of [file, ...others]) {
     const expected = [...numbers(f.files.scenario, 'scenario'), ...numbers(f.files.vehicle, 'vehicle')]
-      .filter((p) => !p.startsWith('vehicle.visual')).map((p) => p.replace('final_time.search_s', 'final_time'))
+      .filter((p) => !p.includes('.visual.')).map((p) => p.replace('final_time.search_s', 'final_time'))
     expect(settings(f, f.files.scenario.guidance?.algorithm ?? '').map((s) => s.path).sort()).toEqual(expected.sort())
   }
 })

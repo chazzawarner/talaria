@@ -225,6 +225,7 @@ function Labels({ record: r, scene, layer }: { record: RunRecord; scene: Scene; 
       {!r.verdict.passed && path.length > 0 && <Label at={path.at(-1)!} kind="end" />}
       {ghost && <Label at={ghost} kind="ghost" />}
       {now && <Label at={now} kind="now" />}
+      {scene.craft.slice(1).map((c) => c.shape.kind === 'point' && c.path[k] && <Label key={c.label} at={c.path[k]} kind="far" />)}
     </div>
   )
 }

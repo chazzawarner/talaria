@@ -52,9 +52,8 @@ None of these opens a window.
 - **The arrangement is the person's.** `dock.tsx`: panels can be dragged, tabbed, split, repeated or
   closed, and are saved as they go. There is one Checks panel, since a second could only repeat it. Playback sits outside the panels because it drives all of them.
 - **What is not recorded is labelled.** Craft are drawn at their recorded size and attitude. A landing run
-  records no attitude, so its lander points along the recorded force. A landing with attitude records no
-  size, and docking only where the port is, so those sizes are illustrative or calculated. The legend says
-  which. From far off a dot marks the craft instead.
+  records no attitude, so its lander points along the recorded force, and the legend says so. A size is
+  never guessed: a craft without one is a dot marked "Size Not Recorded". From far off a dot marks any craft.
 - **No landing in the layout.** `scene.ts` says what each problem puts in 3D, and `signals.ts` is the only
   place that knows telemetry names. The panels know neither. A signal or a problem they have never seen
   still opens, with its signals under their recorded names, its checks and its result.
