@@ -1,0 +1,35 @@
+# Copies docs/ to the wiki. Whatever was edited there by hand is replaced.
+name: Wiki
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", .github/workflows/wiki.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write # the wiki has no permission of its own
+
+concurrency:
+  group: wiki
+
+jobs:
+  wiki:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ github.repository }}.wiki
+          path: wiki
+      - run: |
+          rm wiki/*.md
+          python3 docs/wiki.py wiki
+          cd wiki
+          git add --all
+          git diff --cached --quiet && exit
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --message "Copy docs/ at ${GITHUB_SHA::7}"
+          git push
