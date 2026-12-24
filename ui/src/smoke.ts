@@ -1,0 +1,47 @@
+import { invoke } from '@tauri-apps/api/core'
+import { api } from './api'
+import { openRun, runScenario, useStore } from './store'
+
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
+
+/** Drives the real program in a hidden window: list, run, open, draw. See scripts/smoke.sh. */
+export async function smoke() {
+  let ok = true
+  const began = performance.now()
+  const expect = (what: string, good: boolean) => { ok &&= good; void invoke('smoke_line', { line: `${((performance.now() - began) / 1000).toFixed(1).padStart(5)} s  ${good ? 'ok  ' : 'FAIL'} ${what}` }) }
+  try {
+    await pause(500)
+    const { algorithms } = await api.scenario('mars_descent.yaml')
+    expect(`guidance algorithms: ${algorithms.join(', ')}`, algorithms.length > 0)
+    const webgl = !!document.createElement('canvas').getContext('webgl2')
+    expect('WebGL 2 is available in this WebView', webgl)
+    for (const scenario of (await api.list()).scenarios) {
+      await runScenario(scenario, null)
+      const s = useStore.getState()
+      expect(`${scenario}: recorded and opened, ${s.record?.verdict.reason ?? s.openError ?? 'no record'}`, s.job.state === 'idle' && !!s.record)
+      await pause(400)
+      const title = document.querySelector('header .verdict')?.textContent
+      expect(`  title says ${title}`, title === (s.record?.verdict.passed ? 'Passed' : 'Failed'))
+      const plots = document.querySelectorAll('.strip canvas').length
+      expect(`  ${plots} plots`, s.record?.time.length ? plots >= 4 : plots === 0)
+    }
+    // The edited run goes through the window itself: open it, weaken the engine, press Run.
+    useStore.setState({ draft: { scenario: 'mars_descent_min_fuel.yaml', edits: { 'scenario.truth.thrust_scale': 0.8 } }, composing: true })
+    const button = () => document.querySelector<HTMLButtonElement>('dialog .primary')
+    for (let i = 0; i < 50 && button()?.disabled !== false; i++) await pause(100)
+    button()?.click()
+    for (let i = 0; i < 100 && useStore.getState().composing; i++) await pause(100)
+    const weak = useStore.getState().record
+    expect(`edited run: ${weak?.name}, ${weak?.verdict.reason}. ${weak?.description}`, weak?.name === 'mars_descent_min_fuel_edited' && !weak.verdict.passed && weak.description.includes('Thrust Scale: 0.8 (was 1)'))
+    const first = (await api.list()).runs[0]!
+    for (const [id, done] of [['new-run', () => !!document.querySelector('dialog[open]')], ['faster', () => useStore.getState().speed === 2], ['toggle-sidebar', () => !document.querySelector('.sidebar')], [`run:${first.id}`, () => useStore.getState().id === first.id]] as const) {
+      await invoke('smoke_choose', { id })
+      await pause(300)
+      expect(`menu ${id}`, done())
+    }
+    for (const r of (await api.list()).runs) { await openRun(r.id); expect(`reopened ${r.id}`, !!useStore.getState().record) }
+  } catch (e) {
+    expect(String(e), false)
+  }
+  await invoke('smoke_done', { ok })
+}

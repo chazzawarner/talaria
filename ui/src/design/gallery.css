@@ -1,0 +1,10 @@
+html, body, #root { height: auto; }
+body { background: var(--surface); }
+main { max-width: 900px; margin: 0 auto; padding: 24px; }
+main > header { display: flex; justify-content: space-between; align-items: center; }
+h1 { font-size: 20px; margin: 0; } h2 { font-size: 14px; margin: 0; }
+section { padding: 16px 0; border-top: 1px solid var(--line); margin-top: 16px; }
+section > p { margin: 2px 0 12px; color: var(--text-dim); }
+.demo { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; }
+figure { margin: 0; width: 88px; } figure div { height: 36px; border-radius: var(--radius); border: 1px solid var(--line); } figcaption { font-size: var(--text-s); color: var(--text-dim); margin-top: 3px; }
+.box { width: 280px; height: 110px; border: 1px solid var(--line); border-radius: var(--radius); }

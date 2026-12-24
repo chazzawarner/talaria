@@ -1,0 +1,94 @@
+/* The only place colours, sizes and type are defined. Components use roles, never raw values.
+   data-theme is always set on <html>, by theme.ts. */
+:root {
+  --font-ui: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif;
+  --font-code: ui-monospace, 'SF Mono', Menlo, monospace;
+  --text-s: 12px;
+  --text-m: 13px;
+  --text-l: 15px;
+  --text-clock: 19px;
+  --leading: 1.4;
+  --weight-strong: 600;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --radius: 5px;
+  --control: 26px;
+  --bar: 44px;
+  --tab: 30px;
+
+  /* Shared by the timeline and every plot, so their time axes line up. */
+  --signal-label: 152px;
+  --signal-axis: 50px;
+  --signal-end: 14px;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #15181d;
+  --surface: #1d2127;
+  --raised: #262b32;
+  --hover: #323841;
+  --line: #363c46;
+  --grid: #2b3038;
+  --text: #ececec;
+  --text-dim: #a4abb4;
+  --text-faint: #757d88;
+  --focus: #6aabf1;
+  --action: #ececec;
+  --on-action: #1d2127;
+
+  /* Status. Red is for failure and nothing else. */
+  --pass: #5fc463;
+  --fail: #f06a6b;
+  --fail-fill: #c42b2c;
+  --fail-surface: #3d2226;
+  --on-fail: #ffffff;
+
+  /* Data. axis-1..3 are the first three components of any vector, in every panel. */
+  --axis-1: #338ced;
+  --axis-2: #e76624;
+  --axis-3: #00a888;
+  --scalar: #dfe1e3;
+  --flown: #f2f2f2;
+  --plan: #7d8286;
+  --limit: #9887ef;
+  --force: #e24d8b;
+  --craft: #c9ced6;
+  --craft-dark: #8b929c;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --canvas: #eeeff1;
+  --surface: #ffffff;
+  --raised: #f7f7f6;
+  --hover: #dfe0e2;
+  --line: #dadad7;
+  --grid: #ebebe9;
+  --text: #191a1b;
+  --text-dim: #5d6164;
+  --text-faint: #8d9194;
+  --focus: #257de0;
+  --action: #191a1b;
+  --on-action: #ffffff;
+
+  --pass: #006c10;
+  --fail: #b82425;
+  --fail-fill: #c42b2c;
+  --fail-surface: #fdeceb;
+  --on-fail: #ffffff;
+
+  --axis-1: #257de0;
+  --axis-2: #d9571a;
+  --axis-3: #00937a;
+  --scalar: #2a2c2e;
+  --flown: #191a1b;
+  --plan: #a4a8ab;
+  --limit: #6a4ce2;
+  --force: #c23b78;
+  --craft: #c2c8d1;
+  --craft-dark: #7d8591;
+}
