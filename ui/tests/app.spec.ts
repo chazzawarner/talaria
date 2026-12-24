@@ -523,6 +523,21 @@ test('a problem without a choice of guidance offers none, and its settings can b
   await expect(page.locator('.problem')).toHaveText('Attitude x: enter a number')
 })
 
+test('a phase of a flight can be changed', async ({ page }) => {
+  await start(page)
+  await menu(page, 'new-run')
+  await page.getByRole('combobox', { name: 'Scenario' }).selectOption('blue_ghost_m1.yaml')
+  const phase = page.getByRole('group', { name: 'Pitch Over' })
+  await phase.getByLabel('Duration').fill('55')
+  await phase.getByLabel('Target Up').fill('520')
+  await phase.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: shots() + 'new-moon.png' })
+  await page.getByRole('button', { name: 'Run Scenario' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const [sent] = await page.evaluate(() => (window as any).backend.calls.filter((c: any) => c[0] === 'run_scenario').map((c: any) => c[1]))
+  expect(sent).toMatchObject({ changes: { 'scenario.flight.phases.1.duration_s': 55, 'scenario.flight.phases.1.target_m': [-95, -70, 520] } })
+})
+
 test('a run that records nothing after its window was closed still says so', async ({ page }) => {
   await start(page)
   await menu(page, 'new-run')

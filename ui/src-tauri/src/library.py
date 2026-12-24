@@ -55,6 +55,11 @@ def record(inputs: dict[str, Any]) -> Path:
     return out
 
 
+def place(node: Any, part: str) -> int | str:
+    """One part of a dotted path: a position in a list, or a name."""
+    return int(part) if isinstance(node, list) else part
+
+
 def run(path: Path, guidance: str | None, changes: dict[str, Any]) -> None:
     inputs, _, choices = read(path)
     if guidance and not choices:
@@ -64,10 +69,10 @@ def run(path: Path, guidance: str | None, changes: dict[str, Any]) -> None:
         inputs["scenario"]["guidance"] |= {"algorithm": guidance, "config": {}}
     for name, value in changes.items():
         *parents, last = name.split(".")
-        node = inputs
+        node: Any = inputs
         for parent in parents:
-            node = node[parent]
-        node[last] = value
+            node = node[place(node, parent)]
+        node[place(node, last)] = value
     print(f"artefacts {record(inputs)}")
 
 
