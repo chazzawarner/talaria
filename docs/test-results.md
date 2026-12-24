@@ -154,9 +154,11 @@ do. Tests check 1.5° and 15% either side.
   When a hull hits the ground, as in `mars_touchdown_tips_over`, it reaches 1% and fails the check.
 
 Of 23 bugs planted in the Python, the first tests missed 9; of 13 in the Rust and C++, 6. One of those
-showed that a line did nothing, and it went. Tests were added for the rest and all but one are now
-caught. That one, skipping the extra evaluation that makes contact forces belong to the end of a step,
-changes no result we could measure.
+showed that a line did nothing, and it went. Tests were added for the rest and all are now caught.
+
+The last to be caught was skipping the extra evaluation that makes contact forces belong to the end of
+a step. We first wrote that it changed nothing measurable. It does: in mid-impact, with 5 ms steps, the
+force reads 6174 N where that state gives 6552 N. Resting contact and small steps had hidden it.
 
 ## Docking
 

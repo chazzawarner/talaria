@@ -80,3 +80,5 @@ Smaller decisions, all 2026-12-23:
   bodies should have none. MuJoCo's velocity for a "body" is that of its centre of mass, and we had
   taken it for the origin, 2 cm away. Touchdown had the same error and had been committed. A small
   residual with no explanation is worth an hour.
+- One planted bug in contact was written off as having no measurable effect. It made impact forces 6%
+  wrong. We had only looked at bodies at rest. "No effect" needs a reason, not a failed search.

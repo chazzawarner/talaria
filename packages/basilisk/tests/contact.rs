@@ -170,6 +170,34 @@ fn a_block_at_rest_presses_with_its_weight() {
     close(&t.contact_force_n, &[0.0, 0.0, 371.1], 1e-3);
 }
 
+/// Mid-impact, the force changes within a step. It must be the one for the state read with it, not
+/// one left over from the integrator's last trial. A new scene in that state has no last trial.
+#[test]
+fn contact_force_belongs_to_the_end_of_the_step() {
+    let gravity = [0.0, 0.0, -3.711];
+    let mut s = Scene::new(BLOCK, gravity, 5 * MS, &[]).unwrap();
+    let mut compared = 0;
+    for step in 1..=80 {
+        s.advance(step * 5 * MS).unwrap();
+        let (block, force) = (s.body("block").unwrap(), s.totals().unwrap().normal_force_n);
+        if force == 0.0 {
+            continue;
+        }
+        let [x, y, z] = block.position_m;
+        let [w, i, j, k] = block.quaternion;
+        let here = format!(r#"pos="{x:e} {y:e} {z:e}" quat="{w:e} {i:e} {j:e} {k:e}""#);
+        let model = BLOCK.replace(r#"pos="0 0 0.6""#, &here);
+        let mut fresh = Scene::new(&model, gravity, 5 * MS, &[]).unwrap();
+        fresh
+            .set_velocity("block", block.velocity_m_s, block.omega_rad_s)
+            .unwrap();
+        let expected = fresh.totals().unwrap().normal_force_n;
+        close(&[force], &[expected], 1e-3 * expected);
+        compared += 1;
+    }
+    assert!(compared > 10, "{compared}");
+}
+
 #[test]
 fn a_closed_latch_holds_and_an_open_one_does_not() {
     for closed in [true, false] {
