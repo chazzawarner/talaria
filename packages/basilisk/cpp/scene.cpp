@@ -448,5 +448,29 @@ int scene_totals(void* self, double out[20]) {
     });
 }
 
+// What one body feels where another touches it: the force in world axes (3), and the sum of the forces that press
+// the two together. Bodies that either carries are not counted. MuJoCo orders the two shapes of a contact by kind,
+// so which of them is `on` has to be looked up each time.
+int scene_touch(void* self, const char* on, const char* from, double out[4]) {
+    return guarded(self, "touch", [&](Scene& s) {
+        s.refresh();
+        const mjModel* m = s.model();
+        const mjData* d = s.data();
+        const int a = mj_name2id(m, mjOBJ_BODY, on), b = mj_name2id(m, mjOBJ_BODY, from);
+        if (a < 0 || b < 0) return 2;
+        for (int k = 0; k < 4; ++k) out[k] = 0;
+        for (int i = 0; i < d->ncon; ++i) {
+            const int first = m->geom_bodyid[d->contact[i].geom[0]], second = m->geom_bodyid[d->contact[i].geom[1]];
+            if (!((first == a && second == b) || (first == b && second == a))) continue;
+            mjtNum f[6], world[3];
+            mj_contactForce(m, d, i, f);
+            mju_mulMatTVec3(world, d->contact[i].frame, f);  // on the second
+            for (int k = 0; k < 3; ++k) out[k] += second == a ? world[k] : -world[k];
+            out[3] += f[0];
+        }
+        return 0;
+    });
+}
+
 void scene_free(void* self) { delete static_cast<Scene*>(self); }
 }
