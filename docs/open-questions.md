@@ -116,3 +116,12 @@
 
 53. Do Basilisk's attitude control (`mrpFeedback`, `mrpPD`) and thruster allocation (`forceTorqueThrForceMapping`,
     `thrFiringRemainder`) do as well as ours? If so, use them. If not, say why in the decision log.
+
+**ClearSpace-1 catching PROBA-1**
+
+54. How does PROBA-1 turn, and how fast? No measurement was found. The line it turns about matters as much as the rate: at 5°/s some are caught and some not.
+55. How hard may it be pressed, and where? OHB keeps to a limit that is not published. Ours, 200 N, is chosen.
+56. Does the real servicer drift as ours does once its controls are off, and how does it allow for that? Closing more slowly is the simplest cure we found.
+57. How often would it be caught? One tumble at each rate was flown, with perfect navigation.
+58. Which end of PROBA-1 is approached, and does the launch ring there get in the way of the deck or the arms? Here contact ignores it.
+59. Should MuJoCo hold each motor to its torque? The lab does it every 20 ms, by moving where the joint's spring rests.

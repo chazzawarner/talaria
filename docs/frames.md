@@ -36,6 +36,10 @@ dry centre of mass, with x out of the back, where it docks, and z out of the nos
 **Artemis III** does the same about Starship. Here its port is on its nose, so its body axes have x out of the nose and z out of the belly, which faces
 the Earth when level. Loads through the hooks are on Orion, about the port, along Starship's axes.
 
+**ClearSpace-1** does the same about PROBA-1's centre of mass, which is not the middle of its box. The servicer's body axes start at its
+centre of mass, with x out of the deck and y towards its first arm. PROBA-1's have x out of the end that is approached, along the box's edges. When they meet, the
+z axes agree and the x axes are opposed. The force on PROBA-1 is along its own axes.
+
 **`moon_site_enu`** is flat: far from the site its x runs above the curved ground. Velocities are those
 seen from the turning Moon. Its nearest registered frame is `SEZ_ROTATING`, with S = -y, E = x, Z = z. To
 reach `ICRF`, the run takes the Moon's pole as ICRF's Z axis, and the site's meridian as X when the run

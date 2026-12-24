@@ -25,6 +25,7 @@ MEANT_TO_FAIL = {
     "starship_engine_out": "missed_the_arms",
     "starship_refuelling_unsettled": "drew_gas",
     "artemis_iii_orion_not_told": "lost_attitude",
+    "clearspace_1_too_fast": "held_askew",
 }
 NAMES = sorted(p.stem for p in SCENARIOS.glob("*.yaml"))
 
@@ -146,6 +147,62 @@ def test_an_orion_that_is_not_told_swings_the_pair_as_one_equation_says():
 def solid(mass_kg, radius_m, length_m):
     across = mass_kg * (3 * radius_m**2 + length_m**2) / 12
     return mass_kg * radius_m**2 / 2, across
+
+
+def seen_from(log, k):
+    """The target's centre of mass and its turn, in the servicer's axes."""
+    own = Rotation.from_quat(log["chaser_quaternion"][k], scalar_first=True).inv()
+    turn = own * Rotation.from_quat(log["target_quaternion"][k], scalar_first=True)
+    return -own.apply(log["chaser_position_m"][k]), turn
+
+
+@pytest.mark.example
+@pytest.mark.parametrize("name", ["clearspace_1_proba_1", "clearspace_1_too_fast"])
+def test_a_servicer_beside_a_tumbling_craft_pushes_and_drifts_as_plain_sums_say(name):
+    s = read(name)
+    run = solve(s)
+    log = {k: np.array(v) for k, v in run.telemetry.items()}
+    t, let_go, touched = log["time_s"], run.results["enclosing_starts_s"], run.results["touched_s"]
+
+    # On the last of the way in: the push that keeps a mass going round with the target, in axes
+    # that turn with it. Inward, for the turning of those axes, and across, for moving in them.
+    spin = log["chaser_omega_rad_s"]
+    out = -np.array([seen_from(log, k)[0] for k in range(len(t))])
+    needs = s["chaser"]["mass_kg"] * (
+        np.cross(spin, np.cross(spin, out))
+        + np.cross(np.gradient(spin, t, axis=0), out)
+        + 2 * np.cross(spin, np.gradient(out, t, axis=0))
+    )
+    jets = s["chaser"]["thrusters"]
+    ways = np.array([jet["exhaust"] for jet in jets["layout"]])
+    gave = -log["thruster_share"] @ (
+        jets["thrust_n"] * ways / np.linalg.norm(ways, axis=1)[:, None]
+    )
+    late = (t > let_go - 20) & (t <= let_go)
+    needed = needs[late].mean(axis=0)
+    miss = np.linalg.norm(gave[late].mean(axis=0) - needed)
+    assert miss < 0.02 * np.linalg.norm(needed)
+
+    # Then nothing pushes: each goes straight on and keeps turning, until the first touch.
+    k0, k = np.flatnonzero(t >= let_go)[0], np.flatnonzero(t < touched)[-1]
+    at, turn = seen_from(log, k0)
+    w, dt = spin[k0], t[k] - t[k0]
+    moves = np.cross(w, at) - [run.results["trigger_closing_m_s"], 0, 0]
+    its_spin = Rotation.from_rotvec(turn.apply(log["target_omega_rad_s"][k0]) * dt)
+    middle = at + moves * dt - (its_spin * turn).apply(s["target"]["centre_of_mass_m"])
+    sideways = np.hypot(*Rotation.from_rotvec(-w * dt).apply(middle)[1:])
+    # The arms swing in meanwhile, which moves the craft that carries them a little.
+    assert log["lateral_m"][k] == pytest.approx(sideways, rel=0.15)
+
+
+@pytest.mark.example
+@pytest.mark.parametrize("change", [{"steers_while_enclosing": True}, {"speed_m_s": 0.01}])
+def test_a_faster_tumble_is_caught_by_steering_longer_or_by_coming_in_slower(change):
+    s = read("clearspace_1_too_fast")
+    s["flight"] |= change
+    s["truth"] |= {"contact_step_us": 2000, "give_up_s": 600}
+    run = solve(s)
+    assert run.outcome == "captured" and run.passed, [c for c in run.checks if not c.passed]
 
 
 @pytest.mark.parametrize("name", ["docking", "docking_too_fast"])

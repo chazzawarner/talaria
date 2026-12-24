@@ -4,7 +4,7 @@ import { blank, changes, partProblem, problem, settings, type ScenarioFile } fro
 
 const file: ScenarioFile = JSON.parse(readFileSync('tests/scenario.json', 'utf8'))
 const all = settings(file, 'gfold')
-const others = ['docking', 'mars_touchdown', 'szmuk2018_out_of_plane', 'carter1991_case3', 'blue_ghost_m1', 'crew_dragon_demo2', 'starship_flight15', 'starship_refuelling', 'artemis_iii_docking'].map((n) => JSON.parse(readFileSync(`tests/scenarios/${n}.json`, 'utf8')) as ScenarioFile)
+const others = ['docking', 'mars_touchdown', 'szmuk2018_out_of_plane', 'carter1991_case3', 'blue_ghost_m1', 'crew_dragon_demo2', 'starship_flight15', 'starship_refuelling', 'artemis_iii_docking', 'clearspace_1_proba_1'].map((n) => JSON.parse(readFileSync(`tests/scenarios/${n}.json`, 'utf8')) as ScenarioFile)
 const at = (path: string) => all.find((s) => s.path === path)!
 
 /** Readings from the real flight are evidence, not settings. Neither is a list with nothing in it, nor a whole part that is left out. */
@@ -17,6 +17,8 @@ test('every number in the scenario and vehicle is a setting, except drawing hint
   for (const f of [file, ...others]) {
     const expected = [...numbers(f.files.scenario, 'scenario'), ...numbers(f.files.vehicle, 'vehicle')]
       .filter((p) => !p.includes('.visual.') && !NOT_SET.test(p)).map((p) => p.replace('final_time.search_s', 'final_time'))
+      // A list that may hold any number of numbers is set one at a time.
+      .flatMap((p) => (p.endsWith('.around_deg') ? [`${p}.0`, `${p}.1`] : [p]))
     expect(settings(f, f.files.scenario.guidance?.algorithm ?? '').map((s) => s.path).sort()).toEqual(expected.sort())
   }
 })
@@ -132,5 +134,16 @@ test('a docking that flies on as one has settings for both craft and for the joi
   expect(at('gates.hooks.bending_n_m')).toMatchObject({ group: 'Pass Limits', unit: 'N m' })
   expect(all.filter((s) => !s.label.trim()).map((s) => s.path)).toEqual([])
   const names = all.map((s) => `${s.group} | ${s.label} | ${s.unit}`)
+  expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([])
+})
+
+test('settings of a catch are named by what they do, and those of each kind of arm are a group', () => {
+  const all = settings(others.at(-1)!, '')
+  const at = (path: string) => all.find((s) => s.path === `scenario.${path}`)!
+  expect(at('chaser.arms.0.links.1.closed_deg')).toMatchObject({ group: 'Capture Arms', label: 'Link 2 Closed', unit: '°' })
+  expect(at('chaser.arms.1.forward_m').group).toBe('Blocker Arms')
+  expect(at('target.tumble_deg_s')).toMatchObject({ group: 'Target', label: 'Tumble', unit: '°/s' })
+  expect([at('believed.mass_kg').group, at('closing.gripping_s').group, at('stop.rest_s').group]).toEqual(['Assumed Target', 'Closing The Arms', 'Joined Flight'])
+  const names = all.map((s) => `${s.group}, ${s.label}`)
   expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([])
 })

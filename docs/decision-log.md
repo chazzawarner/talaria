@@ -98,6 +98,17 @@ Smaller decisions, all 2026-12-23:
 | The hooks' loads come from how Starship moves, less its own thrusters and gravity, not from MuJoCo's weld | A weld's force is one sample of a stiff solver. Motion averaged over a row can be checked by hand |
 | Starship keeps its flaps and tiles | NASA's pictures of the mission show them, though a lunar Starship has none |
 | The scenario meant to fail has Orion steering, untold | Starship untold passes easily, as it is most of the pair |
+| Catching a craft is its own problem, `orbital_capture`, beside docking | There is no ring, port or latch to share, and the target tumbles |
+| The servicer is steered by the refuelling pilot's own law, now `steering_torque` | No new controller. Basilisk's `mrpFeedback` was looked at: the same kind of law, but with one gain for all three axes, so an uneven pair would settle at a different speed about each. Ours scales with the whole inertia. Earlier runs give the same record to the last bit |
+| Thrusters are chosen as for docking | Already there. Whether Basilisk's would do is [open question 53](open-questions.md) |
+| Nothing is latched. Motors, contact and friction hold the target | As on the real craft, and it makes slipping something that can be measured |
+| The arms cage the target before they touch it | One touch sends a loose target away. It happened to Intelsat VI |
+| Controls go off when the arms start to close | As OHB describes. Steering on is an option, to show what it would buy |
+| Arms are told to close further than they can | Told to stop where the target should be, they left it creeping between them for 20 s |
+| An arm's motor is MuJoCo's spring and damper, and the lab moves where the spring rests, within its torque | A command, renewed every 20 ms. MuJoCo could hold the limit itself; see [ADR 11](adr/0011-basilisk-boundary.md) on throttles and flaps |
+| The force on the target is taken from how its motion changes, less gravity | Contacts looked at between steps missed up to 30% of a knock |
+| Momentum is judged against all the speed between the two, not the closing speed alone | Two craft that circle each other have much more of it. The share allowed, a millionth, is unchanged |
+| A catch that jams fails a check of its own, hooks not behind the target | The run failed with every check green, and the app could not say why |
 | The scenario meant to fail starts 10 m out | From 100 m the climb settles the tanker's liquid by itself, and it passed |
 
 ## Mistakes worth remembering
@@ -159,5 +170,7 @@ Smaller decisions, all 2026-12-23:
   The first pilot missed by 2 cm more than is allowed, 33 m from the centre of a craft turning at a hundredth of a degree a second.
 - Two sources on the page for Artemis III pointed at pages without the numbers. The numbers were right and had come from other pages of the
   same agencies. Open each link and look for the figure before calling it published.
+- The target's slide after the controls go off was first put down to the servicer flying straight past a turning craft. By hand that is the smaller part, and has the
+  other sign. The closing speed does most of it, and closing more slowly caught a tumble that had been lost. Work the sum out before believing the story.
 - Parts of a scenario that may be left out never showed in New Run, and nothing said so. The test that each number is a setting found it,
   once a scenario used one.

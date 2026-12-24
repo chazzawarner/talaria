@@ -30,16 +30,18 @@ export type Setting = { path: string; group: string; was: Value } & (Plain | { k
 const GROUPS: Record<string, string> = {
   initial: 'Start', final_time: 'Flight Time', vehicle: 'Vehicle', truth: 'Actual Conditions', constraints: 'Flight Limits',
   final: 'Finish', duration_orbits: 'Flight Time', limits: 'Flight Limits', lander: 'Lander', chaser: 'Chaser', target: 'Target', mechanism: 'Docking Ring', capture_limits: 'Capture Limits',
-  ship: 'Ship', stack: 'Joined Flight', pair: 'Joined Flight', tower: 'Tower', air: 'Air', ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', control: 'Control', gates: 'Pass Limits',
+  ship: 'Ship', stack: 'Joined Flight', pair: 'Joined Flight', tower: 'Tower', air: 'Air', ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', believed: 'Assumed Target', closing: 'Closing The Arms', stop: 'Joined Flight', control: 'Control', gates: 'Pass Limits',
 }
 const LABELS: Record<string, string> = { 'scenario.guidance.gravity_m_s2': 'Assumed Gravity', 'vehicle.engine.isp_s': 'Specific Impulse',
   'scenario.stack.rest_s': 'Time At Rest', 'scenario.pair.rest_s': 'Time At Rest', 'scenario.pair.after_s': 'Time Afterwards', 'scenario.pair.rate_deg_s': 'Turn Rate', 'scenario.pair.acceleration_deg_s2': 'Turn Acceleration', 'scenario.stack.settling_m_s2': 'Settling Push', 'scenario.stack.settle_s': 'Time To Settle', 'scenario.stack.moved_kg': 'Propellant To Move',
-  'scenario.stack.ramp_s': 'Time To Open Or Close Valves', 'scenario.stack.after_s': 'Time Afterwards', 'scenario.chaser.afloat': 'Liquid Starts At, 0 Bottom To 1 Top', 'scenario.target.afloat': 'Liquid Starts At, 0 Bottom To 1 Top' }
+  'scenario.stack.ramp_s': 'Time To Open Or Close Valves', 'scenario.stack.after_s': 'Time Afterwards', 'scenario.chaser.afloat': 'Liquid Starts At, 0 Bottom To 1 Top', 'scenario.target.afloat': 'Liquid Starts At, 0 Bottom To 1 Top',
+  'scenario.flight.hold_m': 'Hold Position', 'scenario.flight.hold_s': 'Hold Time', 'scenario.flight.final_m': 'Straight Way In From', 'scenario.flight.trigger_m': 'Arms Close From', 'scenario.flight.envelope_m': 'Arms Close Within, Sideways', 'scenario.flight.meeting.renew_s': 'Path Redrawn Every',
+  'scenario.gates.lateral_m_s': 'Lateral Speed', 'scenario.gates.mismatch_deg_s': 'Turning Mismatch', 'scenario.stop.rest_s': 'Time At Rest', 'scenario.stop.steady_s': 'Time Afterwards', 'scenario.target.turned_deg': 'Turned At Start' }
 /** Drawing hints, which nothing in a run reads, and measurements of a real flight, which are not settings. */
 const HIDDEN = /\.visual$|^scenario\.reference$/
 
 /** Parts of a craft or a flight whose settings would otherwise share a name. */
-const PARTS: Record<string, string> = { forward: 'Fore Flap', aft: 'Aft Flap', engines: 'Engine', pins: 'Pin', fall: 'Fall', flip: 'Flip', capture: 'Capture', oxygen: 'Oxygen Tank', methane: 'Methane Tank' }
+const PARTS: Record<string, string> = { forward: 'Fore Flap', aft: 'Aft Flap', engines: 'Engine', pins: 'Pin', fall: 'Fall', flip: 'Flip', capture: 'Capture', meeting: 'Meeting', oxygen: 'Oxygen Tank', methane: 'Methane Tank' }
 
 const numeric = (s: Schema) => s.type === 'number' || s.type === 'integer'
 const limits = (s: Schema, optional = false): Limits =>
@@ -97,7 +99,7 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
             const vector = plain(key, member)
             // Those with names of their own, such as the phases of a flight, are groups.
             if (vector) out.push({ ...vector, label: nth, path: `${at}.${i}`, group: where, was: v as Value })
-            else if (member.properties?.name) walk(v as Tree, member, `${at}.${i}`, label((v as Tree).name as string))
+            else if (member.properties?.name) walk(v as Tree, member, `${at}.${i}`, label((v as Tree).name as string) + (key === 'arms' ? ' Arms' : ''))
             else if (member.properties) walk(v as Tree, member, `${at}.${i}`, where, `${nth} `)
           }
         }

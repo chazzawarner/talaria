@@ -66,6 +66,8 @@ unsafe extern "C" {
     fn scene_body(this: *mut c_void, name: *const c_char, out: *mut f64) -> i32;
     fn scene_joint(this: *mut c_void, name: *const c_char, out: *mut f64) -> i32;
     fn scene_totals(this: *mut c_void, out: *mut f64) -> i32;
+    fn scene_touch(this: *mut c_void, on: *const c_char, from: *const c_char, out: *mut f64)
+    -> i32;
     fn scene_free(this: *mut c_void);
 }
 
@@ -622,6 +624,19 @@ impl Scene {
         let status = unsafe { scene_joint(self.raw.as_ptr(), c_name.as_ptr(), &mut out) };
         Self::check(status, name)?;
         Ok(out)
+    }
+
+    /// What one body feels where another touches it: the net force in world axes, and the sum of the forces
+    /// that press the two together. Bodies that either of them carries are not counted.
+    pub fn touch(&self, on: &str, by: &str) -> Result<([f64; 3], f64), Error> {
+        let (a, b) = (c(on)?, c(by)?);
+        let mut o = [0.0; 4];
+        // SAFETY: as above, and `o` holds the 4 doubles written.
+        let status =
+            unsafe { scene_touch(self.raw.as_ptr(), a.as_ptr(), b.as_ptr(), o.as_mut_ptr()) };
+        Self::check(status, &format!("{on} or {by}"))?;
+        finite(&o).map_err(|_| Error::Basilisk)?;
+        Ok(([o[0], o[1], o[2]], o[3]))
     }
 
     pub fn totals(&self) -> Result<Totals, Error> {

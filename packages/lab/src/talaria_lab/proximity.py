@@ -408,10 +408,19 @@ class PairPilot:
         spin = own.omega_rad_s
         error = body.inv().apply(other.apply(self.error(target)))
         slow = body.inv().apply(turning + axes.T @ rate) - spin
-        angular = w**2 * error + 2 * w * slow + body.inv().apply(axes.T @ gathers)
         inertia = self.inertia(chaser, target) if c.told else self._holder.inertia
-        torque = inertia @ angular + np.cross(spin, inertia @ spin)
+        torque = steering_torque(inertia, spin, error, slow, body.inv().apply(axes.T @ gathers), w)
         return self._allocate.ticks(np.zeros(3), self._window_s * torque)
+
+
+def steering_torque(
+    inertia: Vector, spin: Vector, error: Vector, slow: Vector, gathers: Vector, bandwidth: float
+) -> Vector:
+    """What turns a body so that it follows an attitude which itself moves, and closes in on it as
+    quickly about every axis. All in body axes: how far it has to turn, how much too slowly it does,
+    and how fast the turning it follows gathers speed."""
+    angular = bandwidth**2 * error + 2 * bandwidth * slow + gathers
+    return np.asarray(inertia @ angular + np.cross(spin, inertia @ spin))
 
 
 def joined(parts: list[tuple[float, Vector, Vector]]) -> tuple[float, Vector, Vector]:

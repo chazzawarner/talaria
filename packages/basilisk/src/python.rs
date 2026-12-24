@@ -305,6 +305,12 @@ impl PyScene {
         Ok(self.0.joint(name)?)
     }
 
+    /// The force on one body from another that touches it, in world axes, and how hard they press.
+    #[pyo3(signature = (on, *, by))]
+    fn touch(&self, on: &str, by: &str) -> PyResult<([f64; 3], f64)> {
+        Ok(self.0.touch(on, by)?)
+    }
+
     fn totals(&self) -> PyResult<Totals> {
         Ok(self.0.totals()?)
     }

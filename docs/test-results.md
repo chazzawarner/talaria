@@ -451,6 +451,42 @@ and now have a test.
 
 **Earlier runs** of Crew Dragon and of refuelling give the same telemetry, results and checks, to the last bit.
 
+## ClearSpace-1 catching PROBA-1
+
+`clearspace_1_proba_1`, Basilisk over MuJoCo in a scene that falls round the Earth. 20 of 20 checks pass. No such flight has been made, so the last
+column holds limits, not real values.
+
+| | Flown | Limit |
+|---|---|---|
+| Arms start to close | 157 s, 1 mm and 0.06° off, 0.017°/s unmatched | 5 cm, 3°, 0.3°/s |
+| Caged, then first touched | 160.7 s, 164.4 s | In that order |
+| Hardest push of an arm | 138 N | 200 N |
+| Slip while the pair is stopped | 0.13 mm, 0.008° | 5 mm, 0.5° |
+| Worst attitude error of the pair | 0.35° | 5° |
+| Turning, from and at the end | 3.41°/s, 0.013°/s | 0.05°/s |
+| Propellant used | 0.24 kg | |
+| Momentum not accounted for | 0.000019 N s | 0.000047 N s |
+| At half the step: first touch, place in the grip, final attitude | 1 ms, 0.02 mm, 0.004° | 50 ms, 5 mm, 0.5° |
+
+[ClearSpace-1](clearspace-1.md) has other tumbles, and two cures for a fast one.
+
+**Meant to fail:** in `clearspace_1_too_fast` the target tumbles at 5°/s, slides sideways after the controls go off, and jams with one hook beside it, not behind.
+
+**Independent checks.** The push on the way in matches Newton's law in turning axes within 1%. The slide after the controls go off matches straight lines
+within 15%; the sum leaves out the swing of the arms. The tumble matches Euler's equations, and the servicer's path a second plant given the same pulses.
+
+**Contact step.** The momentum left over falls fourfold each time the contact step is halved, so it is the integration and not a leak. A target that jams needs
+0.5 ms for the books to close, and one held at 4°/s needs 1 ms. The scenario's 2 ms is enough at 3°/s.
+
+**Planted bugs caught:** about 40 in all, four of them in the new C++. Each recorded signal was set to zero in turn.
+A review planted 23 more. Five got past, and each now has a test: a hook's load 30% too small, a hook beside the target counted as
+behind it, the speed and the turning left between the two never read, and an order to turn that forgot the orbit.
+
+**The everyday tests** take 41.9 s, and 37.2 s without the new ones, on one Mac.
+
+**Earlier runs** of the station, Artemis III, refuelling and Blue Ghost give the telemetry of the app's stored records to the last bit. Starship's catch and
+`szmuk2018_out_of_plane` give that of the branch this one started from.
+
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 
 | Intervals | 50 | 100 | 200 | 400 | 800 |

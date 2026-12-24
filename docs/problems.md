@@ -15,6 +15,7 @@ not produce.
 | 8 | **Caught by a tower.** Starship flight 15, from a belly-first fall to rest on the arms | Air on a body with flaps, engines that swivel and go out in turn, a flip | Altitudes and engine changes read from SpaceX's webcast, a published flow solution | Done |
 | 9 | **Filling a Starship in orbit.** One meets another, docks, settles and moves 100 t across | Liquid that moves in and between craft, two craft flown as one | None has flown. Euler's turbine equation, Centaur's settling times, loosely | Done |
 | 10 | **Artemis III.** Orion docks with a Starship that sways, and one of them turns the pair | A target that does not hold still, one craft steering both, loads through closed hooks | None has flown. NASA's plan and studies, the docking standard's limits, sums by hand | Done |
+| 11 | **Catching PROBA-1.** ClearSpace-1 matches a tumble, closes four arms and stops the pair | A target that tumbles freely, jointed arms, a grip without a latch | None has flown. The 3°/s it is designed for, Euler's equations, sums by hand | Done |
 
 **Why this order.** Touchdown brings in contact, which docking reuses. Both make the simulator trusted
 before new guidance is judged in it. Rendezvous comes last because it adds least. The owner
@@ -55,3 +56,6 @@ records do not change.
 10. **Artemis III:** a pilot follows the port of a swaying craft into the docking standard's limits; either craft then turns the
     pair within 5° and ends still; every push is accounted for; a pilot that is not told of the pair loses it, by as much as one
     equation says. **Met**, with nothing real to compare with; see [Artemis III](artemis-iii.md).
+11. **Catching PROBA-1:** the servicer meets a 3°/s tumble inside every gate, touches nothing until the target is caged, holds it without a latch
+    or a slip, and stops the pair; a faster tumble is lost, for the reason a sum by hand gives. **Met**, with nothing real to compare with; see
+    [ClearSpace-1](clearspace-1.md).

@@ -11,14 +11,14 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { AUTO, speedFor } = await import('./store')
 
 const raw = (f: string) => JSON.parse(readFileSync(`tests/fixtures/${f}.json`, 'utf8'))
-const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743', dragon: 'crew_dragon_demo2-76cdcc81', missed: 'crew_dragon_off_centre-0cd1371c', ship: 'starship_flight15-1dc758c1', lost: 'starship_engine_out-fa13879c', filled: 'starship_refuelling-be68752c', gassy: 'starship_refuelling_unsettled-028d9558', lunar: 'artemis_iii_docking-bde15bee', untold: 'artemis_iii_orion_not_told-fca21f8b' }
+const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743', dragon: 'crew_dragon_demo2-76cdcc81', missed: 'crew_dragon_off_centre-0cd1371c', ship: 'starship_flight15-1dc758c1', lost: 'starship_engine_out-fa13879c', filled: 'starship_refuelling-be68752c', gassy: 'starship_refuelling_unsettled-028d9558', lunar: 'artemis_iii_docking-bde15bee', untold: 'artemis_iii_orion_not_told-fca21f8b', caught: 'clearspace_1_proba_1-9f8aee47', jammed: 'clearspace_1_too_fast-ceb6e611' }
 const open = (f: keyof typeof FILES) => { const d = raw(FILES[f]); const r = parseRecord(JSON.stringify(d)); return { d, r, scene: sceneOf(r)!, by: (key: string) => signals(r).find((s) => s.key === key)! } }
 const world = (f: keyof typeof FILES, craft: number, k: number, body: [number, number, number]) => { const c = open(f).scene.craft[craft]!; return new Vector3(...body).applyQuaternion(c.turn(k)).add(new Vector3(...c.path[k]!)) }
 
 describe('every problem', () => {
   it('keeps the verdict the library gave', () => {
     const got = Object.fromEntries(Object.keys(FILES).map((f) => { const { verdict } = open(f as 'docked').r; return [f, [verdict.passed, verdict.reason]] }))
-    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'], moon: [true, 'landed'], dragon: [true, 'docked'], missed: [false, 'not captured'], ship: [true, 'caught'], lost: [false, 'missed the arms'], filled: [true, 'refuelled'], gassy: [false, 'drew gas'], lunar: [true, 'docked'], untold: [false, 'lost attitude'] })
+    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'], moon: [true, 'landed'], dragon: [true, 'docked'], missed: [false, 'not captured'], ship: [true, 'caught'], lost: [false, 'missed the arms'], filled: [true, 'refuelled'], gassy: [false, 'drew gas'], lunar: [true, 'docked'], untold: [false, 'lost attitude'], caught: [true, 'captured'], jammed: [false, 'held askew'] })
   })
   it('names every signal, draws a scene, and starts with a readable number of plots', () => {
     for (const f of Object.keys(FILES)) {
@@ -383,5 +383,75 @@ describe('Orion docking with Starship', () => {
   })
   it('marks contact, latch, hooks and each stage of the joined flight', () => {
     for (const f of ['lunar', 'untold'] as const) expect(events(open(f).r).map((e) => e.label)).toEqual(expect.arrayContaining(['First Contact', 'Latched', 'Hooks Closed', 'Pair Resting', 'Pair Turning', 'Pair Steadying']))
+  })
+})
+
+describe('ClearSpace-1 catching PROBA-1', () => {
+  type Shapes = [Model<'clearspace_1'>, Model<'proba_1'>]
+  const caught = (f: 'caught' | 'jammed' = 'caught') => { const o = open(f); return { ...o, shapes: o.scene.craft.map((c) => c.shape) as Shapes, last: o.r.time.length - 1 } }
+  /** The end of an arm, worked out as the drawing should place it, from the middle of the box along the box's axes. */
+  const tip = (f: 'caught' | 'jammed', arm: number, k: number) => {
+    const { shapes: [{ arms, bends }, { middle }], scene } = caught(f)
+    const a = arms[arm]!
+    const first = arms.slice(0, arm).reduce((n, x) => n + x.links.length, 0)
+    const at = new Vector3(a.forward, a.outward, 0)
+    let bent = 0
+    a.links.forEach((long, i) => { bent += (bends[k]![first + i]! * Math.PI) / 180; at.add(new Vector3(Math.cos(bent), Math.sin(bent), 0).multiplyScalar(long)) })
+    at.applyAxisAngle(new Vector3(1, 0, 0), (a.around * Math.PI) / 180).applyQuaternion(scene.craft[0]!.turn(k)).add(new Vector3(...scene.craft[0]!.path[k]!))
+    return at.applyQuaternion(scene.craft[1]!.turn(k).invert()).sub(new Vector3(...middle))
+  }
+  it('draws both from their models, and says what is planned and what is invented', () => {
+    const { scene, shapes, d } = caught()
+    expect(scene.craft.map((c) => [c.label, c.tag])).toEqual([['ClearSpace-1', 'Planned, Not Flown'], ['PROBA-1', 'Tumble Invented']])
+    expect(scene.craft[0]!.tagNote).toMatch(/2030.*chosen/)
+    expect(scene.craft[1]!.tagNote).toMatch(/not published.*chosen.*guess/)
+    expect([scene.up, scene.site?.name]).toEqual([-1, 'earth_orbit'])
+    expect(shapes[0].jets).toEqual(d.scenario.chaser.thrusters.layout)
+    expect(shapes[0].firing).toEqual(d.telemetry.thruster_share)
+    expect(shapes[0].arms.map((a) => [a.name, a.around, a.links.length])).toEqual([['capture', 0, 3], ['capture', 180, 3], ['blocker', 90, 1], ['blocker', 270, 1]])
+    delete d.scenario.chaser.visual
+    delete d.scenario.target.visual
+    expect(sceneOf(parseRecord(JSON.stringify(d)))!.craft.map((c) => [c.label, c.tag])).toEqual([['Chaser', 'Size Not Recorded'], ['Target', 'Size Not Recorded']])
+  })
+  it("draws the box's near face as far from the deck as the recorded gap, and as far off to the side", () => {
+    const { d, shapes, last, scene } = caught()
+    const half = d.scenario.target.size_m[0] / 2
+    for (const k of [40, Math.floor(last / 2), last]) {
+      const middle = world('caught', 1, k, shapes[1].middle).sub(new Vector3(...scene.craft[0]!.path[k]!)).applyQuaternion(scene.craft[0]!.turn(k).invert())
+      expect(middle.x - half - d.scenario.chaser.deck_m).toBeCloseTo(d.telemetry.gap_m[k], 5)
+      expect(Math.hypot(middle.y, middle.z)).toBeCloseTo(d.telemetry.lateral_m[k], 5)
+    }
+  })
+  it('closes the arms round the box: beside it at first, and both tips behind its far face at the end', () => {
+    const { d, last, r } = caught()
+    const [x, y] = d.scenario.target.size_m.map((v: number) => v / 2)
+    const triggered = r.time.findIndex((t) => t >= d.results.enclosing_starts_s)
+    for (const arm of [0, 1]) {
+      const [before, after] = [tip('caught', arm, triggered), tip('caught', arm, last)]
+      expect(Math.hypot(before.y, before.z)).toBeGreaterThan(y)
+      expect(after.x).toBeLessThan(-x)
+      expect(after.x).toBeGreaterThan(-x - 0.1)
+      expect(Math.hypot(after.y, after.z)).toBeLessThan(y)
+    }
+    const jammed = caught('jammed')
+    expect(Math.max(...[0, 1].map((arm) => tip('jammed', arm, jammed.last).x))).toBeGreaterThan(-x)
+  })
+  it('marks the cage, the first touch and the hold, and no hold for the one that jams', () => {
+    const labels = (f: 'caught' | 'jammed') => events(open(f).r).map((e) => e.label)
+    expect(labels('caught')).toEqual(expect.arrayContaining(['Captured', 'Meeting', 'Closing In', 'Enclosing', 'Caged', 'First Contact', 'Gripping', 'Held', 'Stopping', 'Steadying']))
+    expect(labels('jammed')).toEqual(expect.arrayContaining(['Held Askew', 'Caged', 'First Contact']))
+    expect(labels('jammed')).not.toContain('Held')
+    const { d, r } = caught()
+    const caged = events(r).find((e) => e.label === 'Caged')!
+    expect(caged.time).toBeGreaterThanOrEqual(d.results.caged_s)
+    expect(caged.time - d.results.caged_s).toBeLessThan(0.11)
+  })
+  it('shows the limits that hold throughout', () => {
+    const { by, d } = caught()
+    expect(['arm_load_n', 'pair_error_deg'].map((k) => by(k).limits)).toEqual([[{ label: 'Max', value: d.scenario.gates.peak_load_n }], [{ label: 'Max', value: d.scenario.gates.pair_attitude_deg }]])
+    // These are judged only when the arms start to close, and the target drifts further afterwards.
+    expect(['lateral_m', 'lateral_m_s', 'misaligned_deg', 'mismatch_deg_s'].map((k) => by(k).limits)).toEqual([undefined, undefined, undefined, undefined])
+    expect(by('arm_deg').parts[3]).toBe('Capture 2 Shoulder')
+    expect(by('closing_m_s').limits).toBeUndefined()
   })
 })
