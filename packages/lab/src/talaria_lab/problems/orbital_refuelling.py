@@ -25,6 +25,7 @@ from ..proximity import AttitudeHold, Flight, Pilot, TargetHold
 from ..record import Problem, Record, ScenarioBase
 from ..tanks import FACING, STAGES, StackFlight, StackOrders, StackPilot, Tanker, joined
 from ..thrusters import Allocator
+from ..turning import cross, matrix
 from ..verification import Check
 from .docking import (
     CONTACT_TIME_S,
@@ -296,13 +297,15 @@ class _Books:
             way = [self._f.at(f"chaser_{kind}"), *map(self._f.site, valve.through)]
             way.append(self._f.at(f"target_{kind}"))
             p = p + w * (way[-1] - way[0])
-            turning = turning + w * np.cross(way[:-1], way[1:]).sum(axis=0)
-        return p, np.asarray(turning - np.cross(self._point, p))
+            for one, next_one in zip(way, way[1:], strict=False):
+                turning = turning + w * cross(one, next_one)
+        return p, np.asarray(turning - cross(self._point, p))
 
     def _acting(self) -> tuple[Vector, Vector]:
-        pushes, places, twists = map(np.array, zip(*self._f.outside(), strict=True))
-        torques = np.cross(places - self._point, pushes) + twists
-        return pushes.sum(axis=0), torques.sum(axis=0)
+        force, torque = np.zeros(3), np.zeros(3)
+        for push, place, twist in self._f.outside():
+            force, torque = force + push, torque + cross(place - self._point, push) + twist
+        return force, torque
 
     def open(self) -> None:
         """Begin an interval over which the thrusters do not change."""
@@ -420,7 +423,7 @@ class _Flown:
     def site(self, name: str) -> Vector:
         body, arm = self._sites[name]
         state = self.chaser if body == "chaser" else self.target
-        return np.asarray(state.position_m - self._origin[0] + _attitude(state).apply(arm))
+        return np.asarray(state.position_m - self._origin[0] + matrix(state.quaternion) @ arm)
 
     def _state(self, body: str) -> RigidTruth:
         b = self.scene.body(body)
@@ -439,14 +442,14 @@ class _Flown:
         self.stroke_m = self.scene.joint("stroke")
 
     def port(self) -> RigidTruth:
-        """The target's docking plane, as a body whose x points the way the chaser flies."""
+        """The target's docking plane, as a body whose x points the way the chaser flies: `FACING`,
+        half a turn about z."""
         t, arm = self.target, np.array([self.s.ship.port_m, 0.0, 0.0])
-        turn = _attitude(t)
-        swept = turn.apply(np.cross(t.omega_rad_s, arm))
+        axes, (w, x, y, z), (p, q, r) = matrix(t.quaternion), t.quaternion, t.omega_rad_s
+        swept = axes @ cross(t.omega_rad_s, arm)
         return RigidTruth(
-            t.time_ns, t.position_m + turn.apply(arm), t.velocity_m_s + swept,
-            (turn * FACING).as_quat(scalar_first=True), FACING.inv().apply(t.omega_rad_s),
-            t.mass_kg, ICRF,
+            t.time_ns, t.position_m + axes @ arm, t.velocity_m_s + swept,
+            np.array([-z, y, -x, w]), np.array([-p, -q, r]), t.mass_kg, ICRF,
         )  # fmt: skip
 
     def seen(self) -> Relative:
@@ -457,7 +460,7 @@ class _Flown:
         """The chaser among the target's LVLH axes, then how each is turned from them."""
         axes, turning = lvlh(self.target.position_m, self.target.velocity_m_s)
         apart = self.chaser.position_m - self.target.position_m
-        v = self.chaser.velocity_m_s - self.target.velocity_m_s - np.cross(turning, apart)
+        v = self.chaser.velocity_m_s - self.target.velocity_m_s - cross(turning, apart)
         to = Rotation.from_matrix(axes)
         return axes @ apart, axes @ v, to * _attitude(self.chaser), to * _attitude(self.target)
 
@@ -481,9 +484,9 @@ class _Flown:
         here = origin / np.linalg.norm(origin) ** 3
         none, out = np.zeros(3), []
         rates = self._burning_kg_s()
-        chaser, target = _attitude(self.chaser), _attitude(self.target)
+        chaser, target = matrix(self.chaser.quaternion), matrix(self.target.quaternion)
         parts = [
-            (self._hull[0], self.chaser.position_m - origin + chaser.apply(self._hull[1])),
+            (self._hull[0], self.chaser.position_m - origin + chaser @ self._hull[1]),
             (s.mechanism.mass_kg, self.at("probes")),
             (s.ship.dry_mass_kg, self.target.position_m - origin),
         ]
@@ -493,18 +496,17 @@ class _Flown:
                 at = np.array(liquid.position_m)
                 parts.append((kg, at))
                 if rate := rates[f"{name}_{kind}"]:
-                    turn = Rotation.from_quat(liquid.quaternion, scalar_first=True)
                     # The model keeps the shape that a layer had at the start.
                     first = self.start_kg[f"{name}_{kind}"]
-                    spin = turn.apply(tank.turning(first) / first * liquid.omega_rad_s)
+                    spin = matrix(liquid.quaternion) @ (
+                        tank.turning(first) / first * liquid.omega_rad_s
+                    )
                     out.append((-rate * np.array(liquid.velocity_m_s), at, -rate * spin))
-            turn, state = (chaser, self.chaser) if k == 0 else (target, self.target)
+            axes, state = (chaser, self.chaser) if k == 0 else (target, self.target)
             on = self._on[k * self._n : (k + 1) * self._n]
             if on.any():
                 wrench = self._wrenches @ on
-                out.append(
-                    (turn.apply(wrench[:3]), state.position_m - origin, turn.apply(wrench[3:]))
-                )
+                out.append((axes @ wrench[:3], state.position_m - origin, axes @ wrench[3:]))
         for mass, at in parts:
             r = origin + at
             pull = mass * mu * (here - r / float(np.linalg.norm(r)) ** 3)

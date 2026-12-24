@@ -5,6 +5,7 @@ import math
 import numpy as np
 import pytest
 from conftest import document as case
+from conftest import fly_once
 from pydantic import ValidationError
 from scipy.spatial.transform import Rotation
 from talaria_basilisk import RigidCraft, Scene
@@ -24,6 +25,11 @@ def scenario(**changes):
 
 def failed(record):
     return [c.name for c in record.checks if not c.passed]
+
+
+@pytest.fixture(autouse=True)
+def _once(request, monkeypatch):
+    fly_once(request, monkeypatch, od._Flown)
 
 
 @pytest.fixture(scope="module")
@@ -270,6 +276,7 @@ def test_a_ring_too_weak_for_its_load_and_reach_is_caught():
     assert failed(solve(document(mechanism={"peak_load_n": 300}))) == ["ring: peak load"]
 
 
+@pytest.mark.half_step
 def test_steps_too_long_for_the_ring_are_caught(monkeypatch):
     """The second flight is meant to show the first one's steps were short enough."""
     honest = od._Flown

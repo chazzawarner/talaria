@@ -23,6 +23,7 @@ from ..control import ideal_rigid_navigation
 from ..flip_flight import FLIP, SHUT_DOWN, Computer, Flight, Known, Orders
 from ..gimbal import Cluster, Nozzles
 from ..record import Problem, Record, ScenarioBase
+from ..turning import cross, matrix
 from ..verification import Check
 
 Vector = NDArray[np.float64]
@@ -302,10 +303,10 @@ class _Catch:
         """The undersides of the pins, one a row, and the middle's velocity, in the arms' axes."""
         pins, com = self.s.ship.pins, self.s.ship.centre_of_mass_m
         out = (pins.inner_m + pins.outer_m) / 2
-        body = Rotation.from_quat(truth.quaternion, scalar_first=True)
+        body = matrix(truth.quaternion)
         at = np.array([[0, side * out, pins.height_m - com] for side in (1, -1)])
-        where = truth.position_m + body.apply(at) - self.s.tower.middle_m
-        spin = body.apply(np.cross(truth.omega_rad_s, [0, 0, pins.height_m - com]))
+        where = truth.position_m + at @ body.T - self.s.tower.middle_m
+        spin = body @ cross(truth.omega_rad_s, [0.0, 0.0, pins.height_m - com])
         return where @ self.axes.T, self.axes @ (truth.velocity_m_s + spin)
 
     def _over_rails(self, pins: Vector) -> list[bool]:
@@ -330,7 +331,7 @@ class _Catch:
 
     @staticmethod
     def _nose(truth: RigidTruth) -> Vector:
-        return np.asarray(Rotation.from_quat(truth.quaternion, scalar_first=True).apply(UP))
+        return matrix(truth.quaternion)[:, 2]
 
     def _ask(self, truth: RigidTruth) -> Orders:
         if self._repeat is None:
@@ -411,13 +412,13 @@ class _Catch:
 
     def _pushed(self, truth: RigidTruth, engines_n: Vector) -> Vector:
         """The acceleration that engines, our own sum of the air's push, and gravity give."""
-        body = Rotation.from_quat(truth.quaternion, scalar_first=True)
+        body = matrix(truth.quaternion)
         force = engines_n + self._own_air(truth, body)
-        return np.asarray(body.apply(force) / truth.mass_kg - self.s.gravity_m_s2 * UP)
+        return np.asarray(body @ force / truth.mass_kg - self.s.gravity_m_s2 * UP)
 
-    def _own_air(self, truth: RigidTruth, body: Rotation) -> Vector:
+    def _own_air(self, truth: RigidTruth, body: Vector) -> Vector:
         air = self.air
-        through = body.inv().apply(truth.velocity_m_s - np.array(air.wind_m_s))
+        through = (truth.velocity_m_s - np.array(air.wind_m_s)) @ body
         density = air.density(float(truth.position_m[2]))
         return self.surfaces.load(density, through, truth.omega_rad_s, self.folds.tolist())[0]
 

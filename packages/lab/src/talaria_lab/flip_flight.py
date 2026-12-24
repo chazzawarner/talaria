@@ -23,6 +23,7 @@ from talaria_dsouza import Arrival, acceleration
 from .air import Air, Shape, Surfaces
 from .config import NonNegative, Positive, Vec3
 from .gimbal import Cluster, point
+from .turning import cross
 
 Vector = NDArray[np.float64]
 UP = np.array([0.0, 0.0, 1.0])
@@ -192,7 +193,7 @@ class Computer:
             ahead, nose = self._still_m, self._last_nose
         body = Rotation.from_quat(nav.quaternion, scalar_first=True)
         point = nav.position_m + ahead * body.apply(UP)
-        moving = nav.velocity_m_s + body.apply(np.cross(nav.omega_rad_s, ahead * UP))
+        moving = nav.velocity_m_s + body.apply(cross(nav.omega_rad_s, ahead * UP))
         up_to_pins = (k.pins_m - k.centre_of_mass_m - ahead) * nose
         return self.axes @ (point - k.arms_m) + up_to_pins, self.axes @ moving
 
@@ -280,9 +281,9 @@ class Computer:
     def _facing(self, nose: Vector) -> Rotation:
         """Nose along `nose`, and the belly as nearly as may be away from the tower."""
         z = nose / np.linalg.norm(nose)
-        y = np.cross(z, self.axes[0])
+        y = cross(z, self.axes[0])
         y /= np.linalg.norm(y)
-        return Rotation.from_matrix(np.array([np.cross(y, z), y, z]).T)
+        return Rotation.from_matrix(np.array([cross(y, z), y, z]).T)
 
     def _pitched(self, angle: float, bank: float = 0.0) -> Rotation:
         """Belly down with the nose along the arms at 0, upright at a quarter turn, then rolled
@@ -290,7 +291,7 @@ class Computer:
         along, _, up = self.axes
         z = math.cos(angle) * along + math.sin(angle) * up
         x = math.sin(angle) * along - math.cos(angle) * up
-        level = Rotation.from_matrix(np.array([x, np.cross(z, x), z]).T)
+        level = Rotation.from_matrix(np.array([x, cross(z, x), z]).T)
         return Rotation.from_rotvec(bank * along) * level
 
     # What it does
@@ -425,7 +426,7 @@ class Computer:
         omega = nav.omega_rad_s
         each = np.array([w, w, min(w, self._c.roll_bandwidth_rad_s)])
         wanted = each**2 * error + 2 * each * (ahead[0] - omega) + ahead[1]
-        return np.asarray(inertia * wanted + np.cross(omega, inertia * omega))
+        return np.asarray(inertia * wanted + cross(omega, inertia * omega))
 
     @property
     def summary(self) -> dict[str, Any]:

@@ -6,7 +6,7 @@ import math
 import numpy as np
 import pytest
 import yaml
-from conftest import ROOT, document
+from conftest import ROOT, document, fly_once
 from pydantic import ValidationError
 from scipy.optimize import lsq_linear
 from scipy.spatial.transform import Rotation
@@ -22,6 +22,11 @@ from talaria_lab.problems import tower_catch as tc
 
 def case(**changes):
     return document("tower_catch", **changes)
+
+
+@pytest.fixture(autouse=True)
+def _once(request, monkeypatch):
+    fly_once(request, monkeypatch, tc._Catch)
 
 
 @pytest.fixture(scope="module")
@@ -526,6 +531,7 @@ def test_basilisk_feeling_another_air_is_caught(monkeypatch):
     assert not check(solve(case()), "air: Basilisk's").passed
 
 
+@pytest.mark.half_step
 def test_an_answer_that_depends_on_the_step_is_caught(monkeypatch):
     class Coarse(tc._Catch):
         def __init__(self, s, finer=1, repeat=None):

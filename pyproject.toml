@@ -35,8 +35,11 @@ oracles = ["gfold==0.3.2", "casadi==3.8.2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q -n 6 -m 'not example'"
-markers = ["example: flies a whole scenario or repeats a benchmark; run nightly with -m example"]
+addopts = "-q -n 6 --dist loadgroup -m 'not example'"
+markers = [
+    "example: flies a whole scenario or repeats a benchmark; run nightly with -m example",
+    "half_step: is about the second flight, at half the step, which the tests of other faults leave out",
+]
 
 [tool.coverage.run]
 core = "sysmon" # a quarter less processor time than the default

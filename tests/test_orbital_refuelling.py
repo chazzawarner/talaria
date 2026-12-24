@@ -5,6 +5,7 @@ import math
 import numpy as np
 import pytest
 from conftest import document as case
+from conftest import fly_once
 from pydantic import ValidationError
 from scipy.spatial.transform import Rotation
 from talaria_basilisk import Scene
@@ -38,6 +39,11 @@ def arrays(record):
 
 def turns(log, ship):
     return Rotation.from_quat(log[f"{ship}_quaternion"], scalar_first=True)
+
+
+@pytest.fixture(autouse=True)
+def _once(request, monkeypatch):
+    fly_once(request, monkeypatch, ref._Flown)
 
 
 @pytest.fixture(scope="module")
@@ -450,6 +456,7 @@ def test_loads_and_reach_beyond_the_mechanism_are_caught():
     assert "probes: peak stroke" in failed(solve(document(mechanism={"travel_m": 0.03})))
 
 
+@pytest.mark.half_step
 def test_steps_too_long_are_caught(monkeypatch):
     honest = ref._Flown
 

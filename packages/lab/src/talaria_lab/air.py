@@ -13,6 +13,7 @@ from __future__ import annotations
 import math
 from collections.abc import Sequence
 from dataclasses import dataclass
+from functools import cached_property
 from typing import Annotated, Any
 
 import numpy as np
@@ -20,6 +21,7 @@ from numpy.typing import NDArray
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import NonNegative, Positive, Vec3
+from .turning import cross
 
 Vector = NDArray[np.float64]
 SLICES = 40
@@ -82,6 +84,16 @@ class Plate:
     normal: Vector
     drag_area_m2: float
 
+    # What turning about the axis needs of each: the axis crossed with it, and its part along that.
+
+    @cached_property
+    def arm_turning(self) -> tuple[Vector, Vector]:
+        return cross(self.axis, self.arm), float(self.axis @ self.arm) * self.axis
+
+    @cached_property
+    def normal_turning(self) -> tuple[Vector, Vector]:
+        return cross(self.axis, self.normal), float(self.axis @ self.normal) * self.axis
+
 
 def _unit(v: Sequence[float]) -> Vector:
     out = np.array(v, float)
@@ -141,16 +153,15 @@ class Surfaces:
         for k, (p, angle) in enumerate(zip(self.plates, folds_rad, strict=True)):
             c, s = math.cos(angle), math.sin(angle)
 
-            def turned(a: Vector, p: Plate = p, c: float = c, s: float = s) -> Vector:
-                # Rodrigues.
-                return np.asarray(
-                    c * a + s * np.cross(p.axis, a) + (1 - c) * float(p.axis @ a) * p.axis
-                )
-
-            at, normal = p.hinge + turned(p.arm), turned(p.normal)
-            u = v + np.cross(w, at)
+            # Rodrigues, for the arm and the normal.
+            arm, normal = (
+                c * a + s * across + (1 - c) * along
+                for a, across, along in ((p.arm, *p.arm_turning), (p.normal, *p.normal_turning))
+            )
+            at = p.hinge + arm
+            u = v + cross(w, at)
             forces[k] = -half * p.drag_area_m2 * np.linalg.norm(u) * float(u @ normal) * normal
-            torques[k] = np.cross(at, forces[k])
+            torques[k] = cross(at, forces[k])
         return forces, torques
 
     def load(
