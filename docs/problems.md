@@ -13,6 +13,7 @@ not produce.
 | 6 | **Landing on the Moon.** Blue Ghost Mission 1, from 20 km to rest on crushed legs | Real flight, pulsed engines, phases, a turning Moon | NASA's altimeter curve and Firefly's published times | Done |
 | 7 | **Docking with the station.** Crew Dragon Demo-2, from 400 m below to hooks closed | Contact in orbit, control through pulsed thrusters in any layout, a ring that is drawn in | Ranges read from NASA's video, the docking standard's limits | Done |
 | 8 | **Caught by a tower.** Starship flight 15, from a belly-first fall to rest on the arms | Air on a body with flaps, engines that swivel and go out in turn, a flip | Altitudes and engine changes read from SpaceX's webcast, a published flow solution | Done |
+| 9 | **Filling a Starship in orbit.** One meets another, docks, settles and moves 100 t across | Liquid that moves in and between craft, two craft flown as one | None has flown. Euler's turbine equation, Centaur's settling times, loosely | Done |
 
 **Why this order.** Touchdown brings in contact, which docking reuses. Both make the simulator trusted
 before new guidance is judged in it. Rendezvous comes last because it adds least. The owner
@@ -47,3 +48,6 @@ records do not change.
 8. **Caught by a tower:** comes to rest on the arms inside every gate; altitude within 20 m rms of the webcast's and
    the burn within 1 s; the air near broadside within 12% of a flow solver's. **Met**, partly by construction, and
    only in still air; see [Starship](starship.md).
+9. **Filling a Starship:** docks, settles before any valve opens, moves the planned amount within 0.5%, holds its
+   attitude within 5°, and accounts for every newton-second, the moving liquid's included. **Met**, with nothing real to compare
+   with; see [Starship refuelling](starship-refuelling.md).

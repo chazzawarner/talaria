@@ -373,6 +373,40 @@ a tower that is not where it is believed to be, and arms too soft or too stiff.
 **Found on the way.** The planted twist passed at first: the check took the arms' direction from the flight software's
 belief, not from the tower.
 
+## Filling a Starship in orbit
+
+`starship_refuelling`, Basilisk over MuJoCo in a scene that falls round the Earth. 29 of 29 checks pass. No such flight has been
+made, so the last column holds limits, not real values.
+
+| | Flown | Limit |
+|---|---|---|
+| Contact | 1,025 s, 0.050 m/s, 1.2 mm to one side | 0.02 to 0.10 m/s, 0.2 m |
+| Peak load on probes, and on locks | 5.5 kN, 7.3 kN | 20 kN |
+| Moved | 100,000 kg from 1,325 to 2,335 s | within 0.5% |
+| Outlets uncovered while valves are open | 0 s | 0 s |
+| Worst attitude error while joined | 0.74° | 5° |
+| Propellant used | 8,123 kg: 1,166 to settle, 6,488 while it flows | |
+| Mass not accounted for | 1e-8 kg | 1e-3 kg |
+| Momentum not accounted for | 0.09 N s | 5.6 N s |
+| Angular momentum not accounted for | 7.2 N m s | 27 N m s |
+| At half the step: contact, final attitude | 2.5 ms, 0.004° | 50 ms, 0.5° |
+
+[Starship refuelling](starship-refuelling.md) has the cost of other pushes and flows.
+
+**Meant to fail:** `starship_refuelling_unsettled` pushes at 8e-5 g for 10 s. An outlet is uncovered for 61 s with its valve open,
+and 5.2 t too little arrives.
+
+**Independent checks.** Mass, momentum and angular momentum are summed apart from the simulation in every run, with what the
+moving liquid carries. The pipe's push matches Euler's turbine equation within 0.2%. Propellant used matches the rocket equation within
+2%, and the time for the climb to settle the tanker matches free fall within 5%.
+
+**Planted bugs caught:** propellant lost on the way, a push and a turn from nowhere, sums that leave out what the moving liquid carries,
+a lock that gives, valves that never open, a pilot blind to the moving centre, steps too long, latches that forget their grip. Each of the 28 recorded signals was set to zero in turn, and a
+test failed each time.
+
+**Found on the way.** Docked ships jumped when one burned propellant: MuJoCo resets a latch's grip when a mass changes. No earlier
+scenario ran long enough after docking to show it.
+
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 
 | Intervals | 50 | 100 | 200 | 400 | 800 |

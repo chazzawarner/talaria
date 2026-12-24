@@ -30,6 +30,9 @@ position is in `ICRF`. Each craft's body axes have x out of its docking port, an
 Contact is computed among axes that fall round the planet with the station's starting state but do not turn. They
 are used only inside the run and are never recorded.
 
+**Filling a Starship** does the same, about the receiving ship's dry centre of mass as it flies on. Each ship's body axes start at its
+dry centre of mass, with x out of the back, where it docks, and z out of the nose. Heights of liquid are measured from the skirt.
+
 **`moon_site_enu`** is flat: far from the site its x runs above the curved ground. Velocities are those
 seen from the turning Moon. Its nearest registered frame is `SEZ_ROTATING`, with S = -y, E = x, Z = z. To
 reach `ICRF`, the run takes the Moon's pole as ICRF's Z axis, and the site's meridian as X when the run

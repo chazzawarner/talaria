@@ -85,6 +85,14 @@ Smaller decisions, all 2026-12-23:
 | Tower arms wait, with springs and no controller | The brief's choice. The real ones close at the end |
 | Starbase's light is that of the aerial photograph | The tower's shadow is in the image. Any other sun would give it two |
 | The app draws an Earth, with invented light | Under the real sun, which was low, little could be seen |
+| Tanks and pipes are our own Basilisk models (`cpp/plumbing.h`) | By the rules in [ADR 11](adr/0011-basilisk-boundary.md). Its `FuelTank`, `LinearSpringMassDamper` and `SphericalPendulum` attach only to its single-hub `Spacecraft`, not to a MuJoCo scene, where all it can do is change a mass |
+| Liquid is a flat layer sliding along its tank, not a pendulum | The question is whether it is at the outlet. A pendulum assumes it is settled already |
+| `Tanks` moves a joint's stops, and returns no push | The layer must rest where one of its present mass would. It strains ADR 11, which speaks only of forces: [where](starship-refuelling.md#where-talaria-falls-short) |
+| Each scene puts its latches' grip back every step (`Grips`) | MuJoCo resets it whenever a mass changes, so docked craft that burned propellant jumped to where the model had them at first |
+| Ships dock back to back with the tanker below | As in SpaceX's animation |
+| Both ships fire to settle, sharing the push so that the joint carries little | One alone pushes off the pair's centre and loads the locks |
+| The load between ships is averaged over each row | Thrusters pulse, so one instant says little about it |
+| The scenario meant to fail starts 10 m out | From 100 m the climb settles the tanker's liquid by itself, and it passed |
 
 ## Mistakes worth remembering
 
@@ -135,3 +143,9 @@ Smaller decisions, all 2026-12-23:
 - Asked to rest quietly, a ship standing still failed. The push on the arms at one instant flickers by 2% as MuJoCo's points of
   contact come and go under a flat pin. It had passed before by the luck of its last sample. Rest is now read from the arms'
   springs, which hold the weight to 0.002%.
+- Two docked ships jumped apart as soon as one burned propellant. MuJoCo works out a weld's grip again whenever a mass changes, from
+  where the model had its bodies at first. Every earlier docking ended before that could show.
+- The load on the probes had its sign wrong, and one design had been changed because of it. MuJoCo orders a contact's two shapes by
+  kind, not by the order they are named. Check a sign against a push whose direction is known.
+- A scenario meant to fail, for want of settling, passed. The climb had settled the liquid already. A surprise in the direction you
+  want least is still worth an hour: it became a result.

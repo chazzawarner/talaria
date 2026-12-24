@@ -62,7 +62,8 @@ None of these opens a window.
   lander. Every moving part follows the record. Exhaust, dust, stones and fine ground are invented, and the
   legend says so. Another site gets no ground.
 - **Over the Earth,** `Earth.tsx` draws a craft in orbit with NASA's image below, and `Dragon.tsx` has Crew Dragon and
-  the station. The ring, its struts and each thruster follow the record. `Plume.tsx` and `Sky.tsx` serve both places.
+  the station. The ring, its struts and each thruster follow the record. `StarshipInOrbit.tsx` has two Starships, one filling the
+  other, with the liquid in each tank drawn over the hull. `Plume.tsx` and `Sky.tsx` serve both places.
 - **Auto speed shows rows at a steady rate,** so a run slows down where it was recorded more finely. It is the
   default only for a long run with such parts.
 - **Axes keep their frame's names.** East, North and Up only in `mars_local_enu` and `moon_site_enu`, and never for a turn or

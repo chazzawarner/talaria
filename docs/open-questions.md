@@ -94,3 +94,12 @@
 40. How do the real arms hold a ship still? Ours rocks on its pins by 3°, and is within 1° after 15 s.
 41. How wrong is the air in mid-flip? Lift there is 25 to 45% below the one flow solution we have.
 42. Which way does the pattern of engines face, belly or back? It sets how far the ship leans on its last one.
+
+**Filling a Starship in orbit**
+
+43. How will a real transfer compare? None has flown. When one does, its flow, push and time to settle test this.
+44. How hard do 100 to 1,500 t of sideways slosh shake two joined ships? Nothing here says.
+45. Where are Starship's thrusters, how strong are they, and what is their specific impulse? Settling's cost goes as one over it.
+46. How can a 100 t depot settle at 1e-4 g on 100 lb of gas an hour, as published? It implies a specific impulse near 790 s.
+47. How stiff are the probes, and what load can they take? Everything about them but their number and place is chosen.
+48. Should [ADR 11](adr/0011-basilisk-boundary.md) allow a model of ours to move a joint's stops, or restore MuJoCo's own data?

@@ -55,6 +55,7 @@ Each is checked against something we did not produce:
 | [Landing on the Moon](docs/blue-ghost.md) | Blue Ghost Mission 1's real altimeter from 48 m down, 0.22 m rms, partly by construction |
 | [Docking with the station](docs/crew-dragon.md) | Ranges read from NASA's video of Crew Dragon Demo-2, mostly by construction, and the docking standard's limits |
 | [Caught by a tower](docs/starship.md) | Altitudes and engine changes read from SpaceX's webcast of Starship flight 15, 13 m rms, partly by construction |
+| [Filling a Starship in orbit](docs/starship-refuelling.md) | No flight: none has done it yet. Conservation of mass and momentum, Euler's turbine equation, and settling times seen on Centaur, loosely |
 
 [Results](docs/test-results.md) has the numbers and their caveats. Some of the 2018 paper's inputs are not
 printed and had to be inferred, so part of that match is by construction.
