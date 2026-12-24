@@ -48,7 +48,7 @@ def ideal_rigid_navigation(truth: RigidTruth) -> RigidNavigation:
 
 
 def lvlh(position_m: Vector, velocity_m_s: Vector) -> tuple[Vector, Vector]:
-    """LVLH_ROTATING at a craft in orbit: its axes, one a row, and how fast they turn (planet's axes)."""
+    """LVLH_ROTATING at a craft in orbit: its axes, one a row, and their turn rate, in ICRF."""
     r, v = position_m, velocity_m_s
     momentum = np.cross(r, v)
     down, across = -r / np.linalg.norm(r), -momentum / np.linalg.norm(momentum)

@@ -19,6 +19,7 @@ MEANT_TO_FAIL = {
     "mars_descent_infeasible": "guidance_failed",
     "mars_touchdown_tips_over": "tipped_over",
     "docking_too_fast": "not_captured",
+    "crew_dragon_off_centre": "not_captured",
 }
 NAMES = sorted(p.stem for p in SCENARIOS.glob("*.yaml"))
 

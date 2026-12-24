@@ -1,8 +1,8 @@
-"""Flight software for the last few hundred metres to another craft in orbit: hold, cross, close, meet.
+"""Flight software for the last few hundred metres to another craft in orbit: hold, cross, meet.
 
-It sees only navigation and a switch in the docking ring. All its references are for the chaser's centre
-of mass in the target's LVLH_ROTATING. Between two holds it either coasts across, on the linear equations
-of relative motion, or flies a straight line at a set speed.
+It sees only navigation and a switch in the docking ring. All its references are for the chaser's
+centre of mass in the target's LVLH_ROTATING. Between two holds it either coasts across, on the
+linear equations of relative motion, or flies a straight line at a set speed.
 """
 
 from __future__ import annotations
@@ -30,8 +30,8 @@ class _Model(BaseModel):
 
 
 class Phase(_Model):
-    """`to_m` is where the chaser's docking ring should get to, from the target's port and along the
-    target's axes. A hold keeps it there; its `to_m` is where the phase before should have ended."""
+    """`to_m` is where the chaser's docking plane should get to, from the target's port and along
+    the target's axes. A hold keeps it there: that is where the phase before should have ended."""
 
     name: Annotated[str, Field(pattern=r"^[a-z_0-9]+$")]
     kind: Literal["hold", "transfer", "straight"]
@@ -77,7 +77,7 @@ class AttitudeHold(_Model):
 
 
 def tide(r: Vector, v: Vector, n: float) -> Vector:
-    """What a craft in LVLH_ROTATING feels with its engines off, to first order: Hill's equations."""
+    """The acceleration a drifting craft shows in LVLH_ROTATING, to first order."""
     x, y, z = 2 * n * v[2], -(n**2) * r[1], 3 * n**2 * r[2] - 2 * n * v[0]
     return np.array([x, y, z])
 
@@ -132,8 +132,9 @@ class Pilot:
         port_m: Vector,
         mu_m3_s2: float,
     ):
-        """`face_m`: from the chaser's centre of mass forward to its ring. `port_m`: from the target's
-        centre of mass to its port, along the target's axes."""
+        """`face_m`: from the chaser's centre of mass forward to its docking plane. `port_m`: from
+        the target's centre of mass to its own, along the target's axes. The target's port faces
+        its +x, and docked, the two craft's z axes agree."""
         self._config, self._inertia, self._mu = config, inertia, mu_m3_s2
         self._face, self._port = face_m, port_m + [0.0, *config.aim_error_m]
         self._window_s = thrusters.window_ms / 1000
@@ -150,8 +151,13 @@ class Pilot:
     def phase(self) -> int:
         return max(self._index, 0)
 
+    def begin(self, turn: Rotation) -> tuple[Vector, Rotation]:
+        """Where the first hold is, and which way to face there, among the target's LVLH axes."""
+        at = self._place(0, turn)
+        return at, self._facing(at, turn)[0]
+
     def _place(self, k: int, turn: Rotation) -> Vector:
-        """Where the centre of mass is when the ring is where phase `k` ends."""
+        """Where the centre of mass is when the docking plane is where phase `k` ends."""
         to = np.array(self._config.phases[k].to_m, dtype=float)
         ring = turn.apply(self._port + to)
         back = turn.apply(self._port) - ring
@@ -231,6 +237,16 @@ class Pilot:
             impulse, self._window_s * self._torque(own, body, ref, turn, axes, turning)
         )
 
+    def _facing(self, at: Vector, turn: Rotation) -> tuple[Rotation, Vector]:
+        """The attitude with the nose at the port, and the way there."""
+        ahead = turn.apply(self._port) - at
+        docked = turn * Rotation.from_euler("z", 180, degrees=True)
+        nose, u = turn.apply([-1.0, 0.0, 0.0]), ahead / np.linalg.norm(ahead)
+        axis = np.cross(nose, u)
+        s = float(np.linalg.norm(axis))
+        lean = axis / s * math.atan2(s, float(nose @ u)) if s > 1e-12 else np.zeros(3)
+        return Rotation.from_rotvec(lean) * docked, ahead
+
     def _torque(
         self,
         own: RigidNavigation,
@@ -240,17 +256,12 @@ class Pilot:
         axes: Vector,
         turning: Vector,
     ) -> Vector:
-        """Towards pointing the ring at the port, turned from the target's axes no more than it must be."""
-        ahead = turn.apply(self._port) - ref.position_m
+        """Towards pointing the nose at the port, by the least turn from how it will dock."""
+        face, ahead = self._facing(ref.position_m, turn)
         far = float(np.linalg.norm(ahead))
-        u, facing = ahead / far, turn.apply([-1.0, 0.0, 0.0])
-        docked = turn * Rotation.from_euler("z", 180, degrees=True)
-        axis = np.cross(facing, u)
-        s = float(np.linalg.norm(axis))
-        lean = axis / s * math.atan2(s, float(facing @ u)) if s > 1e-12 else np.zeros(3)
-        wanted = Rotation.from_matrix(axes.T) * Rotation.from_rotvec(lean) * docked
+        wanted = Rotation.from_matrix(axes.T) * face
         # The line to the port swings as the craft moves across it.
-        swing = -np.cross(u, ref.velocity_m_s) / far
+        swing = -np.cross(ahead, ref.velocity_m_s) / far**2
         rate = body.inv().apply(turning + axes.T @ swing)
         error = (body.inv() * wanted).as_rotvec()
         w, spin = self._config.attitude_bandwidth_rad_s, own.omega_rad_s

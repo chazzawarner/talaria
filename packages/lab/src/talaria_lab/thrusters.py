@@ -1,8 +1,8 @@
 """Fixed thrusters that are fully on or off, pointing any way: which to fire, and for how long.
 
-For any craft steered by pulses. It is told the push and turn wanted over the next window and answers in
-whole ticks. Burning the least propellant is a linear programme; this gets there by least squares with a
-faint price on firing, which is quick enough to ask every window.
+For any craft steered by pulses. It is told the push and turn wanted over the next window and
+answers in whole ticks. Burning the least propellant is a linear programme; this gets there by least
+squares with a faint price on firing, which is quick enough to ask every window.
 """
 
 from __future__ import annotations
@@ -45,10 +45,9 @@ class Thrusters(BaseModel):
             raise ValueError("window_ms must be a whole number of ticks")
         if any(not np.any(t.exhaust) for t in self.layout):
             raise ValueError("a thruster's exhaust must point somewhere")
-        reach = np.linalg.svd(self.wrenches / self.thrust_n, compute_uv=False)
-        # Thrusters only push, so to go every way some mix of all of them must cancel out.
-        _, left = nnls(np.vstack([self.wrenches, np.ones(len(self.layout))]), [0] * 6 + [1.0])
-        if len(reach) < 6 or reach[-1] < 1e-3 or left > 1e-3:
+        wrenches = self.wrenches / self.thrust_n
+        # They only push, so each way has to be tried, not each axis.
+        if max(nnls(wrenches, way)[1] for way in (*np.eye(6), *-np.eye(6))) > 1e-6:
             raise ValueError("the thrusters cannot push and turn every way")
         return self
 
