@@ -103,6 +103,7 @@ flight: # all chosen, but for the engines and times, which follow the webcast
     speed_gain_per_s: 2.0
     position_bandwidth_rad_s: 0.6
     max_lean_deg: 5
+    steady_s: 1.25
   position_bandwidth_rad_s: 0.5
   height_bandwidth_rad_s: 1.2
   max_lean_deg: 28

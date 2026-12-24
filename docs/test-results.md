@@ -344,17 +344,18 @@ at less than its engine's least. A generated input found it; there is now a test
 |---|---|---|
 | Speed of the steady fall | 98.6 m/s | 97 to 99 m/s |
 | Altitude against the webcast's, rms | 13.3 m, worst 22 m | 20 m |
-| First engine lit to last out | 18.96 s | 18.56 s, within 1 s |
+| First engine lit to last out | 19.20 s | 18.56 s, within 1 s |
 | Fastest turn in the flip | 43.8°/s | 60°/s |
 | Sink rate at the touch | 1.26 m/s | 1.5 m/s |
 | Drift at the touch | 0.35 m/s | 0.5 m/s |
 | Off the middle, along and across the arms | 0.77 m, 0.04 m | 2 m, 0.2 m |
 | Lean at the touch | 3.3° | 5° |
-| Peak load on the arms | 1.82 weights | 3 |
-| Arms pushed down | 0.38 m | 0.5 m |
+| Peak load on the arms | 1.57 weights | 3 |
+| Arms pushed down | 0.27 m | 0.5 m |
 | First touch moves at half the step | 0.4 mm | 5 cm |
 | Speed not accounted for | 0.03 mm/s | 0.1 m/s |
-| Propellant used | 15.2 t of 21 t | |
+| Propellant used | 15.3 t of 21 t | |
+| Swing after the engine stops | 3.0°, and under 1° after 15 s | |
 
 The match is partly by construction. [Starship](starship.md) says where, and lists what defeats it: any crosswind, any
 engine lost, and air more than about 5% from what it expects.

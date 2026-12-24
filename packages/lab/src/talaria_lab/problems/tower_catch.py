@@ -600,7 +600,9 @@ def execute(s: Scenario) -> Record:
     weight = float(end["mass_kg"]) * s.gravity_m_s2
     speed = float(np.linalg.norm(end["velocity_m_s"]))
     burn = starts[SHUT_DOWN] - starts[FLIP]
-    on = float(np.abs(end["arm_force_n"] + [0, 0, weight]).max()) / weight
+    # By the arms' springs. The push at one instant flickers by 2% as MuJoCo's points of contact
+    # come and go under a pin lying nearly flat, while the ship itself stays still.
+    on = abs(float(end["arm_travel_m"].sum()) * tower.stiffness_n_m / weight - 1)
     gap = run.air_gap(np.array(log["time_s"]) <= c["time_s"])
     books = run.speed_at_touch_m_s - np.array(log["velocity_m_s"][0]) - run.books_m_s
     half = _Catch(s, finer=2, repeat=run)
@@ -627,7 +629,7 @@ def execute(s: Scenario) -> Record:
         Check("arms: peak load, in weights", run.peak_load_n / weight, gates.peak_load, ""),
         Check("arms: peak travel", run.peak_travel_m, tower.travel_m, "m"),
         Check("rest: speed", speed, REST_SPEED_TOL_M_S, "m/s"),
-        Check("rest: arms' push minus weight, in weights", on, WEIGHT_TOL, ""),
+        Check("rest: arms' springs against the weight, in weights", on, WEIGHT_TOL, ""),
         Check("rest: pins off the arms", 2.0 - float(end["pin_contact"].sum()), 0.0, ""),
         Check("air: Basilisk's push against our own, in weights", gap / weight, AIR_TOL, ""),
         Check("books: velocity not accounted for", float(np.linalg.norm(books)),

@@ -71,6 +71,8 @@ class Capture(_Model):
     speed_gain_per_s: Positive
     position_bandwidth_rad_s: Positive
     max_lean_deg: Positive
+    # The most it may take, from the first touch, to stand up and stop turning on its last engine.
+    steady_s: Positive
 
 
 class Flight(_Model):
@@ -218,10 +220,11 @@ class Computer:
             self._enter(self.names[self.names.index(self.phase) + 1], t)
             if self.phase != CAPTURE:
                 self._arrive_s += self._flying.duration_s
-        if self.phase == CAPTURE and any(pressed):
-            if self._first_touch_s is None:
+        if self.phase == CAPTURE:
+            if self._first_touch_s is None and any(pressed):
                 self._first_touch_s = t
-            if all(pressed) or t - self._first_touch_s > 1.0:
+            # Even if it has bounced clear just then: the time runs from the first touch.
+            if self._first_touch_s is not None and t - self._first_touch_s > c.capture.steady_s:
                 self._enter(SHUT_DOWN, t)
 
     @property
@@ -365,6 +368,9 @@ class Computer:
             aim[2] = np.clip(aim[2], k.engines.least_throttle * most, most)
             aim[:2] = self._capped(aim[:2], lean, aim[2])
             torque = self._turn(body, self._facing(self.axes.T @ aim) * stand, nav, inertia)
+            if self._first_touch_s is not None:
+                # The arms have it now. Stand up and stop turning, or it hangs there and swings.
+                torque = self._turn(body, self._facing(UP), nav, inertia)
             thrust = nav.mass_kg * float((wanted + gravity - air) @ push_line)
         torque -= drag_turn
         throttle, swivels = point(k.engines, below, list(lit), thrust, torque)

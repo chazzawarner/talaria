@@ -7,7 +7,8 @@ Records: [1 Python first](adr/0001-python-first.md) · [2 Contracts](adr/0002-co
 [7 Entry points](adr/0007-entry-points.md) ·
 [8 Workstation frontend](adr/0008-workstation-frontend.md) ·
 [9 Rust host, Basilisk worker](adr/0009-rust-host-basilisk-worker.md) ·
-[10 Library first](adr/0010-library-first.md)
+[10 Library first](adr/0010-library-first.md) ·
+[11 What Basilisk does](adr/0011-basilisk-boundary.md) (proposed)
 
 Superseded: 1 by 9, 6 by 8, 9 by 10. ADR 8 is narrowed by 10 to showing recorded runs.
 
@@ -75,7 +76,8 @@ Smaller decisions, all 2026-12-23:
 | The real docking's clock starts at contact seen in the picture, not at the call | They differ by 3.2 s, or 25 cm of range |
 | Hooks close once the ring is in and still | Closing on a creeping craft gave 4.3 kN, above the standard's limit |
 | The air is Jorgensen's method in slices, with plates for flaps | It can be checked against a published flow solution, and nothing in it is fitted. It is weak in mid-flip, and a test shows the catch does not hang on that |
-| That air is our own model, run and integrated by Basilisk (`cpp/air.h`) | An exception to "physics belongs to Basilisk". Its drag models are a ball and flat facets in thin air, with no lift from a long hull |
+| That air is our own model, run and integrated by Basilisk (`cpp/air.h`) | By the rules in [ADR 11](adr/0011-basilisk-boundary.md). Its drag models are a ball and flat facets in thin air, with no lift from a long hull |
+| Starship stands itself up for 1.25 s after it touches the arms, then stops its engine | It used to go on steering for position and stop still turning, then swing from its pins by up to 7° for most of a minute. Longer steadies it more, but takes the burn further from the real one: 19.2 s here, 18.6 s there |
 | The ship's mass is inferred from its engines' least throttle | None is published. The fall speed is then a prediction, and came out right |
 | Each phase of the landing is planned once and then tracked | Asked again every tick, D'Souza's law and a slow-turning ship chased each other and diverged |
 | Along the ground the plan has least jerk, not least acceleration | A 50 m ship cannot change its lean at once, and least acceleration asks it to |
@@ -130,3 +132,6 @@ Smaller decisions, all 2026-12-23:
   pad rides on the springs, not the arm.
 - A test that a late Starship fails the altitude check passed for the wrong reason: the late one ran out of propellant,
   so the check never ran, and the test allowed for that. It hid how blunt the check is. A test for a failing check must see it fail.
+- Asked to rest quietly, a ship standing still failed. The push on the arms at one instant flickers by 2% as MuJoCo's points of
+  contact come and go under a flat pin. It had passed before by the luck of its last sample. Rest is now read from the arms'
+  springs, which hold the weight to 0.002%.
