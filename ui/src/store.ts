@@ -20,7 +20,7 @@ type State = {
   /** The row under the pointer, marked in every panel. It never changes what is open at `k`. */
   hover?: number
   playing: boolean
-  /** Simulated seconds shown per real second. */
+  /** Simulated seconds shown per real second, or AUTO. */
   speed: number
   /** The new-run window. */
   composing: boolean
@@ -57,9 +57,14 @@ async function show(id: string | undefined, read: () => Promise<string>) {
   }
   if (mine === opening) set({ ...next, speed: speedFor(get().record, next.record, get().speed), k: 0, hover: undefined, playing: false })
 }
+/** Shows recorded rows at a steady rate, so it slows down where the run was recorded more finely. */
+export const AUTO = 0
+const ROWS_PER_S = 60
+/** Whether some of a run was recorded much more finely than the rest, with rows enough to be worth watching at that rate. */
+const uneven = (t: number[]) => { if (t.length < 20 * ROWS_PER_S) return false; const gaps = t.slice(1).map((v, i) => v - t[i]!).filter((d) => d > 0).sort((a, b) => a - b); return gaps.length > 1 && gaps[Math.floor(gaps.length * 0.95)]! > 4 * gaps[Math.floor(gaps.length * 0.05)]! }
 /** An orbit takes an hour and a half, so it starts at a speed that shows it within a minute. Between runs of
  *  a like length the chosen speed stays. */
-const usual = (r?: RunRecord) => (r && endTime(r) > 300 ? (SPEEDS.find((s) => endTime(r) / s <= 60) ?? SPEEDS.at(-1)!) : 1)
+const usual = (r?: RunRecord) => (r && endTime(r) > 300 ? uneven(r.time) ? AUTO : (SPEEDS.find((s) => endTime(r) / s <= 60) ?? SPEEDS.at(-1)!) : 1)
 export const speedFor = (before: RunRecord | undefined, now: RunRecord | undefined, speed: number) => (!now || usual(before) === usual(now) ? speed : usual(now))
 
 export const openRun = (id: string) => show(id, () => api.open(id))
@@ -138,7 +143,7 @@ export function nearest(time: number[], t: number): number {
 export const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 100, 300, 1000]
 export const setSpeed = (speed: number) => set({ speed })
 export const changeSpeed = (by: 1 | -1) =>
-  set({ speed: SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(get().speed) + by))]! })
+  set({ speed: get().speed === AUTO ? 1 : SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(get().speed) + by))]! })
 
 export function jumpEvent(by: 1 | -1) {
   const { record, k } = get()
@@ -157,13 +162,21 @@ export function togglePlay() {
   let last = performance.now()
   let t = record.time[get().k]!
   let expected = get().k
+  let row = expected
   const frame = (now: number) => {
     const s = get()
     if (!s.playing || s.record !== record) return
     if (s.k !== expected) t = record.time[s.k]! // Someone moved the time during playback.
-    t += ((now - last) / 1000) * s.speed
+    if (s.speed === AUTO) {
+      row = (s.k === expected ? row : s.k) + ((now - last) / 1000) * ROWS_PER_S
+      expected = Math.min(record.time.length - 1, Math.floor(row))
+      t = record.time[expected]!
+    } else {
+      t += ((now - last) / 1000) * s.speed
+      expected = nearest(record.time, t)
+      row = expected
+    }
     last = now
-    expected = nearest(record.time, t)
     const ended = expected >= record.time.length - 1
     set({ k: expected, playing: !ended })
     if (!ended) requestAnimationFrame(frame)

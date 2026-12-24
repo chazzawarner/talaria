@@ -30,7 +30,7 @@ export type Signal = {
   shown: boolean
 }
 
-type Known = Pick<Signal, 'underLabel' | 'held' | 'note' | 'aside'> & { label: string; unit?: string; under?: string; parts?: string[]; limits?: (r: RunRecord) => Limit[] }
+type Known = Pick<Signal, 'underLabel' | 'held' | 'note' | 'aside'> & { /** Shown as this many times the recorded number, in `unit`. */ times?: number; label: string; unit?: string; under?: string; parts?: string[]; limits?: (r: RunRecord) => Limit[] }
 const BODY = axes('')
 const [MAX, MIN] = ['Max', 'Min'].map((label) => (value?: number | null): Limit[] => (value == null ? [] : [{ label, value }])) as [(v?: number | null) => Limit[], (v?: number | null) => Limit[]]
 const thrustLimits = (r: RunRecord) => [...MIN(engine(r)?.min_thrust_n), ...MAX(engine(r)?.max_thrust_n)]
@@ -54,6 +54,18 @@ const KNOWN: Record<string, Known> = {
   'docking.stroke_m': { label: 'Ring Stroke', limits: (r) => MAX(r.scenario.mechanism?.travel_m) },
   'docking.force_n': { label: 'Thruster Force', parts: BODY, held: true, note: "Along the chaser's body axes" },
   'docking.torque_n_m': { label: 'Thruster Torque', parts: BODY, held: true, note: "About the chaser's body axes" },
+  altitude_m: { label: 'Altitude', note: 'Of the soles, above the height of the landing site' },
+  'lunar_landing.thrust_n': { label: 'Thrust', note: "Average since the row before, along the body's axis", limits: (r) => { const l = r.scenario.lander; return MAX(l && l.main.thrust_n + l.rcs.thrust_n * l.rcs.positions_m.length) } },
+  // No limit line: the travel is so much more than the crush that the plot would look empty.
+  'lunar_landing.stroke_m': { label: 'Leg Crush', unit: 'mm', times: 1000, parts: ['NE', 'NW', 'SW', 'SE'], note: 'Recorded in metres' },
+  rcs_share: { label: 'RCS Firing', unit: 'share', parts: ['E1', 'E2', 'N1', 'N2', 'W1', 'W2', 'S1', 'S2'], note: 'Share of the time since the row before that each engine was on' },
+  main_share: { label: 'Main Engine Firing', unit: 'share', note: 'Share of the time since the row before that it was on' },
+  foot_contact: { label: 'Foot Sensors', unit: 'touching = 1', parts: ['NE', 'NW', 'SW', 'SE'] },
+  phase: { label: 'Phase', unit: 'number', note: 'Counted from 0 in the order flown', aside: true },
+  map_m: { label: 'Ground Track', parts: ['East', 'North'], note: 'Along the curved surface, from the landing site', aside: true },
+  target_m: { label: 'Aim Point', parts: ['East', 'North'], note: 'Where guidance was heading, along the surface' },
+  yaw_torque_n_m: { label: 'Yaw Torque', held: true, note: 'From cold gas, about the body axis' },
+  pad_tilt_deg: { label: 'Pad Tilt', note: "Each pad on its ball joint, about the body's x and then y", aside: true },
   range_m: { label: 'Range', note: 'Between the docking planes' },
   lateral_m: { label: 'Lateral Offset', limits: (r) => MAX(r.scenario.capture_limits?.lateral_m) },
   closing_m_s: { label: 'Closing Speed', limits: (r) => { const [lo, hi] = r.scenario.capture_limits?.closing_m_s ?? []; return [...MIN(lo), ...MAX(hi)] } },
@@ -72,6 +84,7 @@ const FIRST: Record<string, string[]> = {
   landing: ['position_m', 'velocity_m_s', 'applied_force_n', 'thrust', 'propellant'],
   touchdown: ['position_m', 'velocity_m_s', 'tilt', 'stroke_m', 'contact_force_n', 'thrust_n'],
   attitude_landing: ['position_m', 'velocity_m_s', 'thrust', 'tilt', 'turn_rate', 'gimbal'],
+  lunar_landing: ['altitude_m', 'velocity_m_s', 'thrust_n', 'rcs_share', 'tilt', 'stroke_m'],
   docking: ['range_m', 'closing_m_s', 'lateral_m', 'stroke_m', 'force_n'],
   rendezvous: ['position_m', 'velocity_m_s', 'delta_v_m_s', 'minus_linear_m'],
 }
@@ -119,7 +132,7 @@ export function signals(r: RunRecord): Signal[] {
   for (const [key, rows] of Object.entries(r.telemetry)) {
     if (UNDER.has(key)) continue
     const { known, of } = lookUp(r.problem, key)
-    const values = columns(rows)
+    const values = columns(rows).map((c) => (known?.times ? c.map((v) => v * known.times!) : c))
     const under = known?.under && r.telemetry[known.under]
     const limits = known?.limits?.(r)
     out.push({

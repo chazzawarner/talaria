@@ -56,3 +56,20 @@
 
 22. CCSDS orbit and attitude messages need calendar epochs and a time system. Runs count nanoseconds
     from zero. Worth adding when another tool needs to read a run, not before.
+
+**Landing on the Moon**
+
+23. Which way did Blue Ghost approach? West to east is assumed.
+24. What does the published 40 m/s at 500 m describe? It cannot be the vertical speed.
+25. What set the time to go? D'Souza's own rule does not fit the last pass.
+26. Crush force, inertia, centre of mass and starting mass are chosen. Has Firefly published any?
+27. Mass is held once the legs are in the model, about 0.7 kg of propellant. Worth fixing if the last metres
+    are ever studied closely.
+28. Blue Ghost slowed over its last metre. By command, by thrust reflected from the ground, or because a foot
+    had touched? It is fitted here, not explained.
+29. With other lengths for the last guided phase, 3 of 12 tried fail the check on energy after the engines stop,
+    by up to 0.07 J, and one bounces 7 cm. The engines stopped while it was still settling. What bound is right
+    then? The published flight's own settings pass.
+30. After a gentle landing the legs crush only 3 to 6 mm, and halving the step then moves the deepest crush by
+    about its limit of 1%, or 0.04 mm. In 24 short landings on different slopes and at different masses, 7 went
+    over it, by up to 2.6 times. Should the limit have a floor in millimetres, or the contact step be shorter?

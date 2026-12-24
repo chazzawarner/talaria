@@ -8,17 +8,17 @@ import { sceneOf } from './scene'
 import { signals, stateOf, valueAt } from './signals'
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
-const { speedFor } = await import('./store')
+const { AUTO, speedFor } = await import('./store')
 
 const raw = (f: string) => JSON.parse(readFileSync(`tests/fixtures/${f}.json`, 'utf8'))
-const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0' }
+const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743' }
 const open = (f: keyof typeof FILES) => { const d = raw(FILES[f]); const r = parseRecord(JSON.stringify(d)); return { d, r, scene: sceneOf(r)!, by: (key: string) => signals(r).find((s) => s.key === key)! } }
 const world = (f: keyof typeof FILES, craft: number, k: number, body: [number, number, number]) => { const c = open(f).scene.craft[craft]!; return new Vector3(...body).applyQuaternion(c.turn(k)).add(new Vector3(...c.path[k]!)) }
 
 describe('every problem', () => {
   it('keeps the verdict the library gave', () => {
     const got = Object.fromEntries(Object.keys(FILES).map((f) => { const { verdict } = open(f as 'docked').r; return [f, [verdict.passed, verdict.reason]] }))
-    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'] })
+    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'], moon: [true, 'landed'] })
   })
   it('names every signal, draws a scene, and starts with a readable number of plots', () => {
     for (const f of Object.keys(FILES)) {
@@ -155,5 +155,36 @@ describe('rendezvous', () => {
     expect(speedFor(undefined, orbit, 1)).toBe(100)
     expect(speedFor(orbit, orbit, 30)).toBe(30)
     expect([speedFor(short, short, 5), speedFor(orbit, short, 100)]).toEqual([5, 1])
+  })
+})
+
+describe('landing on the Moon', () => {
+  it('moves every part from the record, and gives the lander no ground where the images are not', () => {
+    const { d, scene } = open('moon')
+    expect(scene.craft[0]!.shape).toMatchObject({ kind: 'model', soles: d.scenario.lander.centre_of_mass_height_m, stroke: d.telemetry.stroke_m, padTilt: d.telemetry.pad_tilt_deg, rcs: d.telemetry.rcs_share, main: d.telemetry.main_share })
+    expect(scene.site).toMatchObject({ name: 'blue_ghost_m1', radius: d.scenario.place.radius_m })
+    d.scenario.place.latitude_deg = 0
+    expect(sceneOf(parseRecord(JSON.stringify(d)))!.site).toBeUndefined()
+  })
+  it('stands on the ground when it has landed, the crushed legs leaving it lower', () => {
+    const { d, r } = open('moon')
+    const soles = world('moon', 0, r.time.length - 1, [0, 0, -d.scenario.lander.centre_of_mass_height_m])
+    expect(soles.length()).toBeLessThan(0.1)
+    expect(Math.min(...d.telemetry.stroke_m.at(-1))).toBeGreaterThan(0.001)
+  })
+  it('shows leg crush in millimetres, as it is a few of them', () => {
+    const { d, by } = open('moon')
+    const crush = by('stroke_m')
+    expect(crush.unit).toBe('mm')
+    expect(valueAt(crush, 0, d.telemetry.stroke_m.length - 1)).toBeCloseTo(d.telemetry.stroke_m.at(-1)[0] * 1000, 9)
+  })
+  it('marks each phase the record gives a start to', () => {
+    expect(events(open('moon').r).map((e) => e.label)).toEqual(expect.arrayContaining(['Pitch Over', 'Terminal Guidance', 'Landing', 'First Contact']))
+  })
+  it('plays by rows where a long run has parts recorded finely, and by the clock otherwise', () => {
+    const { r } = open('moon')
+    const time = [...Array.from({ length: 2400 }, (_, i) => i / 4), ...Array.from({ length: 2000 }, (_, i) => 600 + i / 100)]
+    expect(speedFor(undefined, { ...r, time }, 1)).toBe(AUTO)
+    expect(speedFor(undefined, { ...r, time: time.slice(0, 2400) }, 1)).toBe(10)
   })
 })

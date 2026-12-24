@@ -485,10 +485,13 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
   ['mars_touchdown', 'Passed', ['Position', 'Velocity', 'Leg Stroke', 'Thrust', 'Contact Force', 'Tilt']],
   ['mars_touchdown_tips_over', 'Failed', ['Position', 'Velocity', 'Leg Stroke', 'Thrust', 'Contact Force', 'Tilt']],
   ['szmuk2018_out_of_plane', 'Passed', ['Position', 'Velocity', 'Thrust', 'Tilt', 'Turn Rate', 'Gimbal']],
+  ['blue_ghost_m1', 'Passed', ['Altitude', 'Velocity', 'Thrust', 'RCS Firing', 'Tilt', 'Leg Crush']],
   ['carter1991_case3', 'Passed', ['Position', 'Velocity', 'Burns', 'Error Of Linear Plan']],
 ]
 for (const [name, verdict, plots] of PROBLEMS)
   test(`${name} opens, draws and plays`, async ({ page }) => {
+    // Without a graphics card each frame of the Moon and the modelled lander takes seconds.
+    if (name === 'blue_ghost_m1' && process.platform === 'linux') test.setTimeout(180_000)
     await start(page)
     await open(page, `^${name} `)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
@@ -536,6 +539,21 @@ test('a problem without a choice of guidance offers none, and its settings can b
   await page.getByLabel('Attitude y').fill('5')
   await page.getByRole('button', { name: 'Run Scenario' }).click()
   await expect(page.locator('.problem')).toHaveText('Attitude x: enter a number')
+})
+
+test('a phase of a flight can be changed', async ({ page }) => {
+  await start(page)
+  await menu(page, 'new-run')
+  await page.getByRole('combobox', { name: 'Scenario' }).selectOption('blue_ghost_m1.yaml')
+  const phase = page.getByRole('group', { name: 'Pitch Over' })
+  await phase.getByLabel('Duration').fill('55')
+  await phase.getByLabel('Target Up').fill('520')
+  await phase.scrollIntoViewIfNeeded()
+  await page.screenshot({ path: shots() + 'new-moon.png' })
+  await page.getByRole('button', { name: 'Run Scenario' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const [sent] = await page.evaluate(() => (window as any).backend.calls.filter((c: any) => c[0] === 'run_scenario').map((c: any) => c[1]))
+  expect(sent).toMatchObject({ changes: { 'scenario.flight.phases.1.duration_s': 55, 'scenario.flight.phases.1.target_m': [-95, -70, 520] } })
 })
 
 test('a run that records nothing after its window was closed still says so', async ({ page }) => {

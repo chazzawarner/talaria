@@ -10,7 +10,7 @@ export type Changes = Record<string, Value | string>
 
 export type Schema = {
   $ref?: string; $defs?: Record<string, Schema>; title?: string; type?: string; anyOf?: Schema[]
-  properties?: Record<string, Schema>; prefixItems?: Schema[]; additionalProperties?: boolean | Schema
+  properties?: Record<string, Schema>; prefixItems?: Schema[]; items?: Schema; additionalProperties?: boolean | Schema
   minimum?: number; maximum?: number; exclusiveMinimum?: number; exclusiveMaximum?: number
 }
 type Tree = { [key: string]: unknown }
@@ -43,10 +43,12 @@ const limits = (s: Schema, optional = false): Limits =>
 export function settings({ files, schema }: ScenarioFile, algorithm: string): Setting[] {
   const out: Setting[] = []
   const frame = files.scenario.frame
+  const [ENU, BODY] = [axes(frame), axes('')]
+  const PAIRS: Record<string, string[]> = { lateral_m: BODY.slice(1), aim_error_m: BODY.slice(1), target_m: ENU.slice(0, 2), positions_m: BODY.slice(0, 2), strut_top_m: ['Out', 'Up'] }
   /** Only these run along the frame's axes. The rest turn about them, or belong to a body. Two numbers
-   *  are a range, except where they lie across the docking axis. */
+   *  are a range, except those in PAIRS. */
   const parts = (key: string, n: number) =>
-    n === 3 ? (/^(position|velocity|gravity)_/.test(key) ? axes(frame) : axes('')) : n === 2 ? (/^(lateral|aim_error)_m$/.test(key) ? ['y', 'z'] : ['From', 'To']) : Array.from({ length: n }, (_, i) => String(i + 1))
+    n === 3 ? (/^(position|velocity|gravity|target)_/.test(key) ? ENU : BODY) : n === 2 ? (PAIRS[key] ?? ['From', 'To']) : Array.from({ length: n }, (_, i) => String(i + 1))
 
   for (const root of ['scenario', 'vehicle'] as const) {
     const [from, top] = [files[root], schema[root]]
@@ -60,7 +62,8 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
       if (vector?.prefixItems?.length && vector.prefixItems.every(numeric))
         return { ...naming(key), kind: 'vector', parts: parts(key, vector.prefixItems.length), limits: vector.prefixItems.map((i) => limits(i)), optional: vector !== s }
     }
-    const walk = (value: Tree, s: Schema, path: string, group?: string) => {
+    /** `item` names the member of a list that these settings belong to, where it has no group of its own. */
+    const walk = (value: Tree, s: Schema, path: string, group?: string, item = '') => {
       for (const [key, raw] of Object.entries(s.properties ?? {})) {
         const at = `${path}.${key}`
         if (HIDDEN.test(at)) continue
@@ -68,12 +71,23 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
         const where = group ?? GROUPS[key] ?? label(key)
         const was = value[key] as Value
         const one = plain(key, here)
-        if (one) { out.push({ ...one, label: LABELS[at] ?? one.label, path: at, group: where, was }); continue }
+        if (one) { out.push({ ...one, label: item + (LABELS[at] ?? one.label), path: at, group: where, was }); continue }
         const kinds = here.anyOf?.map(resolve)
         if (kinds?.every((o) => o.properties)) {
           const options = kinds.map((o) => ({ label: label(o.title ?? ''), fields: Object.entries(o.properties!).flatMap(([k, f]) => plain(k, resolve(f)) ?? []) }))
           out.push({ ...naming(key), kind: 'choice', options, path: at, group: where, was })
-        } else if (here.properties) walk(was as Tree, here, at, where)
+        } else if (here.properties) walk(was as Tree, here, at, where, item)
+        else if (here.type === 'array' && here.items) {
+          const member = resolve(here.items)
+          for (const [i, v] of (was as unknown as unknown[]).entries()) {
+            const nth = `${item}${naming(key).label.replace(/s$/, '')} ${i + 1}`
+            const vector = plain(key, member)
+            // Those with names of their own, such as the phases of a flight, are groups.
+            if (vector) out.push({ ...vector, label: nth, path: `${at}.${i}`, group: where, was: v as Value })
+            else if (member.properties?.name) walk(v as Tree, member, `${at}.${i}`, label((v as Tree).name as string))
+            else if (member.properties) walk(v as Tree, member, `${at}.${i}`, where, `${nth} `)
+          }
+        }
         else if (here.additionalProperties === true) {
           // Options the schema leaves to the algorithm. Another algorithm starts from its own.
           if (algorithm !== files.scenario.guidance?.algorithm) continue

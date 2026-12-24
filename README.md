@@ -33,7 +33,7 @@ independent simulation, checks every limit and records the result. The physics i
 - **No window needed.** A desktop app shows recorded runs; everything works without it.
 
 > [!NOTE]
-> This is research code on made-up vehicles, with perfect navigation and no atmosphere. It says nothing
+> This is research code, mostly on made-up vehicles, with perfect navigation and no atmosphere. It says nothing
 > about whether anything is ready to fly.
 
 ## Problems
@@ -52,6 +52,7 @@ Each is checked against something we did not produce:
 | Docking | Conservation of momentum, and impacts worked out by hand |
 | Landing with attitude | Szmuk and Açıkmeşe 2018, and a second solver |
 | Rendezvous | Carter 1991, two cases within its rounding |
+| [Landing on the Moon](docs/blue-ghost.md) | Blue Ghost Mission 1's real altimeter from 48 m down, 0.22 m rms, partly by construction |
 
 [Results](docs/test-results.md) has the numbers and their caveats. Some of the 2018 paper's inputs are not
 printed and had to be inferred, so part of that match is by construction.
@@ -70,7 +71,7 @@ uv run talaria export runs/* --out results.zip       # everything, in open forma
 ```
 
 `run` exits 0 only if every check passes, 1 if the plan or the flight failed, and 2 for bad input. There
-are 13 [scenarios](scenarios); three are meant to fail.
+are 14 [scenarios](scenarios); three are meant to fail.
 
 To see runs in the desktop app, which needs [Node](https://nodejs.org) and has only been used on macOS:
 
@@ -108,9 +109,11 @@ summary. An export adds a readable report and CSV files.
 | `packages/gfold` | Guidance for powered descent |
 | `packages/scvx` | Guidance for position and attitude together |
 | `packages/hcw` | Guidance for rendezvous in a circular orbit |
+| `packages/dsouza` | Closed-form guidance for landing |
 | `packages/basilisk` | Basilisk's dynamics, as a Rust crate and a Python module |
 | `ui` | The desktop app for recorded runs |
 | `scenarios`, `assets/vehicles` | What to fly |
+| `assets/sites` | Real landing places |
 
 Guidance packages never import the lab or a simulator. They plug in through entry points:
 `talaria.guidance`, `talaria.attitude_guidance` and `talaria.impulsive_guidance`.

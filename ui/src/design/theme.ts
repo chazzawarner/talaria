@@ -26,5 +26,5 @@ export function useTheme(): Theme {
 }
 
 /** The current value of a design token, for canvas and WebGL, which cannot read CSS variables. */
-export const token = (name: string) =>
-  getComputedStyle(document.documentElement).getPropertyValue(`--${name}`).trim()
+export const token = (name: string, within: Element = document.documentElement) =>
+  getComputedStyle(within).getPropertyValue(`--${name}`).trim()

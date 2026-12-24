@@ -3,7 +3,7 @@ import { titled } from './format'
 
 /** Longest first where one ends with another. */
 const UNITS: [string, string][] = [
-  ['_m3_s2', 'm³/s²'], ['_kg_m2', 'kg m²'], ['_n_s_m', 'N s/m'], ['_n_m_s', 'N m s'], ['_deg_s', '°/s'], ['_rad_s', 'rad/s'], ['_m_s2', 'm/s²'], ['_per_s', '1/s'],
+  ['_m3_s2', 'm³/s²'], ['_m2_s4', 'm²/s⁴'], ['_kg_m2', 'kg m²'], ['_n_s_m', 'N s/m'], ['_n_m_s', 'N m s'], ['_deg_s', '°/s'], ['_rad_s', 'rad/s'], ['_m_s2', 'm/s²'], ['_per_s', '1/s'],
   ['_m_s', 'm/s'], ['_n_s', 'N s'], ['_n_m', 'N m'], ['_deg', '°'], ['_kg', 'kg'], ['_us', 'µs'], ['_ms', 'ms'], ['_n', 'N'], ['_m', 'm'], ['_s', 's'], ['_j', 'J'],
 ]
 /** A stiffness and a torque end the same way and are not the same unit. */

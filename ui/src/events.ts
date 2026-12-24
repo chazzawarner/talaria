@@ -20,6 +20,12 @@ export function events(r: RunRecord): TimelineEvent[] {
   const touch = r.results.contact_time_s
   const touched = touch === undefined ? -1 : r.time.findIndex((t) => t >= touch)
   if (touched >= 0) out.push(at(touched, { label: 'First Contact', detail: 'The first row at or after the recorded time of contact' }))
+  // A run flown in phases records when each began.
+  for (const [key, time] of Object.entries(r.results)) {
+    const phase = /^(.+)_starts_s$/.exec(key)?.[1]
+    const row = phase ? r.time.findIndex((t) => t >= time - 1e-6) : -1
+    if (row > 0) out.push(at(row, { label: titled(phase!), detail: 'The first row of a recorded phase of the flight' }))
+  }
   const latched = r.telemetry.latched?.findIndex(Boolean) ?? -1
   if (latched >= 0) out.push(at(latched, { label: 'Latched', detail: 'The first row recorded as latched' }))
   vectors(r.telemetry, 'delta_v_m_s')?.flatMap((v, row) => (v.some((x) => x !== 0) ? [row] : []))

@@ -4,16 +4,19 @@ import { blank, changes, partProblem, problem, settings, type ScenarioFile } fro
 
 const file: ScenarioFile = JSON.parse(readFileSync('tests/scenario.json', 'utf8'))
 const all = settings(file, 'gfold')
-const others = ['docking', 'mars_touchdown', 'szmuk2018_out_of_plane', 'carter1991_case3'].map((n) => JSON.parse(readFileSync(`tests/scenarios/${n}.json`, 'utf8')) as ScenarioFile)
+const others = ['docking', 'mars_touchdown', 'szmuk2018_out_of_plane', 'carter1991_case3', 'blue_ghost_m1'].map((n) => JSON.parse(readFileSync(`tests/scenarios/${n}.json`, 'utf8')) as ScenarioFile)
 const at = (path: string) => all.find((s) => s.path === path)!
 
-test('every number in the scenario and vehicle is a setting, except drawing hints', () => {
+/** Readings from the real flight are evidence, not settings. Neither is a list with nothing in it. */
+const NOT_SET = /\.retargets$|\.reference\./
+
+test('every number in the scenario and vehicle is a setting, except drawing hints and measurements', () => {
   const numbers = (v: unknown, path: string): string[] =>
     typeof v === 'number' || v === null || (Array.isArray(v) && v.every((x) => typeof x === 'number')) ? [path]
       : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => numbers(x, `${path}.${k}`)) : []
   for (const f of [file, ...others]) {
     const expected = [...numbers(f.files.scenario, 'scenario'), ...numbers(f.files.vehicle, 'vehicle')]
-      .filter((p) => !p.includes('.visual.')).map((p) => p.replace('final_time.search_s', 'final_time'))
+      .filter((p) => !p.includes('.visual.') && !NOT_SET.test(p)).map((p) => p.replace('final_time.search_s', 'final_time'))
     expect(settings(f, f.files.scenario.guidance?.algorithm ?? '').map((s) => s.path).sort()).toEqual(expected.sort())
   }
 })
@@ -74,4 +77,19 @@ test('an edited scenario without a vehicle is renamed too', () => {
   const [docking] = others
   const { send } = changes(docking!, settings(docking!, ''), { 'scenario.chaser.mass_kg': 9000 })
   expect(send).toEqual({ 'scenario.chaser.mass_kg': 9000, 'scenario.name': 'docking_edited', 'scenario.description': 'Edited from docking. Chaser, Mass: 9000 kg (was 10000 kg).' })
+})
+
+test('what is inside a list can be set: each phase of a flight has its own group, in the order flown', () => {
+  const moon = others[4]!
+  const all = settings(moon, '')
+  const at = (path: string) => all.find((s) => s.path === `scenario.${path}`)!
+  const phases = [...new Set(all.map((s) => s.group))].filter((g) => ['Braking', 'Pitch Over', 'Terminal Guidance'].includes(g))
+  expect(phases).toEqual(['Braking', 'Pitch Over', 'Terminal Guidance'])
+  expect(at('flight.phases.1.target_m')).toMatchObject({ group: 'Pitch Over', label: 'Target', unit: 'm', parts: ['East', 'North', 'Up'], was: [-95, -70, 500] })
+  expect(at('flight.phases.0.duration_s')).toMatchObject({ was: null, limits: { above: 0, optional: true } })
+  expect(at('flight.phases.0.time_weight_m2_s4').unit).toBe('m²/s⁴')
+  expect(at('flight.phases.2.retargets.1.target_m')).toMatchObject({ group: 'Terminal Guidance', label: 'Retarget 2 Target', parts: ['East', 'North'], was: [0, 0] })
+  expect(at('lander.rcs.positions_m.3')).toMatchObject({ group: 'Lander', label: 'Position 4', parts: ['x', 'y'], unit: 'm' })
+  const { send } = changes(moon, all, { 'scenario.flight.phases.1.duration_s': 50 })
+  expect(send).toEqual({ 'scenario.flight.phases.1.duration_s': 50, 'scenario.name': 'blue_ghost_m1_edited', 'scenario.description': 'Edited from blue_ghost_m1. Pitch Over, Duration: 50 s (was 60 s).' })
 })

@@ -1,8 +1,8 @@
 import { Line, OrbitControls } from '@react-three/drei'
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
-import { Component, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
+import { Component, lazy, Suspense, useEffect, useImperativeHandle, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode, type RefObject } from 'react'
 import type { Line2, LineGeometry } from 'three-stdlib'
-import { CanvasTexture, DoubleSide, Vector3 } from 'three'
+import { CanvasTexture, DoubleSide, Quaternion, Vector3 } from 'three'
 import { Button, Empty, Tag } from '../design/components'
 import { Icon } from '../design/Icon'
 import { token, useTheme } from '../design/theme'
@@ -16,6 +16,9 @@ import { Craft } from './Craft'
 import { Arrow } from './Lander'
 import { State, useTip } from './State'
 
+/** Its images are megabytes, so they are fetched only when a run needs them. */
+const Moon = lazy(() => import('./Moon').then((m) => ({ default: m.Moon })))
+
 const ANGLE: P = [0.75, -1, 0.42]
 /** What the buttons outside the canvas can ask of the camera inside it. */
 type Rig = { reset: () => void; zoom: (by: number) => void; from: (d: P) => void }
@@ -23,13 +26,16 @@ type Rig = { reset: () => void; zoom: (by: number) => void; from: (d: P) => void
 /** Positions are drawn in the recorded frame, in metres. `scene.ts` says what each kind of run puts here. */
 export function Trajectory({ record: r, panel }: { record: RunRecord; panel: string }) {
   const theme = useTheme()
-  const [follow, setFollow] = useState(false)
   const rig = useRef<Rig>(null)
   const gizmo = useRef<HTMLDivElement>(null)
   const listsFailures = useStore((s) => s.failuresIn === panel)
   const root = useRef<HTMLDivElement>(null)
   const layer = useRef<HTMLDivElement>(null)
   const scene = useMemo(() => sceneOf(r), [r])
+  const site = scene?.site
+  // Over real ground there is something to see close by, and from afar only a line.
+  const [follow, setFollow] = useState(!!site)
+  useEffect(() => { if (site) setFollow(true) }, [site])
   const all = useMemo(() => signals(r), [r])
   const pick = useRef<Pick>(null)
   const pressed = useRef<[number, number]>([0, 0])
@@ -52,11 +58,12 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
   const flown = scene.craft[0]!.path.length > 0
   const row = (color: string, text: string, height: number) => <li><i className="key" style={{ background: `var(--${color})`, height }} />{text}</li>
   return (
-    <div ref={root} className={`trajectory ${tip ? 'aiming' : ''}`} onPointerMove={move} onPointerLeave={leave} onPointerDownCapture={(e) => { pressed.current = [e.clientX, e.clientY] }} onClick={click}>
+    <div ref={root} data-theme={site && 'dark'} className={`trajectory ${tip ? 'aiming' : ''} ${site ? 'space' : ''}`} onPointerMove={move} onPointerLeave={leave} onPointerDownCapture={(e) => { pressed.current = [e.clientX, e.clientY] }} onClick={click}>
       <NoWebGL>
         <Labels record={r} scene={scene} layer={layer} />
-        <Canvas key={theme + scene.up} flat frameloop="demand" dpr={[1, 2]} camera={{ fov: 35, up: [0, 0, scene.up], near: scene.size / 20000, far: scene.size * 40 }}>
+        <Canvas key={theme + scene.up + !!site} flat shadows={site && 'percentage'} gl={{ logarithmicDepthBuffer: !!site }} frameloop="demand" dpr={[1, 2]} camera={{ fov: 35, up: [0, 0, scene.up], near: scene.size / 20000, far: scene.size * 40, ...(site && { near: 0.05, far: 1e7 }) }}>
           <Camera rig={rig} follow={follow} scene={scene} />
+          {site && <Suspense><Ground scene={scene} /></Suspense>}
           {scene.ground && <group rotation={[0, scene.ground.slope, 0]}><Grid size={scene.size} /><NearGround /></group>}
           {scene.orbitPlane && <group rotation={[Math.PI / 2, 0, 0]}><Grid size={scene.size * 1.4} /></group>}
           {scene.glideHalfAngleDeg !== undefined && <GlideSlope angle={scene.glideHalfAngleDeg} size={scene.size} top={scene.top} />}
@@ -74,6 +81,7 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
           {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
         </>}
         {scene.glideHalfAngleDeg !== undefined && <li><MeshIcon color="limit" />Glide Slope</li>}
+        {site && <li title="NASA's Lunar Reconnaissance Orbiter Camera images and heights of the real place. Stones and pits under a metre are too small for them and are invented, and so is the dust. Images: NASA/GSFC/Arizona State University"><MeshIcon color="text-dim" />Mare Crisium <Tag>Fine Detail Invented</Tag></li>}
         {scene.orbitPlane && <li><MeshIcon color="text-faint" />Orbit Plane</li>}
       </ul>
       <div className="views" role="group" aria-label="Camera">
@@ -94,6 +102,13 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
 }
 type Hit = { k: number; craft?: string }
 type Pick = (x: number, y: number) => Hit | undefined
+
+/** The real ground under the row on show. */
+function Ground({ scene }: { scene: Scene }) {
+  const k = useStore((s) => s.k)
+  const { radius, altitude, firing } = scene.site!
+  return <Moon radius={radius} craft={scene.craft[0]!.path[k]} altitude={altitude[k] ?? 0} firing={firing(k)} k={k} />
+}
 
 /** A surface is keyed by a patch of mesh, so it is not read as a line. */
 const MeshIcon = ({ color }: { color: string }) => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M4 1h11l-3 10H1zM9.5 1l-3 10M2.5 6h11" fill="none" stroke={`var(--${color})`} strokeWidth="1.2" /></svg>
@@ -142,7 +157,8 @@ function Camera({ rig, follow, scene }: { rig: RefObject<Rig | null>; follow: bo
   const now = scene.craft[0]!.path[k]
   const before = useRef(false)
   const tall = Math.max(...scene.craft.map((c) => c.tall)) || scene.size / 100
-  const closest = Math.min(tall * 5, scene.size)
+  const { site } = scene
+  const closest = Math.min(tall * (site ? 1.1 : 5), scene.size)
   const narrow = size.width < size.height
   /** Puts the camera at an offset from what it looks at. */
   const place = (target: Vector3, offset: Vector3) => {
@@ -163,9 +179,16 @@ function Camera({ rig, follow, scene }: { rig: RefObject<Rig | null>; follow: bo
   useEffect(() => {
     const entered = follow && !before.current
     before.current = follow
-    if (follow && now) place(new Vector3(...now), entered ? offset().clampLength(0, tall * 11) : offset())
+    if (!follow || !now) return
+    const at = new Vector3(...now)
+    // Up is away from the middle of the Moon, which is not the site's up from hundreds of kilometres off.
+    if (site) camera.up.set(now[0], now[1], now[2] + site.radius).normalize()
+    // From the south and a little above, where the sun is to one side.
+    place(at, !entered ? offset() : site ? new Vector3(-0.42, -1, 0.16).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), camera.up)).setLength(tall * 3.4) : offset().clampLength(0, tall * 11))
   }, [follow, now, scene])
-  return <OrbitControls ref={controls as never} makeDefault enableDamping={false} enablePan={!follow} minDistance={closest} maxDistance={scene.size * 12} />
+  // Near the ground, stay above it.
+  const low = site && (site.altitude[k] ?? 0) < 300 ? 1.5 : Math.PI
+  return <OrbitControls ref={controls as never} makeDefault enableDamping={false} enablePan={!follow} maxPolarAngle={low} minDistance={closest} maxDistance={scene.size * 12} />
 }
 
 function Grid({ size }: { size: number }) {
@@ -285,22 +308,23 @@ function Flight({ scene }: { scene: Scene }) {
     if (past.current) (past.current.geometry as LineGeometry).instanceCount = k
     invalidate()
   }, [k, over, scene, invalidate])
+  const canvas = useThree((s) => s.gl.domElement)
+  const ink = (name: string) => token(name, canvas)
   const [first, ...others] = scene.craft
   const { path } = first!
   const now = path[k]
   if (!now) return null
   return <>
-    {scene.plan.length > 1 && <Line points={scene.plan} color={token('plan')} lineWidth={7} transparent opacity={0.45} depthWrite={false} renderOrder={1} />}
+    {scene.plan.length > 1 && <Line points={scene.plan} color={ink('plan')} lineWidth={7} transparent opacity={0.45} depthWrite={false} renderOrder={1} />}
     {scene.planDots.length > 0 && <Dots at={scene.planDots} />}
     {path.length > 1 && <>
-      <Line points={path} color={token('flown')} lineWidth={1.2} transparent depthWrite={false} opacity={0.7} renderOrder={2} />
-      <Line ref={past as never} points={path} color={token('flown')} lineWidth={2.6} transparent depthTest={false} depthWrite={false} renderOrder={3} />
+      <Line points={path} color={ink('flown')} lineWidth={1.2} transparent depthWrite={false} opacity={0.7} renderOrder={2} />
+      <Line ref={past as never} points={path} color={ink('flown')} lineWidth={2.6} transparent depthTest={!!scene.site} depthWrite={false} renderOrder={3} />
     </>}
-    {others.map((c) => c.path.length > 1 && <Line key={c.label} points={c.path} color={token('flown')} lineWidth={1.2} transparent depthWrite={false} opacity={0.7} renderOrder={2} />)}
+    {others.map((c) => c.path.length > 1 && <Line key={c.label} points={c.path} color={ink('flown')} lineWidth={1.2} transparent depthWrite={false} opacity={0.7} renderOrder={2} />)}
     {scene.burns.map((b) => <group key={b.k} position={b.at}><Arrow from={[0, 0, 0]} push={b} long={scene.size * 0.16} thick={scene.size * 0.0035} /></group>)}
     {scene.ground && <Below at={now} slope={scene.ground.slope} footprint={first!} touching={!!first!.touching?.(k)} />}
-    <ambientLight intensity={1.3} />
-    <directionalLight position={[-1, -2 * scene.up, 3 * scene.up]} intensity={2.4} />
+    {!scene.site && <><ambientLight intensity={1.3} /><directionalLight position={[-1, -2 * scene.up, 3 * scene.up]} intensity={2.4} /></>}
     {scene.craft.map((c) => <Craft key={c.label} craft={c} k={k} />)}
   </>
 }

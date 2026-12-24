@@ -1,0 +1,10 @@
+[project]
+name = "talaria-dsouza"
+version = "0.1.0"
+license = "MIT"
+description = "Closed-form least-effort landing guidance after D'Souza (1997). Standalone."
+requires-python = ">=3.13"
+dependencies = ["numpy>=2"]
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

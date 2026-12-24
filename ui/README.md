@@ -40,7 +40,7 @@ None of these opens a window.
 - **One command, one place.** The menu bar (`src-tauri/src/menu.rs`) sends an event; the page does the
   work. Buttons call the same functions.
 - **Events come from the record.** `events.ts` marks only what the record holds or what follows exactly
-  from it: contact, a latch, burns. The record has no event list yet, so engine switches are not marked.
+  from it: contact, a latch, burns, the start of each phase. The record has no event list yet, so engine switches are not marked.
 - **One verdict.** `judge()` in `record.ts` decides pass or fail, and `<Verdict>` is the only way to show
   it. A run passes only if the record says so, at least one check ran, and none failed.
 - **Recorded or labelled.** `signals.ts` may calculate simple display values from recorded ones; they are
@@ -58,7 +58,12 @@ None of these opens a window.
 - **No landing in the layout.** `scene.ts` says what each problem puts in 3D, and `signals.ts` is the only
   place that knows telemetry names. The panels know neither. A signal or a problem they have never seen
   still opens, with its signals under their recorded names, its checks and its result.
-- **Axes keep their frame's names.** East, North and Up only in `mars_local_enu`, and never for a turn or
+- **A real place is drawn from its images.** `Moon.tsx` has Blue Ghost's landing site and `BlueGhost.tsx` its
+  lander. Every moving part follows the record. Exhaust, dust, stones and fine ground are invented, and the
+  legend says so. Another site gets no ground.
+- **Auto speed shows rows at a steady rate,** so a run slows down where it was recorded more finely. It is the
+  default only for a long run with such parts.
+- **Axes keep their frame's names.** East, North and Up only in `mars_local_enu` and `moon_site_enu`, and never for a turn or
   a force about a body's own axes. In `LVLH_ROTATING` the third axis points at the planet, so it is drawn
   downwards. `target_start_inertial` has no ground.
 - **A plan is drawn where it was recorded.** One with its own times is dots, with nothing between them.

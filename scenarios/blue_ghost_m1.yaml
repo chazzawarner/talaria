@@ -1,0 +1,96 @@
+schema: talaria.lunar_landing/1
+name: blue_ghost_m1
+description: >-
+  Firefly's Blue Ghost Mission 1 lands in Mare Crisium, 2 March 2025: from 20 km up at 1.7 km/s to
+  the spot where it still stands. docs/blue-ghost.md says what is measured, inferred and chosen.
+frame: moon_site_enu
+place:
+  name: Mare Crisium, by Mons Latreille
+  # Where NASA's Lunar Reconnaissance Orbiter Camera found it, and the height of its terrain there.
+  latitude_deg: 18.5623
+  longitude_deg: 61.8103
+  radius_m: 1733750.1
+  mu_m3_s2: 4.9028001e+12
+ground: {rises_east: 0.0135, rises_north: 0.0249, friction: 0.7} # plane fitted to 15 m of terrain
+lander:
+  visual: blue_ghost
+  dry_mass_kg: 469
+  inertia_kg_m2: [330, 330, 380] # chosen
+  centre_of_mass_height_m: 0.95 # chosen
+  main: {thrust_n: 1100, isp_s: 318}
+  rcs:
+    thrust_n: 200
+    isp_s: 295
+    window_ms: 250 # 4 Hz, as filmed
+    tick_ms: 10
+    positions_m:
+      - [1.176, -0.113]
+      - [1.176, 0.113]
+      - [0.113, 1.176]
+      - [-0.113, 1.176]
+      - [-1.176, 0.113]
+      - [-1.176, -0.113]
+      - [-0.113, -1.176]
+      - [0.113, -1.176]
+  yaw_torque_n_m: 15
+  legs:
+    pad_offset_m: 1.165
+    joint_height_m: 0.06
+    pad_radius_m: 0.2475
+    strut_top_m: [0.60, 1.75]
+    crush_force_n: 1500 # chosen
+    travel_m: 0.11 # what shows between pad and strut
+    piston_mass_kg: 1.5
+    pad_mass_kg: 2.0
+initial: {downrange_m: 505000, altitude_m: 20000, speed_m_s: 1695, mass_kg: 1060}
+flight:
+  phases:
+    - name: braking
+      main_engine: true
+      target_m: [-1700, -70, 2250]
+      velocity_m_s: [80, 0, -45]
+      time_weight_m2_s4: 7.0
+    - name: pitch_over
+      main_engine: true
+      target_m: [-95, -70, 500]
+      velocity_m_s: [0, 0, -12.35]
+      duration_s: 60
+    - name: terminal_guidance
+      main_engine: false
+      target_m: [-95, -70, 9.8]
+      velocity_m_s: [0, 0, -0.9]
+      duration_s: 87.5
+      # The two avoidance manoeuvres really happened. How they shared the distance is a guess.
+      retargets:
+        - {altitude_m: 400, target_m: [-20, -20]}
+        - {altitude_m: 220, target_m: [0, 0]}
+  landing:
+    descent_speed_m_s: 1
+    # Fitted to the last readings below. Why the real lander slowed is not published.
+    slow_from_m: 1.0
+    touchdown_speed_m_s: 0.3
+    speed_gain_per_s: 2
+    position_bandwidth_rad_s: 0.3
+    max_lean_deg: 5
+    weight_held: 0.25 # chosen
+    feet_to_stop: 3
+    confirm_s: 1.4
+  attitude_bandwidth_rad_s: 1.0
+  max_turn_rate_deg_s: 6
+gates: {sink_rate_m_s: 1.5, drift_m_s: 0.3, miss_m: 3, rest_tilt_deg: 6, altitude_rms_m: 0.5, last_half_metre_s: 0.25}
+reference:
+  source: >-
+    NASA SCALPSS papers, AIAA SciTech 2026. Altimeter curve digitised down to 6 m; below that, the
+    readings printed on camera frames, to 0.1 m, and the two in the text of AIAA 2026-1311
+  sensor_height_m: 0.5
+  altitude: # seconds before the touchdown signal, metres
+    [
+    [35.2, 48.75], [34.4, 46.56], [33.6, 44.54], [32.8, 42.55], [32.0, 40.61], [31.2, 38.78],
+    [30.3, 36.73], [29.5, 34.97], [28.7, 33.34], [27.9, 31.73], [27.1, 30.20], [26.3, 28.70],
+    [25.5, 27.27], [24.7, 25.87], [23.9, 24.46], [23.1, 23.16], [22.3, 21.91], [21.5, 20.66],
+    [20.7, 19.49], [19.8, 18.21], [19.0, 17.14], [18.2, 16.12], [17.4, 15.10], [16.6, 14.29],
+    [15.8, 13.34], [14.9, 12.47], [14.1, 11.68], [13.3, 10.92], [12.5, 10.08], [11.7, 9.26],
+    [10.2, 7.70], [9.4, 6.91], [8.6, 6.12],
+    [6.6, 3.8], [3.8, 1.3], [3.3, 1.0], [3.0, 0.8], [2.8, 0.7], [2.7, 0.7], [2.6, 0.6], [2.5, 0.6],
+    [2.3, 0.6], [2.2, 0.5],
+    ]

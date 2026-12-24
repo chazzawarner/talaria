@@ -1,4 +1,4 @@
-# The first five problems
+# The problems
 
 Each adds one capability the library lacks, and each has an answer we can check against that we did
 not produce.
@@ -10,6 +10,7 @@ not produce.
 | 3 | **Docking and capture.** Approach, touch and hold a free-floating target | Two moving bodies, joined during a run | Momentum conservation, hand-worked impacts | Done |
 | 4 | **Landing with attitude.** Position and attitude planned together | Non-convex guidance, solved by successive convexification | Szmuk and Açıkmeşe 2018, published parameters | Done |
 | 5 | **Orbital rendezvous.** Meet a target in circular orbit on least fuel | An orbital frame | Carter 1991, two cases | Done |
+| 6 | **Landing on the Moon.** Blue Ghost Mission 1, from 20 km to rest on crushed legs | Real flight, pulsed engines, phases, a turning Moon | NASA's altimeter curve and Firefly's published times | Done |
 
 **Why this order.** Touchdown brings in contact, which docking reuses. Both make the simulator trusted
 before new guidance is judged in it. Rendezvous comes last because it adds least. The owner
@@ -36,3 +37,5 @@ records do not change.
 5. **Rendezvous:** both published fuel costs within the paper's rounding; flown in Basilisk's two-body
    gravity, not the linear model that planned it, with the difference explained. **Met**; see
    [results](test-results.md#rendezvous).
+6. **Landing on the Moon:** lands within its gates; height within 0.5 m rms of the real altimeter's
+   and the last half metre within 0.25 s. **Met**, partly by construction; see [Blue Ghost](blue-ghost.md).
