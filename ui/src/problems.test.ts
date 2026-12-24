@@ -11,14 +11,14 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { AUTO, speedFor } = await import('./store')
 
 const raw = (f: string) => JSON.parse(readFileSync(`tests/fixtures/${f}.json`, 'utf8'))
-const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743' }
+const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743', dragon: 'crew_dragon_demo2-76cdcc81', missed: 'crew_dragon_off_centre-0cd1371c' }
 const open = (f: keyof typeof FILES) => { const d = raw(FILES[f]); const r = parseRecord(JSON.stringify(d)); return { d, r, scene: sceneOf(r)!, by: (key: string) => signals(r).find((s) => s.key === key)! } }
 const world = (f: keyof typeof FILES, craft: number, k: number, body: [number, number, number]) => { const c = open(f).scene.craft[craft]!; return new Vector3(...body).applyQuaternion(c.turn(k)).add(new Vector3(...c.path[k]!)) }
 
 describe('every problem', () => {
   it('keeps the verdict the library gave', () => {
     const got = Object.fromEntries(Object.keys(FILES).map((f) => { const { verdict } = open(f as 'docked').r; return [f, [verdict.passed, verdict.reason]] }))
-    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'], moon: [true, 'landed'] })
+    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'], moon: [true, 'landed'], dragon: [true, 'docked'], missed: [false, 'not captured'] })
   })
   it('names every signal, draws a scene, and starts with a readable number of plots', () => {
     for (const f of Object.keys(FILES)) {
@@ -186,5 +186,50 @@ describe('landing on the Moon', () => {
     const time = [...Array.from({ length: 2400 }, (_, i) => i / 4), ...Array.from({ length: 2000 }, (_, i) => 600 + i / 100)]
     expect(speedFor(undefined, { ...r, time }, 1)).toBe(AUTO)
     expect(speedFor(undefined, { ...r, time: time.slice(0, 2400) }, 1)).toBe(10)
+  })
+})
+
+describe('docking in orbit', () => {
+  const dragon = () => { const o = open('dragon'); return { ...o, last: o.r.time.length - 1, first: o.d.telemetry.latched.findIndex(Boolean) as number } }
+  it('draws both craft from their models, over the Earth, with up away from it', () => {
+    const { scene, r, d } = dragon()
+    expect(scene.craft.map((c) => [c.label, c.tag, (c.shape as { model?: string }).model])).toEqual([['Crew Dragon', undefined, 'crew_dragon'], ['Space Station', undefined, 'iss']])
+    expect(scene.craft[0]!.shape).toMatchObject({ firing: r.telemetry.thruster_share, ring: r.telemetry.ring_m, tilt: r.telemetry.ring_tilt_deg, jets: d.scenario.chaser.thrusters.layout })
+    expect([scene.up, scene.site?.name]).toEqual([-1, 'earth_orbit'])
+  })
+  it('puts the docking planes where the recorded range says they are', () => {
+    const { r, d, last, first } = dragon()
+    const { chaser, target } = d.scenario
+    for (const k of [0, 60, first, last]) {
+      const gap = world('dragon', 0, k, [chaser.port_m, 0, 0]).sub(world('dragon', 1, k, target.port_m))
+      expect(gap.length()).toBeCloseTo(d.telemetry.range_m[k], 4)
+    }
+    expect(world('dragon', 0, r.time.length - 1, [chaser.port_m, 0, 0]).distanceTo(world('dragon', 1, last, target.port_m))).toBeLessThan(0.01)
+  })
+  it("has the ring's face on the port at contact, and drawn in once docked", () => {
+    const { d, last, first } = dragon()
+    const port = d.scenario.target.port_m
+    const face = (k: number) => { const [x, y, z] = d.telemetry.ring_m[k]; return world('dragon', 0, k, [x + 0.05, y, z]) }
+    expect(face(first).distanceTo(world('dragon', 1, first, port))).toBeLessThan(0.02)
+    expect(d.telemetry.ring_m[last][0] + 0.05).toBeCloseTo(d.scenario.chaser.port_m, 2)
+  })
+  it('pushes the way the exhaust does not go', () => {
+    const { scene, d } = dragon()
+    const s = scene.craft[0]!.shape as { jets: { exhaust: number[] }[]; firing: number[][] }
+    // The first burn of the transfer: thrust adds up to the way the craft then speeds up.
+    const k = s.firing.findIndex((f) => Math.max(...f) > 0.7)
+    const push = s.jets.reduce((sum, j, i) => sum.addScaledVector(new Vector3(...(j.exhaust as [number, number, number])), -s.firing[k]![i]!), new Vector3()).applyQuaternion(scene.craft[0]!.turn(k))
+    const [a, b] = [d.telemetry.chaser_velocity_m_s[k - 1], d.telemetry.chaser_velocity_m_s[k + 1]]
+    expect(push.normalize().dot(new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize())).toBeGreaterThan(0.95)
+  })
+  it('marks its phases, contact, latch and hooks, and only those that happened', () => {
+    expect(events(open('dragon').r).map((e) => e.label)).toEqual(expect.arrayContaining(['Docked', 'First Contact', 'Latched', 'Hooks Closed', 'Transfer', 'Final Approach']))
+    const missed = events(open('missed').r).map((e) => e.label)
+    expect(missed).toContain('First Contact')
+    expect(missed).not.toContain('Latched')
+    expect(missed).not.toContain('Hooks Closed')
+  })
+  it('slows down where it was recorded more finely', () => {
+    expect(speedFor(undefined, open('dragon').r, 1)).not.toBe(1)
   })
 })

@@ -24,6 +24,11 @@ first axis points away from the planet.
 **`ICRF`** is where both craft are flown. The orbit's plane is taken as ICRF's X-Y plane: with a point
 mass for a planet, no direction differs from another.
 
+**Docking with the station** uses both. Rows are in `LVLH_ROTATING` about the station's centre of mass, and its
+position is in `ICRF`. Each craft's body axes have x out of its docking port, and z towards the Earth when level.
+Contact is computed among axes that fall round the planet with the station's starting state but do not turn. They
+are used only inside the run and are never recorded.
+
 **`moon_site_enu`** is flat: far from the site its x runs above the curved ground. Velocities are those
 seen from the turning Moon. Its nearest registered frame is `SEZ_ROTATING`, with S = -y, E = x, Z = z. To
 reach `ICRF`, the run takes the Moon's pole as ICRF's Z axis, and the site's meridian as X when the run

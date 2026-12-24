@@ -58,7 +58,7 @@ const KNOWN: Record<string, Known> = {
   'lunar_landing.thrust_n': { label: 'Thrust', note: "Average since the row before, along the body's axis", limits: (r) => { const l = r.scenario.lander; return MAX(l && l.main.thrust_n + l.rcs.thrust_n * l.rcs.positions_m.length) } },
   // No limit line: the travel is so much more than the crush that the plot would look empty.
   'lunar_landing.stroke_m': { label: 'Leg Crush', unit: 'mm', times: 1000, parts: ['NE', 'NW', 'SW', 'SE'], note: 'Recorded in metres' },
-  'orbital_docking.contact_force_n': { label: 'Ring Load', note: 'What the ring carries between the craft' },
+  'orbital_docking.contact_force_n': { label: 'Ring Load', note: "On the ring from the target, along ICRF's axes" },
   'orbital_docking.stroke_m': { label: 'Ring Stroke', limits: (r) => MAX(r.scenario.mechanism?.travel_m) },
   thruster_share: { label: 'Thrusters Firing', unit: 'share', note: 'Share of the time since the row before that each thruster was on' },
   rcs_share: { label: 'RCS Firing', unit: 'share', parts: ['E1', 'E2', 'N1', 'N2', 'W1', 'W2', 'S1', 'S2'], note: 'Share of the time since the row before that each engine was on' },

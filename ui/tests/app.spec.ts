@@ -486,12 +486,14 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
   ['mars_touchdown_tips_over', 'Failed', ['Position', 'Velocity', 'Leg Stroke', 'Thrust', 'Contact Force', 'Tilt']],
   ['szmuk2018_out_of_plane', 'Passed', ['Position', 'Velocity', 'Thrust', 'Tilt', 'Turn Rate', 'Gimbal']],
   ['blue_ghost_m1', 'Passed', ['Altitude', 'Velocity', 'Thrust', 'RCS Firing', 'Tilt', 'Leg Crush']],
+  ['crew_dragon_demo2', 'Passed', ['Range', 'Closing Speed', 'Lateral Offset', 'Misalignment', 'Thrusters Firing', 'Ring Stroke']],
+  ['crew_dragon_off_centre', 'Failed', ['Range', 'Closing Speed', 'Lateral Offset', 'Misalignment', 'Thrusters Firing', 'Ring Stroke']],
   ['carter1991_case3', 'Passed', ['Position', 'Velocity', 'Burns', 'Error Of Linear Plan']],
 ]
 for (const [name, verdict, plots] of PROBLEMS)
   test(`${name} opens, draws and plays`, async ({ page }) => {
-    // Without a graphics card each frame of the Moon and the modelled lander takes seconds.
-    if (name === 'blue_ghost_m1' && process.platform === 'linux') test.setTimeout(180_000)
+    // Without a graphics card each frame of a real place and a modelled craft takes seconds.
+    if (/^(blue_ghost|crew_dragon)/.test(name) && process.platform === 'linux') test.setTimeout(180_000)
     await start(page)
     await open(page, `^${name} `)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
@@ -513,6 +515,8 @@ for (const [name, verdict, plots] of PROBLEMS)
     await expect(page.getByRole('status', { name: 'State' })).toBeVisible()
     await page.waitForTimeout(200)
     await page.screenshot({ path: shots() + `${name}-close.png` })
+    const [card, view] = [(await page.getByRole('status', { name: 'State' }).boundingBox())!, (await page.locator('.trajectory').boundingBox())!]
+    expect(card.x + card.width).toBeLessThanOrEqual(view.x + view.width)
     await page.keyboard.press('Home')
     await page.getByRole('button', { name: 'Play', exact: true }).click()
     await expect.poll(async () => Number(await page.getByTestId('playhead').getAttribute('data-time'))).toBeGreaterThan(0)

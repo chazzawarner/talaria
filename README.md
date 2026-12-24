@@ -53,6 +53,7 @@ Each is checked against something we did not produce:
 | Landing with attitude | Szmuk and Açıkmeşe 2018, and a second solver |
 | Rendezvous | Carter 1991, two cases within its rounding |
 | [Landing on the Moon](docs/blue-ghost.md) | Blue Ghost Mission 1's real altimeter from 48 m down, 0.22 m rms, partly by construction |
+| [Docking with the station](docs/crew-dragon.md) | Ranges read from NASA's video of Crew Dragon Demo-2, mostly by construction, and the docking standard's limits |
 
 [Results](docs/test-results.md) has the numbers and their caveats. Some of the 2018 paper's inputs are not
 printed and had to be inferred, so part of that match is by construction.
@@ -71,7 +72,7 @@ uv run talaria export runs/* --out results.zip       # everything, in open forma
 ```
 
 `run` exits 0 only if every check passes, 1 if the plan or the flight failed, and 2 for bad input. There
-are 14 [scenarios](scenarios); three are meant to fail.
+are 16 [scenarios](scenarios); four are meant to fail.
 
 To see runs in the desktop app, which needs [Node](https://nodejs.org) and has only been used on macOS:
 
@@ -113,7 +114,7 @@ summary. An export adds a readable report and CSV files.
 | `packages/basilisk` | Basilisk's dynamics, as a Rust crate and a Python module |
 | `ui` | The desktop app for recorded runs |
 | `scenarios`, `assets/vehicles` | What to fly |
-| `assets/sites` | Real landing places |
+| `assets/sites` | Real places |
 
 Guidance packages never import the lab or a simulator. They plug in through entry points:
 `talaria.guidance`, `talaria.attitude_guidance` and `talaria.impulsive_guidance`.

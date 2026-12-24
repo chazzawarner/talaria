@@ -11,6 +11,7 @@ not produce.
 | 4 | **Landing with attitude.** Position and attitude planned together | Non-convex guidance, solved by successive convexification | Szmuk and Açıkmeşe 2018, published parameters | Done |
 | 5 | **Orbital rendezvous.** Meet a target in circular orbit on least fuel | An orbital frame | Carter 1991, two cases | Done |
 | 6 | **Landing on the Moon.** Blue Ghost Mission 1, from 20 km to rest on crushed legs | Real flight, pulsed engines, phases, a turning Moon | NASA's altimeter curve and Firefly's published times | Done |
+| 7 | **Docking with the station.** Crew Dragon Demo-2, from 400 m below to hooks closed | Contact in orbit, control through pulsed thrusters in any layout, a ring that is drawn in | Ranges read from NASA's video, the docking standard's limits | Done |
 
 **Why this order.** Touchdown brings in contact, which docking reuses. Both make the simulator trusted
 before new guidance is judged in it. Rendezvous comes last because it adds least. The owner
@@ -39,3 +40,6 @@ records do not change.
    [results](test-results.md#rendezvous).
 6. **Landing on the Moon:** lands within its gates; height within 0.5 m rms of the real altimeter's
    and the last half metre within 0.25 s. **Met**, partly by construction; see [Blue Ghost](blue-ghost.md).
+7. **Docking with the station:** captures inside the docking standard's limits and stays joined; range within 5 m
+   rms of the real one beyond 10 m and 0.5 m inside it. **Met**, mostly by construction; see
+   [Crew Dragon](crew-dragon.md).

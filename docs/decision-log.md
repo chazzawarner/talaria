@@ -68,6 +68,13 @@ Smaller decisions, all 2026-12-23:
 | Crushed legs are friction, not springs | Honeycomb takes a steady force and does not spring back |
 | The app may draw a real place, and says what it invented | Ground, dust and stones are not in the record. The legend is labelled |
 | The Moon landing's half-step check repeats the first flight's pulses | Its flight software rounds pulses to whole ticks, so a hair's difference made it another flight, 28 mm away |
+| Docking in orbit is its own problem, beside the older one | They share the ring's checks and little else. The older one has answers worked out by hand, worth keeping simple |
+| MuJoCo's scene falls round the planet with the craft, and gravity is what is left over | 7,000 km from the origin a double resolves a nanometre, too coarse for contact at these loads |
+| Guidance for the approach stays in the lab, not a package of its own | One caller so far, and holds and straight lines are no method. Move it when a second scenario needs another |
+| Thruster choice is least squares with the remainder carried over | Works for any layout that can push and turn every way. A layout that cannot is refused |
+| The real docking's clock starts at contact seen in the picture, not at the call | They differ by 3.2 s, or 25 cm of range |
+| Hooks close once the ring is in and still | Closing on a creeping craft gave 4.3 kN, above the standard's limit |
+| The app draws an Earth, with invented light | Under the real sun, which was low, little could be seen |
 
 ## Mistakes worth remembering
 
@@ -104,3 +111,8 @@ Smaller decisions, all 2026-12-23:
   of descent, and the last 6 m of readings had been left out. A check must cover the moment that matters.
 - Landing softly, it then bounced, and no two time steps agreed on where it stopped. The tolerances were
   right: its switches were read too seldom, and its engines held a speed while standing on the ground.
+- Angular momentum seemed to appear from nowhere when Crew Dragon docked, five times over the limit. The books were
+  wrong, not the physics: the station's own torque jumps at the start of each window and was averaged across the
+  jump. The limit was left alone, and the error is now forty times below it.
+- The real flight's last 10 m failed its check by 2%. The easy answer was a looser limit; the right one was that the
+  clock was wrong. See [Crew Dragon](crew-dragon.md#contact-and-a-check-that-failed).

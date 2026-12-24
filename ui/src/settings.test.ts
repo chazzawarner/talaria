@@ -4,7 +4,7 @@ import { blank, changes, partProblem, problem, settings, type ScenarioFile } fro
 
 const file: ScenarioFile = JSON.parse(readFileSync('tests/scenario.json', 'utf8'))
 const all = settings(file, 'gfold')
-const others = ['docking', 'mars_touchdown', 'szmuk2018_out_of_plane', 'carter1991_case3', 'blue_ghost_m1'].map((n) => JSON.parse(readFileSync(`tests/scenarios/${n}.json`, 'utf8')) as ScenarioFile)
+const others = ['docking', 'mars_touchdown', 'szmuk2018_out_of_plane', 'carter1991_case3', 'blue_ghost_m1', 'crew_dragon_demo2'].map((n) => JSON.parse(readFileSync(`tests/scenarios/${n}.json`, 'utf8')) as ScenarioFile)
 const at = (path: string) => all.find((s) => s.path === path)!
 
 /** Readings from the real flight are evidence, not settings. Neither is a list with nothing in it. */
@@ -92,4 +92,18 @@ test('what is inside a list can be set: each phase of a flight has its own group
   expect(at('lander.rcs.positions_m.3')).toMatchObject({ group: 'Lander', label: 'Position 4', parts: ['x', 'y'], unit: 'm' })
   const { send } = changes(moon, all, { 'scenario.flight.phases.1.duration_s': 50 })
   expect(send).toEqual({ 'scenario.flight.phases.1.duration_s': 50, 'scenario.name': 'blue_ghost_m1_edited', 'scenario.description': 'Edited from blue_ghost_m1. Pitch Over, Duration: 50 s (was 60 s).' })
+})
+
+test("a docking in orbit names its phases, its thrusters and both craft's parts", () => {
+  const dragon = others[5]!
+  const all = settings(dragon, '')
+  const at = (path: string) => all.find((s) => s.path === `scenario.${path}`)!
+  const groups = [...new Set(all.map((s) => s.group))]
+  expect(groups).toEqual(expect.arrayContaining(['Orbit', 'Chaser', 'Target', 'Docking Ring', 'Capture Limits', 'Waypoint 0', 'Transfer', 'Manual Test', 'Final Approach', 'Pass Limits']))
+  expect(at('flight.phases.7.speed_m_s')).toMatchObject({ group: 'Final Approach', label: 'Speed', unit: 'm/s', was: 0.08 })
+  expect(at('flight.phases.1.to_m')).toMatchObject({ group: 'Transfer', parts: ['x', 'y', 'z'] })
+  expect(at('chaser.thrusters.layout.3.exhaust')).toMatchObject({ group: 'Chaser', label: 'Thruster 4 Exhaust', parts: ['x', 'y', 'z'] })
+  expect(at('mechanism.tilt_damping_n_m_s_rad')).toMatchObject({ label: 'Tilt Damping', unit: 'N m s/rad' })
+  expect(all.filter((s) => !s.label.trim()).map((s) => s.path)).toEqual([])
+  expect(new Set(all.map((s) => `${s.group} ${s.label} ${s.unit}`)).size).toBe(all.length)
 })

@@ -291,6 +291,39 @@ short, and a law 20% weak.
 comparisons with the real flight run each night. Of 12 more bugs planted in the lunar code, the short tests caught
 11 and missed engines that stop on one foot, not three. A test of the computer alone now catches it.
 
+## Docking with the station
+
+`crew_dragon_demo2`, Basilisk over MuJoCo in a scene that falls round the Earth. 28 of 28 checks pass.
+
+| | Flown | Limit or real value |
+|---|---|---|
+| Range against the real one beyond 10 m, rms | 1.9 m, worst 2.8 m | 5 m |
+| Range over the last 10 m, rms | 0.17 m | 0.5 m |
+| Time over the last 10 m | 121.2 s | 120.8 s, within 10 s |
+| Closing speed at contact | 0.079 m/s | 0.05 to 0.10 m/s |
+| Lateral offset at contact | 0.1 mm, with perfect navigation | 100 mm |
+| Peak load on the ring | 567 N | 3500 N |
+| Ring pushed in by | 8.5 cm | 30 cm |
+| Momentum not explained by gravity | 5e-8 N s | 1e-3 N s |
+| Resting place moves at half the step | 0.08 mm | 5 mm |
+| Propellant used | 38.6 kg | |
+
+The match is mostly by construction, and one real-flight check failed first: [Crew Dragon](crew-dragon.md#contact-and-a-check-that-failed).
+
+**Meant to fail:** `crew_dragon_off_centre` believes the port to be 15 cm to one side, touches 14.9 cm off against
+a limit of 10 cm, and is not caught.
+
+**Independent checks.** Sharing among thrusters costs no more than 0.2% above the least that SciPy's
+linear program finds. The transfer arrives when two bodies are flown round a point mass by SciPy. The whole scene, given the same pulses,
+moves as two separate Basilisk spacecraft do.
+
+**Planted bugs caught:** all 10 tried in guidance, thrusters and ring: signs of the tide and of attitude feedback, a
+transfer from the wrong place, 1% too much speed, a port 10 cm off, a thruster's arm reversed, small pushes forgotten,
+the ring's inertia counted twice, a latch that lets go, and a load without its lever arm.
+
+**A bug found on the way,** older than this work: asked for next to nothing, a powered lander could be told to thrust
+at less than its engine's least. A generated input found it; there is now a test.
+
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 
 | Intervals | 50 | 100 | 200 | 400 | 800 |

@@ -22,8 +22,14 @@ export function useTip<T extends object>(record: RunRecord, panel: RefObject<HTM
   return [tip?.record === record ? tip.of : undefined, (of?: T) => setTip(of && { record, of })] as const
 }
 
+/** A signal with many parts, such as twelve thrusters, takes several rows. In one the card ran past the panel. */
+const split = (s: Signal): Signal[] => (s.parts.length <= 4 ? [s] : Array.from({ length: Math.ceil(s.parts.length / 4) }, (_, i) => {
+  const four = [i * 4, i * 4 + 4] as const
+  return { ...s, key: `${s.key} ${i}`, parts: s.parts.slice(...four), values: s.values.slice(...four) }
+}))
+
 /** What the given signals read at one row, beside the pointer. */
-export function State({ all, time, k, x, y }: { all: Signal[]; time: number[]; k: number; x: number; y: number }) {
+export function State({ all: given, time, k, x, y }: { all: Signal[]; time: number[]; k: number; x: number; y: number }) {
   const card = useRef<HTMLDivElement>(null)
   // Beside the pointer on whichever side has room, and never past the panel's edge.
   useLayoutEffect(() => {
@@ -35,6 +41,7 @@ export function State({ all, time, k, x, y }: { all: Signal[]; time: number[]; k
     el.style.left = `${Math.max(8, left)}px`
     el.style.top = `${Math.max(8, Math.min(y + 14, panel.clientHeight - el.offsetHeight - 8))}px`
   })
+  const all = given.flatMap(split)
   const parts = Math.max(...all.map((s) => s.parts.length))
   // Signals whose parts have the same names share one heading: East means nothing for a turn about a body axis.
   const names = (s: Signal) => (s.parts.length > 1 ? s.parts.join() : '')

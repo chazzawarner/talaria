@@ -33,10 +33,11 @@
 14. Landing legs: what stiffness, damping and friction? `mars_touchdown` uses 40 kN/m and 4 kN s/m a leg,
     chosen to stop 1550 kg in about 0.1 m, not taken from a real leg.
 15. The docking ring's 3 kN/m and 6.3 kN s/m are chosen to stop 10 t in 5 cm. It only slides: a real
-    one also tilts to line the craft up. Does that matter to anything we would ask?
+    one also tilts to line the craft up. Does that matter to anything we would ask? The station docking's ring tilts;
+    the older problem's does not.
 16. Uniform gravity is set on MuJoCo's compiled model before every step, since a recompile discards
     it. Basilisk's own gravity module is the supported way; worth moving to if bodies ever need
-    different gravity.
+    different gravity. In orbit they do, and there each body is given its own pull less that on the origin.
 
 **Landing with attitude**
 
@@ -73,3 +74,13 @@
 30. After a gentle landing the legs crush only 3 to 6 mm, and halving the step then moves the deepest crush by
     about its limit of 1%, or 0.04 mm. In 24 short landings on different slopes and at different masses, 7 went
     over it, by up to 2.6 times. Should the limit have a floor in millimetres, or the contact step be shorter?
+
+**Docking with the station**
+
+31. Crew Dragon's real ring swings for about 20 s after contact and ours does not. What are its stiffness and
+    damping? None are published; the swing's period, 4 to 5 s, could be used to fit them.
+32. Which way does each Draco fire? Directions are inferred from the shape of the hull.
+33. What is a Draco's shortest pulse? 20 ms is chosen. It sets how finely the craft can be held.
+34. Which sign convention do NASA's cross products of inertia for the station follow?
+35. How should a craft back off after a missed capture? Needed before sensors or faults are added.
+36. How often would it dock with real sensors? Nothing here has noise.
