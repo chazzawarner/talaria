@@ -72,7 +72,7 @@ test('the title is centred and the result opens its details', async ({ page }) =
   expect((await mid('.result'))[0] - right).toBeLessThan(12)
   expect(Math.abs((left + right) / 2 - 720)).toBeLessThan(2)
   const details = page.getByRole('region', { name: 'Run Details' })
-  const button = page.getByRole('button', { name: 'Passed' })
+  const button = page.getByRole('button', { name: 'Passed', exact: true })
   await expect(details).toHaveCount(0)
   await button.hover()
   await expect(details).toContainText('Target Reached')
@@ -251,6 +251,7 @@ test('panels can be dragged, repeated, closed and are remembered', async ({ page
   await page.screenshot({ path: shots() + 'dragging.png' })
   await page.mouse.up()
   await expect(page.getByRole('table', { name: 'Checks' })).toBeVisible()
+  await page.locator('.tab[data-panel="trajectory"]').click() // The tab beside Checks took its place.
   await expect(page.locator('.trajectory')).toBeVisible()
   expect((await box('checks')).y).toBeGreaterThan(300)
   // A second Signals panel keeps its own choice of signals.
@@ -264,7 +265,7 @@ test('panels can be dragged, repeated, closed and are remembered', async ({ page
   await expect(page.locator('[data-panel="signals-2"]')).toBeVisible()
   await expect.poll(async () => Math.abs((await box('checks')).y - y)).toBeLessThan(3)
   await expect(page.getByRole('button', { name: 'Speed', pressed: true })).toHaveCount(1)
-  for (const name of ['Signals 2', 'Checks', 'Signals', 'Trajectory']) await page.getByRole('button', { name: `Close ${name}`, exact: true }).click()
+  for (const name of ['Signals 2', 'Checks', 'Signals', 'Problem', 'Craft', 'Trajectory']) await page.getByRole('button', { name: `Close ${name}`, exact: true }).click()
   await expect(page.getByText('No Panels Open')).toBeVisible()
   // The logo has a drawing for each theme and changes with it.
   const drawn: string[] = []

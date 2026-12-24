@@ -51,6 +51,8 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 &item("add-trajectory", "Trajectory", None)?,
                 &item("add-signals", "Signals", None)?,
                 &item("add-checks", "Checks", None)?,
+                &item("add-problem", "Problem", None)?,
+                &item("add-craft", "Craft", None)?,
             ])?,
             &item("reset-layout", "Reset Layout", None)?,
             &appearance,

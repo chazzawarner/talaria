@@ -1,0 +1,177 @@
+{
+ "schema": "talaria.description/1",
+ "problem": "docking",
+ "name": "docking",
+ "description": "A 10 t craft docks with a slowly turning 20 t one, off centre, crooked and in limits.",
+ "goal": "Fly a free craft down another's docking axis and touch it gently and straight enough for a ring to latch and hold them together.",
+ "equations": [
+  {
+   "name": "Ring",
+   "latex": "F = -k\\,s - c\\,\\dot s"
+  },
+  {
+   "name": "Captured if, at contact",
+   "latex": "v_{\\min} \\le v_x \\le v_{\\max}, \\quad \\lVert r_{yz} \\rVert \\le r_{\\max}, \\quad \\text{and turned, turning and sliding little}"
+  },
+  {
+   "name": "Conserved",
+   "latex": "\\sum m v, \\quad \\sum \\left(r \\times m v + J\\omega\\right)"
+  }
+ ],
+ "symbols": [
+  {
+   "latex": "k",
+   "meaning": "Ring stiffness",
+   "path": "scenario.mechanism.stiffness_n_m",
+   "value": 3000.0,
+   "source": "chosen"
+  },
+  {
+   "latex": "c",
+   "meaning": "Ring damping",
+   "path": "scenario.mechanism.damping_n_s_m",
+   "value": 6300.0,
+   "source": "chosen"
+  },
+  {
+   "latex": "v_{\\min}, v_{\\max}",
+   "meaning": "Closing speed",
+   "path": "scenario.capture_limits.closing_m_s",
+   "value": [
+    0.05,
+    0.1
+   ],
+   "source": null
+  },
+  {
+   "latex": "r_{\\max}",
+   "meaning": "Most sideways offset",
+   "path": "scenario.capture_limits.lateral_m",
+   "value": 0.1,
+   "source": null
+  },
+  {
+   "latex": "v_x",
+   "meaning": "Closing speed aimed for",
+   "path": "scenario.control.contact_speed_m_s",
+   "value": 0.075,
+   "source": null
+  }
+ ],
+ "evidence": [
+  "Linear and angular momentum, conserved through contact and latching",
+  "Impacts worked out by hand",
+  "The same flight at half the time step"
+ ],
+ "craft": [
+  {
+   "name": "chaser",
+   "values": [
+    {
+     "path": "scenario.chaser.mass_kg",
+     "value": 10000.0,
+     "source": "published: IDSS Interface Definition Document F, table 3.3.1.2-1"
+    },
+    {
+     "path": "scenario.chaser.inertia_kg_m2",
+     "value": [
+      17000.0,
+      42000.0,
+      42000.0
+     ],
+     "source": "published: IDSS Interface Definition Document F, table 3.3.1.2-1"
+    },
+    {
+     "path": "scenario.chaser.port_m",
+     "value": 3.5,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.visual.body_radius_m",
+     "value": 1.8,
+     "source": "inferred: an even cylinder of about this mass and inertia"
+    },
+    {
+     "path": "scenario.chaser.visual.body_length_m",
+     "value": 6.3,
+     "source": "inferred: an even cylinder of about this mass and inertia"
+    },
+    {
+     "path": "scenario.chaser.max_force_n",
+     "value": 400.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.max_torque_n_m",
+     "value": 400.0,
+     "source": null
+    }
+   ]
+  },
+  {
+   "name": "target",
+   "values": [
+    {
+     "path": "scenario.target.mass_kg",
+     "value": 20000.0,
+     "source": "published: IDSS Interface Definition Document F, table 3.3.1.2-1"
+    },
+    {
+     "path": "scenario.target.inertia_kg_m2",
+     "value": [
+      55000.0,
+      135000.0,
+      135000.0
+     ],
+     "source": "published: IDSS Interface Definition Document F, table 3.3.1.2-1"
+    },
+    {
+     "path": "scenario.target.port_m",
+     "value": 4.3,
+     "source": null
+    },
+    {
+     "path": "scenario.target.visual.body_radius_m",
+     "value": 2.3,
+     "source": "inferred: an even cylinder of about this mass and inertia"
+    },
+    {
+     "path": "scenario.target.visual.body_length_m",
+     "value": 8.0,
+     "source": "inferred: an even cylinder of about this mass and inertia"
+    }
+   ]
+  },
+  {
+   "name": "mechanism",
+   "values": [
+    {
+     "path": "scenario.mechanism.ring_radius_m",
+     "value": 0.6,
+     "source": null
+    },
+    {
+     "path": "scenario.mechanism.ring_mass_kg",
+     "value": 50.0,
+     "source": null
+    },
+    {
+     "path": "scenario.mechanism.stiffness_n_m",
+     "value": 3000.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.mechanism.damping_n_s_m",
+     "value": 6300.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.mechanism.travel_m",
+     "value": 0.3,
+     "source": null
+    }
+   ]
+  }
+ ],
+ "calculated": {}
+}

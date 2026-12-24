@@ -1,0 +1,178 @@
+{
+ "schema": "talaria.description/1",
+ "problem": "touchdown",
+ "name": "mars_touchdown",
+ "description": "A 1550 kg lander comes down at 1.5 m/s, drifting a little, on a 5 degree slope.",
+ "goal": "Bring a rigid lander down the last metres on four sprung legs. The engine stops when a foot touches. Does it come to rest upright, within the travel of its legs?",
+ "equations": [
+  {
+   "name": "Descent",
+   "latex": "T = m\\left(g + k_v\\,(-v_d - v_z)\\right)"
+  },
+  {
+   "name": "Engine",
+   "latex": "\\dot T_{\\text{real}} = \\frac{T - T_{\\text{real}}}{\\tau}"
+  },
+  {
+   "name": "Each leg",
+   "latex": "F = -k\\,s - c\\,\\dot s, \\quad 0 \\le s \\le s_{\\max}"
+  },
+  {
+   "name": "A rigid one would tip if",
+   "latex": "\\tan\\beta > \\frac{\\text{reach of its lower feet}}{h}"
+  }
+ ],
+ "symbols": [
+  {
+   "latex": "m",
+   "meaning": "Mass",
+   "path": "scenario.lander.mass_kg",
+   "value": 1550.0,
+   "source": null
+  },
+  {
+   "latex": "v_d",
+   "meaning": "Descent speed",
+   "path": "scenario.control.descent_speed_m_s",
+   "value": 1.5,
+   "source": null
+  },
+  {
+   "latex": "k_v",
+   "meaning": "Speed gain",
+   "path": "scenario.control.speed_gain_per_s",
+   "value": 2.0,
+   "source": null
+  },
+  {
+   "latex": "\\tau",
+   "meaning": "Engine lag",
+   "path": "scenario.lander.engine_lag_s",
+   "value": 0.1,
+   "source": null
+  },
+  {
+   "latex": "k",
+   "meaning": "Leg stiffness",
+   "path": "scenario.lander.legs.stiffness_n_m",
+   "value": 40000.0,
+   "source": "chosen"
+  },
+  {
+   "latex": "c",
+   "meaning": "Leg damping",
+   "path": "scenario.lander.legs.damping_n_s_m",
+   "value": 4000.0,
+   "source": "chosen"
+  },
+  {
+   "latex": "s_{\\max}",
+   "meaning": "Leg travel",
+   "path": "scenario.lander.legs.travel_m",
+   "value": 0.4,
+   "source": null
+  },
+  {
+   "latex": "h",
+   "meaning": "Centre of mass above soles",
+   "path": "scenario.lander.centre_of_mass_height_m",
+   "value": 1.8,
+   "source": null
+  },
+  {
+   "latex": "\\beta",
+   "meaning": "Slope of the ground",
+   "path": "scenario.ground.slope_deg",
+   "value": 5.0,
+   "source": null
+  }
+ ],
+ "evidence": [
+  "At rest, the ground pushes back with exactly the lander's weight",
+  "The ground never adds energy",
+  "The slope and speed at which a rigid lander tips, worked out by hand",
+  "The same flight at half the time step"
+ ],
+ "craft": [
+  {
+   "name": "lander",
+   "values": [
+    {
+     "path": "scenario.lander.mass_kg",
+     "value": 1550.0,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.inertia_kg_m2",
+     "value": [
+      1500.0,
+      1500.0,
+      2000.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.lander.centre_of_mass_height_m",
+     "value": 1.8,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.body_radius_m",
+     "value": 1.2,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.body_height_m",
+     "value": 1.8,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.legs.footprint_radius_m",
+     "value": 2.0,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.legs.stiffness_n_m",
+     "value": 40000.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.lander.legs.damping_n_s_m",
+     "value": 4000.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.lander.legs.travel_m",
+     "value": 0.4,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.legs.foot_mass_kg",
+     "value": 10.0,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.legs.foot_radius_m",
+     "value": 0.15,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.max_thrust_n",
+     "value": 13000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.engine_lag_s",
+     "value": 0.1,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.max_torque_n_m",
+     "value": 500.0,
+     "source": null
+    }
+   ]
+  }
+ ],
+ "calculated": {}
+}

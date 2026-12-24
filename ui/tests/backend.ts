@@ -5,6 +5,9 @@ export type Setup = {
   scenario: string
   /** Scenario files that differ from that one, by file name. */
   others: Record<string, string>
+  /** Recorded campaigns by folder name, and what the library says of each problem by its schema. */
+  campaigns?: Record<string, string>
+  descriptions?: Record<string, string>
   /** Newest first, as the library lists them. */
   listed: string[]
   /** What a scenario run records, and what the file picker returns. */
@@ -51,13 +54,16 @@ export function backend(setup: Setup) {
   const answer = async (cmd: string, args: any) => {
     const longest = setup.wait?.[cmd] ?? 0
     // What is on disk is read when asked for, and arrives later.
-    const list = cmd === 'list_workspace' && { root: '/w', runs: listed.map(head), scenarios: ['broken.yaml', 'torn.yaml', 'weak.yaml', ...Object.keys(setup.others)] }
+    const list = cmd === 'list_workspace' && { root: '/w', runs: listed.map(head), campaigns: Object.entries(setup.campaigns ?? {}).map(([id, text]) => { const d = JSON.parse(text); return { id, name: d.campaign.name, runs: d.summary.runs, passed: d.summary.passed, created_utc: null, error: null } }), scenarios: ['broken.yaml', 'torn.yaml', 'weak.yaml', ...Object.keys(setup.others)] }
     if (longest) await new Promise((r) => setTimeout(r, random ? Math.random() * longest : longest))
     if (list) return list
     if (cmd === 'open_run') return records[args.id]
+    if (cmd === 'open_campaign') return setup.campaigns![args.id]
+    if (cmd === 'describe_inputs') { const said = setup.descriptions?.[args.inputs.scenario.schema]; if (!said) throw 'nothing said'; return said }
     if (cmd === 'open_scenario') { if (args.scenario === 'torn.yaml') throw 'bad yaml'; return setup.others[args.scenario] ?? scenario }
     if (cmd === 'pick_run') { if (random ? Math.random() < 0.5 : b.cancelPick) return null; b.asked = nameOf(recorded); return records[recorded] }
-    if (cmd === 'run_scenario') {
+    if (cmd === 'run_member' && args.index === 158) return { id: null, output: 'error: no such run' }
+    if (cmd === 'run_scenario' || cmd === 'run_member') {
       if (args.scenario === 'broken.yaml') return { id: null, output: 'error: bad scenario' }
       if (!listed.includes(recorded)) listed.push(recorded)
       b.asked = nameOf(recorded)
@@ -65,7 +71,7 @@ export function backend(setup: Setup) {
     }
   }
   addEventListener('pointermove', (e) => { b.pointer = [e.clientX, e.clientY] }, true)
-  addEventListener('click', (e) => { const run = (e.target as Element).closest?.('button.run'); if (run) b.asked = nameOf(run.getAttribute('title')!.split('\n').at(-1)!) }, true)
+  addEventListener('click', (e) => { const run = (e.target as Element).closest?.('button.run'); if (run) { const id = run.getAttribute('title')!.split('\n').at(-1)!; b.asked = setup.campaigns?.[id] ? JSON.parse(setup.campaigns[id]!).campaign.name : nameOf(id) } }, true)
   Object.assign(window, {
     backend: b, __TAURI_EVENT_PLUGIN_INTERNALS__: { unregisterListener() {} },
     __TAURI_INTERNALS__: {

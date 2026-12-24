@@ -12,7 +12,7 @@ export function Craft({ craft, k }: { craft: Body; k: number }) {
   return <group position={at} quaternion={craft.turn(k)} renderOrder={10}><Look shape={craft.shape} k={k} push={craft.push?.(k)} /></group>
 }
 
-function Look({ shape: s, k, push }: { shape: Shape; k: number; push?: Push }) {
+export function Look({ shape: s, k, push }: { shape: Shape; k: number; push?: Push }) {
   if (s.kind === 'lander') return <Lander radius={s.radius} height={s.height} push={push} />
   if (s.kind === 'legged') return <Legged shape={s} stroke={s.stroke[k]} push={push} />
   if (s.kind === 'model') return <Suspense><BlueGhost shape={s} k={k} /></Suspense>

@@ -4,6 +4,7 @@ import { Empty } from './design/components'
 import { Icon, Logo } from './design/Icon'
 import { setTheme } from './design/theme'
 import { addPanel, arrange, Dock, type Kind } from './dock'
+import { Campaign } from './panels/Campaign'
 import { NewRun } from './panels/NewRun'
 import { Playback } from './panels/Playback'
 import { Result } from './panels/Result'
@@ -15,6 +16,7 @@ const UNREADABLE = { passed: false, reason: 'record unreadable' }
 
 export function App() {
   const record = useStore((s) => s.record)
+  const campaign = useStore((s) => s.campaign)
   const error = useStore((s) => s.openError)
   const ready = useStore((s) => s.listing?.runs.length === 0 || !!s.listError)
   const sidebar = useStore((s) => s.sidebar)
@@ -54,14 +56,15 @@ export function App() {
     <div className="app">
       <header className="bar" data-tauri-drag-region="deep">
         <button type="button" className="icon" aria-label={sidebar ? 'Hide Runs' : 'Show Runs'} title={sidebar ? 'Hide Runs' : 'Show Runs'} aria-expanded={sidebar} aria-controls="runs" onClick={toggleSidebar}><Icon name="sidebar" /></button>
-        <h1>{record?.name ?? 'Talaria'}</h1>
+        <h1>{record?.name ?? campaign?.name ?? 'Talaria'}</h1>
         {record ? <Result key={record.name + record.outcome} verdict={record.verdict} record={record} /> : error && <Result verdict={UNREADABLE} />}
       </header>
       <main>
         {sidebar && <Runs />}
         <div className="stage">
           <Dock />
-          {!record && (error ? <Empty fail title="Record Unreadable">{error}</Empty> : ready && <Empty mark={<Logo />} title="No Run Open">Open a run to see its path, signals and checks.</Empty>)}
+          {campaign && <Campaign key={campaign.name + campaign.runs.length} campaign={campaign} />}
+          {!record && !campaign && (error ? <Empty fail title="Record Unreadable">{error}</Empty> : ready && <Empty mark={<Logo />} title="No Run Open">Open a run to see its path, signals and checks.</Empty>)}
         </div>
       </main>
       {!!record?.time.length && <Playback record={record} />}

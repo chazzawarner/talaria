@@ -356,7 +356,7 @@ function Below({ at, slope, footprint: { shape }, touching }: { at: P; slope: nu
   </>
 }
 
-class NoWebGL extends Component<{ children: ReactNode }, { error?: Error }> {
+export class NoWebGL extends Component<{ children: ReactNode }, { error?: Error }> {
   state: { error?: Error } = {}
   static getDerivedStateFromError = (error: Error) => ({ error })
   render = () => (this.state.error ? <Empty title="No 3D View">{this.state.error.message}</Empty> : this.props.children)
