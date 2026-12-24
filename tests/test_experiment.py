@@ -8,7 +8,7 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
-from conftest import ROOT
+from conftest import CASES, ROOT
 from talaria_contracts import GuidanceStatus
 from talaria_lab import cli, experiment
 from talaria_lab.experiment import execute, guidance_names
@@ -17,23 +17,14 @@ from talaria_lab.plant import PointMassPlant
 from talaria_lab.plots import save_plots
 
 
-@pytest.mark.parametrize(
-    "name",
-    ["mars_descent", "mars_descent_min_fuel", "mars_descent_off_nominal", "blackmore2010_case1"],
-)
-def test_scenario_passes_every_check(scenario, name):
+@pytest.mark.parametrize("name", ["nominal", "least_fuel", "off_nominal"])
+def test_lands_and_passes_every_check(scenario, name):
     run = execute(*scenario(name))
     assert run.passed, (run.outcome, [c for c in run.checks if not c.passed])
 
 
-def test_time_search_finds_the_published_optimum(scenario):
-    """The feasible window with 400 kg is about 1 s wide inside a 40 s search range."""
-    run = execute(*scenario("blackmore2010_case1"))
-    assert run.problem.final_time_s == pytest.approx(78.4, abs=1.0)
-
-
 def test_time_search_returns_the_cheapest_plan(scenario):
-    s, v = scenario("mars_descent_min_fuel")
+    s, v = scenario("least_fuel")
     run = execute(s, v)
     best = run.problem.final_time_s
     assert run.solution.trajectory.duration_s == pytest.approx(best)
@@ -45,8 +36,8 @@ def test_time_search_returns_the_cheapest_plan(scenario):
 
 def test_running_dry_is_reported_as_such(scenario):
     """A plant that burns faster than guidance believed empties the tank before landing."""
-    s, v = scenario("mars_descent")
-    thirsty = v.model_copy(update={"engine": v.engine.model_copy(update={"isp_s": 40.0})})
+    s, v = scenario()
+    thirsty = v.model_copy(update={"engine": v.engine.model_copy(update={"isp_s": 10.0})})
     run = execute(s, v, PointMassPlant(thirsty, s.truth.gravity_m_s2))
     assert run.outcome == "propellant_exhausted" and not run.passed
 
@@ -56,7 +47,7 @@ def test_nothing_flies_without_a_plan(scenario):
         def reset(self, state):
             raise AssertionError("the plant was started")
 
-    s, v = scenario("mars_descent_infeasible")
+    s, v = scenario("infeasible")
     run = execute(s, v, Grounded(v, s.truth.gravity_m_s2))
     assert run.solution.status is GuidanceStatus.INFEASIBLE
     assert run.outcome == "guidance_failed" and not run.passed and not run.telemetry
@@ -83,7 +74,7 @@ def test_a_plan_that_fails_its_checks_is_not_flown(scenario, monkeypatch, tmp_pa
     monkeypatch.setattr(
         experiment, "make_guidance", lambda name, config: Overconfident(real(name, config))
     )
-    s, v = scenario("mars_descent")
+    s, v = scenario()
     run = execute(s, v, Grounded(v, s.truth.gravity_m_s2))
     assert run.solution.status is GuidanceStatus.SOLVED
     assert run.outcome == "guidance_failed" and not run.passed and not run.telemetry
@@ -94,7 +85,7 @@ def test_a_plan_that_fails_its_checks_is_not_flown(scenario, monkeypatch, tmp_pa
 
 
 def test_feedback_is_what_rescues_the_off_nominal_case(scenario):
-    s, v = scenario("mars_descent_off_nominal")
+    s, v = scenario("off_nominal")
     s = s.model_copy(update={"control": s.control.model_copy(update={"bandwidth_rad_s": 0.0})})
     run = execute(s, v)
     assert run.outcome == "crashed" and not run.passed
@@ -102,7 +93,7 @@ def test_feedback_is_what_rescues_the_off_nominal_case(scenario):
 
 def test_same_vehicle_flies_with_every_guidance(scenario):
     assert guidance_names() == ["gfold", "polynomial"]
-    s, vehicle = scenario("mars_descent_min_fuel")
+    s, vehicle = scenario("least_fuel")
     fuel = {}
     for name in guidance_names():
         guidance = s.guidance.model_copy(update={"algorithm": name, "config": {}})
@@ -113,7 +104,9 @@ def test_same_vehicle_flies_with_every_guidance(scenario):
 
 
 def test_baseline_refuses_what_it_cannot_do(scenario):
-    s, v = scenario("blackmore2010_case1")
+    s, v = scenario()
+    low = {"position_m": (400, 0, 100), "velocity_m_s": (20, 0, -15)}
+    s = s.model_copy(update={"initial": s.initial.model_copy(update=low)})
     guidance = s.guidance.model_copy(update={"algorithm": "polynomial", "config": {}})
     run = execute(s.model_copy(update={"guidance": guidance}), v)
     assert run.solution.status is GuidanceStatus.CONSTRAINT_VIOLATION
@@ -122,8 +115,8 @@ def test_baseline_refuses_what_it_cannot_do(scenario):
 
 def test_plant_truth_does_not_leak_into_guidance(scenario):
     """Changing only the plant must leave the plan untouched, bit for bit."""
-    nominal = execute(*scenario("mars_descent")).solution.trajectory
-    off = execute(*scenario("mars_descent_off_nominal")).solution.trajectory
+    nominal = execute(*scenario()).solution.trajectory
+    off = execute(*scenario("off_nominal")).solution.trajectory
     np.testing.assert_array_equal(nominal.position_m, off.position_m)
     np.testing.assert_array_equal(nominal.thrust_accel_start, off.thrust_accel_start)
 
@@ -142,7 +135,7 @@ def test_guidance_package_stands_alone():
 
 
 def test_cli_run_replay_and_tamper_detection(tmp_path, capsys):
-    path = str(ROOT / "scenarios/mars_descent.yaml")
+    path = str(CASES / "descent.yaml")
     assert cli.main(["validate", path]) == 0
     assert cli.main(["run", path, "--out", str(tmp_path)]) == 0
     (out,) = tmp_path.iterdir()
@@ -163,13 +156,10 @@ def test_cli_run_replay_and_tamper_detection(tmp_path, capsys):
 
 
 def test_cli_exit_codes(tmp_path):
-    infeasible = str(ROOT / "scenarios/mars_descent_infeasible.yaml")
-    assert cli.main(["run", infeasible, "--out", str(tmp_path)]) == 1
-    text = (
-        (ROOT / "scenarios/mars_descent.yaml")
-        .read_text()
-        .replace("../assets", str(ROOT / "assets"))
-    )
+    text = (CASES / "descent.yaml").read_text().replace("lander.yaml", str(CASES / "lander.yaml"))
+    infeasible = tmp_path / "infeasible.yaml"
+    infeasible.write_text(text.replace("fixed_s: 15", "fixed_s: 4"))
+    assert cli.main(["run", str(infeasible), "--out", str(tmp_path / "runs")]) == 1
     for bad in (
         text.replace("mars_local_enu", "j2000"),
         text.replace("algorithm: gfold", "algorithm: nope"),

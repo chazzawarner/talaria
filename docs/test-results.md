@@ -10,6 +10,10 @@ Measured 2026-12-23. Apple M5 Pro, macOS 27.2 arm64, Python 3.13.13, CVXPY 1.10.
 On Linux, 2026-12-24, GitHub's Ubuntu 24.04 x64: 309 Python, 33 Rust, 43 app unit and 60 browser tests
 passed with no change to the code or to any tolerance. The browser tests drew 3D in software.
 
+**Lighter tests, 2026-12-24.** Moving whole scenarios to the nightly run cut the tests from 256 s of
+processor time to 94 s. Coverage stayed at 99%, and all of 14 newly planted bugs were caught: in docking,
+touchdown, landing with attitude, polynomial and attitude guidance, and replay.
+
 **Planted bugs.** 27 deliberate bugs, one at a time, across the plant, tracker, checks, run logic and
 schemas. A suite of 92 tests, covering about 94% of the code, caught 16. It now catches all 27. The
 bugs were chosen by hand, so this shows those gaps are closed, not that none remain.

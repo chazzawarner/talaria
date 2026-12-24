@@ -36,7 +36,7 @@ def fly(make):
 
 @pytest.fixture
 def vehicle(scenario):
-    return scenario("mars_descent")[1]
+    return scenario()[1]
 
 
 def test_free_fall(fly):

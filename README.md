@@ -126,6 +126,7 @@ Guidance packages never import the lab or a simulator. They plug in through entr
 ```sh
 uv run ruff check . && uv run mypy packages && uv run pytest
 (cd packages/basilisk && cargo test)
+uv run pytest -m example     # flies every scenario whole; GitHub does this each night
 ```
 
 The app has [its own checks](ui/README.md#checks). [AGENTS.md](AGENTS.md) holds the working rules, for people

@@ -7,13 +7,13 @@ from talaria_contracts import NS_PER_S, PlantEvent, ThrustCommand, TruthState
 from talaria_lab.experiment import execute
 
 
-@pytest.mark.parametrize(
-    "name",
-    ["mars_descent", "mars_descent_min_fuel", "mars_descent_off_nominal", "blackmore2010_case1"],
-)
+@pytest.mark.parametrize("name", ["nominal", "off_nominal"])
 def test_same_commands_same_flight(scenario, name):
+    compare(*scenario(name))
+
+
+def compare(s, vehicle):
     """The plan asks for 1 mm and 1 mm/s. They agree to 1e-11, so hold them to 1e-9."""
-    s, vehicle = scenario(name)
     log = execute(s, vehicle).telemetry
     plants = [
         plant_for(b, vehicle, s.truth.gravity_m_s2, s.truth.thrust_scale)
@@ -40,7 +40,7 @@ def test_same_commands_same_flight(scenario, name):
 
 @pytest.mark.parametrize("force", [(0, 0, 0), (900, -300, 3000), (0, 0, 6500)])
 def test_both_reach_the_ground_together(scenario, force):
-    _, vehicle = scenario("mars_descent")
+    _, vehicle = scenario()
     ends = []
     for backend in ("basilisk", "analytic"):
         plant = plant_for(backend, vehicle, (0, 0, -3.711))
@@ -53,5 +53,5 @@ def test_both_reach_the_ground_together(scenario, force):
 
 
 def test_scenarios_use_basilisk_unless_told_otherwise(scenario):
-    s, v = scenario("mars_descent")
+    s, v = scenario()
     assert execute(s, v).backend["backend"] == "basilisk"

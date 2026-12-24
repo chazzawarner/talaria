@@ -7,27 +7,18 @@ import zipfile
 
 import pytest
 import yaml
-from conftest import ROOT
+from conftest import CASES
 from talaria_lab import cli, plugins
 from talaria_lab.problems import PROBLEMS, solve
 from talaria_lab.record import Record, ScenarioBase
 from talaria_lab.verification import Check
 
-SCENARIOS = {
-    "touchdown": "mars_touchdown",
-    "docking": "docking",
-    "attitude_landing": "szmuk2018_in_plane",
-    "rendezvous": "carter1991_case3",
-}
+NAMES = [p.name for p in PROBLEMS.values()]  # each has a case of the same name
 
 
-def test_every_problem_has_a_scenario_here():
-    assert {p.name for p in PROBLEMS.values()} == set(SCENARIOS)
-
-
-@pytest.mark.parametrize("name", SCENARIOS.values())
-def test_run_replay_tamper_and_export(name, tmp_path, capsys):
-    path = str(ROOT / "scenarios" / f"{name}.yaml")
+@pytest.mark.parametrize("name", NAMES)
+def test_run_replay_and_export(name, tmp_path, capsys):
+    path = str(CASES / f"{name}.yaml")
     assert cli.main(["validate", path]) == 0
     assert cli.main(["run", path, "--out", str(tmp_path / "runs")]) == 0
     (out,) = (tmp_path / "runs").iterdir()
@@ -57,6 +48,12 @@ def test_run_replay_tamper_and_export(name, tmp_path, capsys):
     assert "all checks passed" in files["report.md"].decode()
     assert (summary["outcome"], summary["passed"]) == (document["outcome"], "1")
 
+
+def test_replay_notices_a_changed_record(tmp_path):
+    path = str(CASES / "rendezvous.yaml")
+    assert cli.main(["run", path, "--out", str(tmp_path)]) == 0
+    (out,) = tmp_path.iterdir()
+    document = json.loads((out / "run.json").read_text())
     document["telemetry"]["time_s"][3] += 0.01
     (out / "run.json").write_text(json.dumps(document))
     assert cli.main(["replay", str(out)]) == 1
@@ -79,7 +76,7 @@ def test_unknown_problems_are_refused():
 
 
 def test_landing_guidance_cannot_be_forced_on_another_problem(capsys):
-    path = str(ROOT / "scenarios/mars_touchdown.yaml")
+    path = str(CASES / "touchdown.yaml")
     assert cli.main(["run", path, "--guidance", "gfold"]) == 2
     assert "landing" in capsys.readouterr().err
 

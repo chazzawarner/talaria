@@ -34,7 +34,8 @@ oracles = ["gfold==0.3.2", "casadi==3.8.2"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q -n 6"
+addopts = "-q -n 6 -m 'not example'"
+markers = ["example: flies a whole scenario or repeats a benchmark; run nightly with -m example"]
 
 [tool.coverage.run]
 source_pkgs = [

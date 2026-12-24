@@ -1,6 +1,8 @@
 from pathlib import Path
+from typing import Any
 
 import pytest
+import yaml
 from talaria_contracts import (
     Capability,
     FlatGravityPointMass,
@@ -8,10 +10,33 @@ from talaria_contracts import (
     PathConstraints,
     PoweredDescentProblem,
 )
-from talaria_lab.config import Truth, load
+from talaria_lab.config import Scenario, Truth, Vehicle
 from talaria_lab.experiment import make_plant
 
 ROOT = Path(__file__).parent.parent
+CASES = ROOT / "tests" / "cases"  # small flights made for the tests; scenarios/ is for people
+
+
+def document(name: str, **changes: dict[str, Any]) -> dict[str, Any]:
+    """A case with some of its sections updated."""
+    d = yaml.safe_load((CASES / f"{name}.yaml").read_text())
+    for section, values in changes.items():
+        d[section] = d.get(section, {}) | values
+    return d
+
+
+VARIANTS = {
+    "nominal": {},
+    "least_fuel": {"final_time": {"search_s": [8, 25]}},
+    "off_nominal": {"truth": {"gravity_m_s2": [0, 0, -3.748], "thrust_scale": 0.97}},
+    "infeasible": {"final_time": {"fixed_s": 4}},
+}
+
+
+def descent_case(variant: str = "nominal") -> tuple[Scenario, Vehicle]:
+    d = document("descent") | VARIANTS[variant]
+    vehicle = yaml.safe_load((CASES / d["vehicle"]).read_text())
+    return Scenario.model_validate(d), Vehicle.model_validate(vehicle)
 
 
 def descent(
@@ -46,11 +71,11 @@ def blackmore(crossrange_speed=0.0, tf=78.4, dry=1505.0, isp=200.476):
 
 
 def plant_for(backend, vehicle, gravity, thrust_scale=1.0):
-    scenario, _ = load(ROOT / "scenarios/mars_descent.yaml")
+    scenario, _ = descent_case()
     truth = Truth(backend=backend, gravity_m_s2=gravity, thrust_scale=thrust_scale)
     return make_plant(scenario.model_copy(update={"truth": truth}), vehicle)
 
 
 @pytest.fixture
 def scenario():
-    return lambda name: load(ROOT / "scenarios" / f"{name}.yaml")
+    return descent_case

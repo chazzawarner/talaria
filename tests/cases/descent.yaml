@@ -1,0 +1,15 @@
+schema: talaria.scenario/1
+name: descent
+description: The last 200 m of a descent.
+frame: mars_local_enu
+vehicle: lander.yaml
+initial: {position_m: [60, -30, 200], velocity_m_s: [-3, 2, -20]}
+target: {position_m: [0, 0, 0], velocity_m_s: [0, 0, 0]}
+constraints: {glide_slope_half_angle_deg: 45}
+final_time: {fixed_s: 15}
+guidance:
+  algorithm: gfold
+  config: {intervals: 30}
+  gravity_m_s2: [0, 0, -3.711]
+  thrust_reserve_fraction: 0.05
+truth: {gravity_m_s2: [0, 0, -3.711]}
