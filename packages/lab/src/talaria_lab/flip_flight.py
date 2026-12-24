@@ -57,7 +57,9 @@ class Phase(_Model):
 
     name: Annotated[str, Field(pattern=r"^[a-z_]+$")]
     engines: Annotated[int, Field(ge=1)]
-    target_m: Vec3  # along, across and above the arms
+    # Along, across and above the arms. Along may be left out: then it is wherever the craft gets to
+    # with the least jerk.
+    target_m: tuple[float | None, float, float]
     velocity_m_s: Vec3
     push_m_s2: tuple[float, float] = (0.0, 0.0)  # to be speeding up by at the end, along and across
     duration_s: Positive
@@ -77,7 +79,9 @@ class Flight(_Model):
     flip: Flip
     phases: tuple[Phase, ...] = Field(min_length=1)
     capture: Capture
-    position_bandwidth_rad_s: Positive  # with which a phase's plan is followed
+    # With which a phase's plan is followed: along the ground by leaning, and upward by throttle.
+    position_bandwidth_rad_s: Positive
+    height_bandwidth_rad_s: Positive
     max_lean_deg: Positive
     attitude_bandwidth_rad_s: Positive
     roll_bandwidth_rad_s: Positive  # engines near the axis roll a craft slowly
@@ -164,6 +168,7 @@ class Computer:
         self._arrive_s = 0.0
         self._from = 0.0
         below = known.centre_of_mass_m - known.engines.pivot_height_m
+        self._last_nose = self._standing(config.capture.engines)[1].apply(UP)
         self._still_m = known.inertia_kg_m2[1] / known.inertia_mass_kg / below
         self._thrust_n, self._line = 0.0, UP
         pairs = (known.shape.forward, known.shape.aft)
@@ -174,20 +179,30 @@ class Computer:
     # Where it is
 
     def _here(self, nav: RigidNavigation) -> tuple[Vector, Vector]:
-        """Where the pins would be if it stood upright, and how fast that point moves.
+        """Where the pins would be if it stood as it will on the arms, and how fast that point moves.
 
         Once the engines steer, it is reckoned from the point on the axis that a push at the engines
         does not move sideways at first: it swings the tail out and the nose in, and here they
         cancel. A craft steered by its centre of mass starts every correction the wrong way."""
         k = self._k
-        ahead = 0.0
+        ahead, nose = 0.0, UP
         if self.phase not in (FALL, FLIP):
-            ahead = self._still_m
+            ahead, nose = self._still_m, self._last_nose
         body = Rotation.from_quat(nav.quaternion, scalar_first=True)
         point = nav.position_m + ahead * body.apply(UP)
         moving = nav.velocity_m_s + body.apply(np.cross(nav.omega_rad_s, ahead * UP))
-        pins = point + (k.pins_m - k.centre_of_mass_m - ahead) * UP
-        return self.axes @ (pins - k.arms_m), self.axes @ moving
+        up_to_pins = (k.pins_m - k.centre_of_mass_m - ahead) * nose
+        return self.axes @ (point - k.arms_m) + up_to_pins, self.axes @ moving
+
+    def _standing(self, engines: int) -> tuple[Vector, Rotation]:
+        """The line that so many engines push along when nothing turns the craft, in body axes: from
+        their middle through the centre of mass. And the turn that brings that line upright."""
+        middle = np.mean(self._k.engines.positions_m[:engines], axis=0)
+        line = np.array([*-middle, self._k.centre_of_mass_m - self._k.engines.pivot_height_m])
+        line /= np.linalg.norm(line)
+        about = np.cross(line, UP)
+        size = float(np.linalg.norm(about))
+        return line, Rotation.from_rotvec(about * (math.asin(size) / max(size, 1e-12)))
 
     def _enter(self, phase: str, t: float) -> None:
         self.phase, self.starts[phase], self._plan = phase, t, None
@@ -226,10 +241,12 @@ class Computer:
         time runs out, faster than a craft this slow to turn can follow."""
         p, zero = self._flying, np.zeros(3)
         if self._plan is None:
-            to = Point(
-                np.array(p.target_m), np.array(p.velocity_m_s), np.array([*p.push_m_s2, 0.0]), zero
-            )
-            self._plan = Plan(t, self._arrive_s - t, Point(here, v, leaning, zero), to)
+            left = self._arrive_s - t
+            speed, push = np.array(p.velocity_m_s), np.array([*p.push_m_s2, 0.0])
+            free = here + (v + speed) / 2 * left + (leaning - push) * left**2 / 12
+            there = [free[0] if p.target_m[0] is None else p.target_m[0], *p.target_m[1:]]
+            to = Point(np.array(there), speed, push, zero)
+            self._plan = Plan(t, left, Point(here, v, leaning, zero), to)
         return self._plan.at(t)
 
     def _wanted(self, here: Vector, v: Vector, leaning: Vector, to: Point) -> Vector:
@@ -243,7 +260,8 @@ class Computer:
         )
         late = 2 / c.attitude_bandwidth_rad_s
         off, slip = to.position_m - here, to.velocity_m_s - v
-        out = to.acceleration_m_s2 + w**2 * off + 2 * w * slip
+        high = c.height_bandwidth_rad_s
+        out = to.acceleration_m_s2 + high**2 * off + 2 * high * slip
         jerk = (
             to.jerk_m_s3 + 3 * w * (to.acceleration_m_s2 - leaning) + 3 * w**2 * slip + w**3 * off
         )
@@ -300,6 +318,7 @@ class Computer:
         self._folds = np.where([spread, spread, False, False], 0.0, self._most)
         push, drag_turn = self._surfaces.load(density, wind, nav.omega_rad_s, self._folds)
         lit = tuple(range(n))
+        below = k.centre_of_mass_m - k.engines.pivot_height_m
         if self.phase == FLIP:
             since = t - self.starts[FLIP]
             lit = tuple(i for i in range(n) if since >= i * c.flip.light_every_s - 1e-9)
@@ -321,7 +340,9 @@ class Computer:
             thrust = c.flip.throttle * len(lit) * k.engines.thrust_n
         else:
             zero, gravity = np.zeros(3), k.gravity_m_s2 * UP
-            air = self.axes @ body.apply(push) / nav.mass_kg
+            # The engines hold against the air's turning, and that too pushes the craft sideways.
+            hold = np.array([drag_turn[1], -drag_turn[0], 0.0]) / below
+            air = self.axes @ body.apply(push + hold) / nav.mass_kg
             leaning = self._thrust_n / nav.mass_kg * (self.axes @ body.apply(self._line)) + air
             if self.phase == CAPTURE:
                 to = Point(zero, np.array([0.0, 0.0, -c.capture.descent_speed_m_s]), zero, zero)
@@ -330,28 +351,22 @@ class Computer:
                 to = self._planned(t, here, v, leaning)
                 engines, lean = self._flying.engines, c.max_lean_deg
             lit = lit[:engines]
-            # Engines to one side of the middle push along a line through the centre of mass, so the
-            # craft leans to stand on them.
+            # The craft leans to stand on engines that are to one side.
             # It starts to lean for the next phase's engines a little before the others go out.
             soon = engines
             if self.phase != CAPTURE and self._arrive_s - t < 1 / c.attitude_bandwidth_rad_s:
                 soon = self._engines_next
-            middle = np.mean(k.engines.positions_m[:soon], axis=0)
-            line = np.array([*-middle, k.centre_of_mass_m - k.engines.pivot_height_m])
-            line /= np.linalg.norm(line)
-            lean_in = np.cross(line, UP)
-            size = float(np.linalg.norm(lean_in))
-            stand = Rotation.from_rotvec(lean_in * (math.asin(size) / max(size, 1e-12)))
+            line, stand = self._standing(soon)
             push_line, self._line = self.axes @ body.apply(line), line
             wanted = self._wanted(here, v, leaning, to)
             aim = wanted + gravity - air
-            # Engines only push up. Too high or too slow, stay upright and wait.
-            aim[2] = max(aim[2], k.gravity_m_s2 / 2)
+            # Engines push no less than so much and no more: lean by what they will really give.
+            most = len(lit) * k.engines.thrust_n / nav.mass_kg
+            aim[2] = np.clip(aim[2], k.engines.least_throttle * most, most)
             aim[:2] = self._capped(aim[:2], lean, aim[2])
             torque = self._turn(body, self._facing(self.axes.T @ aim) * stand, nav, inertia)
             thrust = nav.mass_kg * float((wanted + gravity - air) @ push_line)
         torque -= drag_turn
-        below = k.centre_of_mass_m - k.engines.pivot_height_m
         throttle, swivels = point(k.engines, below, list(lit), thrust, torque)
         self._thrust_n = throttle * len(lit) * k.engines.thrust_n
         roll = 0.0

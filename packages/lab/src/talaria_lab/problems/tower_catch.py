@@ -31,9 +31,10 @@ CONTACT_TIME_S = 0.01  # MuJoCo's stiff spring between pin and rail settles over
 SENSED_M = 1e-3  # a pin this close above a rail presses its switch
 CONTACT_FROM_M = 1.0  # height of the pins above the rails from which steps are short
 RAIL_HALF_THICK_M = 0.5
+MOST_LATE_S = 2.0  # a webcast's display behind its picture
 
 # What the checks allow, fixed before the first flight. Reasons are in docs/starship.md.
-STEADY_FALL_TOL = 0.05  # of weight, between the air's push and weight just before the flip
+STEADY_FALL_TOL = 0.02  # of weight, between the air's push and what a steady fall needs
 REST_SPEED_TOL_M_S = 5e-3
 WEIGHT_TOL = 2e-3
 AIR_TOL = 1e-6  # of weight, between Basilisk's push of the air and our own sum
@@ -211,7 +212,8 @@ def _model(s: Scenario, position: Vector, quaternion: Vector) -> str:
         for k, side in enumerate(sides)
     )  # fmt: skip
     return f"""<mujoco><compiler angle="radian" inertiafromgeom="false"/>
-<default><geom contype="1" conaffinity="0" condim="6" friction="{tower.friction!r} 0.005 {tower.rocking_m!r}"
+<default><geom contype="1" conaffinity="0" condim="6"
+  friction="{tower.friction!r} 0.005 {tower.rocking_m!r}"
   solref="{CONTACT_TIME_S!r} 1"/></default>
 <option cone="elliptic" impratio="10" tolerance="1e-14" iterations="200"/>
 <worldbody>
@@ -392,9 +394,12 @@ class _Catch:
                     self.peak_travel_m = max(
                         self.peak_travel_m, *(-scene.joint(f"give_{k}") for k in (0, 1))
                     )
-                    self._note(truth)
+                    if self.computer.phase != SHUT_DOWN or scene.time_ns % (5 * tick_ns) == 0:
+                        self._note(truth)
                 if self._pins(truth)[0][:, 2].max() < -5.0:
                     return  # past the arms
+                if self._repeat is not None and self.contact is not None:
+                    return
             if not close:
                 self._note(truth)
 
@@ -477,7 +482,8 @@ class _Catch:
             air_torque_n_m=turn,
             arm_travel_m=[-scene.joint(f"give_{k}") for k in (0, 1)],
             pin_contact=self.pressed,
-            contact_force_n=scene.totals().contact_force_n,
+            # On the arms: MuJoCo gives it for the later of the two bodies in the scene.
+            arm_force_n=scene.totals().contact_force_n,
         )  # fmt: skip
         for key, value in row.items():
             self.log.setdefault(key, []).append(np.round(np.asarray(value, float), 9).tolist())
@@ -489,14 +495,24 @@ def _angle_deg(a: Vector, b: Vector) -> Vector:
     return np.asarray(np.degrees(np.arccos(np.clip(cosine, -1, 1))))
 
 
-def against_reference(s: Scenario, log: dict[str, list[Any]], stopped_s: float) -> Vector:
-    """Flown height minus the real ship's at each of its readings, less the mean difference: what
-    height the real reading was of, and how late it was shown, are not known."""
+def against_reference(
+    s: Scenario, log: dict[str, list[Any]], stopped_s: float
+) -> tuple[Vector, float, float]:
+    """Flown height minus the real ship's at each of its readings, the height added to the readings,
+    and how late they are taken to be. What the display measures its height from, and how far behind
+    the picture it runs, are not known, so both are fitted: the height freely, the delay up to 2 s."""
     assert s.reference is not None
     before, reading = np.array(s.reference.altitude).T
-    flown = np.interp(stopped_s - before, log["time_s"], log["above_arms_m"])
-    off = flown - reading
-    return np.asarray((off - off.mean())[stopped_s - before >= log["time_s"][0]])
+    best: tuple[float, Vector, float, float] | None = None
+    for late in np.linspace(0, MOST_LATE_S, 81):
+        at = stopped_s - before - late
+        off = np.interp(at, log["time_s"], log["above_arms_m"]) - reading
+        rms = float(off.std())
+        if at[0] >= log["time_s"][0] and (best is None or rms < best[0]):
+            best = rms, np.asarray(off - off.mean()), float(off.mean()), float(late)
+    if best is None:
+        raise ValueError("the flight starts after the first real reading")
+    return best[1:]
 
 
 def _flown(run: _Catch, s: Scenario) -> tuple[list[Check], dict[str, float]]:
@@ -519,8 +535,11 @@ def _flown(run: _Catch, s: Scenario) -> tuple[list[Check], dict[str, float]]:
         flip_error_deg=lean,
         height_lost_in_flip_m=float(log["above_arms_m"][lit] - log["above_arms_m"][done]),
     )
+    # Falling into thicker air, a craft at its steady speed is always slowing down a little.
+    steady = 1 + results["fall_speed_m_s"] ** 2 / (2 * s.gravity_m_s2 * s.air.scale_height_m)
     checks = [
-        Check("fall: air's push minus weight, in weights", abs(push - 1), STEADY_FALL_TOL, ""),
+        Check("fall: air's push minus a steady fall's, in weights", abs(push - steady),
+              STEADY_FALL_TOL, ""),
         Check("flip: angle from the one ordered at its end", abs(lean), FLIP_TOL_DEG, "deg"),
         Check("flip: peak turn rate", results["flip_peak_rate_deg_s"],
               s.gates.flip_rate_deg_s, "deg/s"),
@@ -575,7 +594,7 @@ def execute(s: Scenario) -> Record:
     weight = float(end["mass_kg"]) * s.gravity_m_s2
     speed = float(np.linalg.norm(end["velocity_m_s"]))
     burn = starts[SHUT_DOWN] - starts[FLIP]
-    on = float(np.abs(end["contact_force_n"] - [0, 0, weight]).max()) / weight
+    on = float(np.abs(end["arm_force_n"] + [0, 0, weight]).max()) / weight
     gap = run.air_gap(np.array(log["time_s"]) <= c["time_s"])
     books = run.speed_at_touch_m_s - np.array(log["velocity_m_s"][0]) - run.books_m_s
     half = _Catch(s, finer=2, repeat=run)
@@ -610,9 +629,13 @@ def execute(s: Scenario) -> Record:
         Check("half step: first touch moves", moved, HALF_STEP_TOL_M, "m"),
     ]  # fmt: skip
     if s.reference is not None:
-        off = against_reference(s, log, starts[SHUT_DOWN])
+        off, added, late = against_reference(s, log, starts[SHUT_DOWN])
         rms = float(np.sqrt(np.mean(off**2)))
-        record.results["reference_altitude_worst_m"] = float(np.abs(off).max())
+        record.results |= dict(
+            reference_altitude_worst_m=float(np.abs(off).max()),
+            reference_height_added_m=added,
+            reference_late_s=late,
+        )
         record.checks += [
             Check("real flight: height, rms difference", rms, gates.altitude_rms_m, "m"),
             Check("real flight: time from first engine lit to last out, difference",
@@ -640,10 +663,9 @@ def plot(record: Record, path: Path) -> None:
     axes[0, 0].plot(t, log["above_arms_m"], color=TRUTH, label="flown here")
     if s.reference:
         before, real = np.array(s.reference.altitude).T
-        flown = np.interp(-before, t, log["above_arms_m"])
-        axes[0, 0].plot(
-            -before, real + (flown - real).mean(), "o", ms=3, color=LIMIT, label="webcast"
-        )
+        added = record.results.get("reference_height_added_m", 0.0)
+        late = record.results.get("reference_late_s", 0.0)
+        axes[0, 0].plot(-before - late, real + added, "o", ms=3, color=LIMIT, label="webcast")
         axes[0, 0].legend()
     axes[0, 0].set(title="Height of the pins above the arms", ylabel="m")
     axes[0, 1].plot(t, -log["velocity_m_s"][:, 2], color=TRUTH)

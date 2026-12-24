@@ -9,8 +9,8 @@ gravity_m_s2: 9.79
 air: {density_kg_m3: 1.225, scale_height_m: 10200} # the standard atmosphere, to 0.2% up to 2 km
 ship:
   visual: starship
-  dry_mass_kg: 145000
-  inertia_kg_m2: [3.9e+7, 3.9e+7, 3.0e+6]
+  dry_mass_kg: 154000
+  inertia_kg_m2: [4.15e+7, 4.15e+7, 3.2e+6]
   centre_of_mass_m: 20.8
   shape:
     length_m: 52.1
@@ -59,46 +59,57 @@ tower:
   stiffness_n_m: 5.0e+6
   damping_n_s_m: 6.0e+5
   travel_m: 0.5
-  moving_mass_kg: 20000
+  moving_mass_kg: 5000
   friction: 0.3
   rocking_m: 0.1
 initial:
-  along_m: -330
-  across_m: 25
-  above_m: 1850
-  along_m_s: 10
+  along_m: -230
+  across_m: 1
+  above_m: 2600
+  along_m_s: 0
   across_m_s: 0
   sink_m_s: 100
-  mass_kg: 165000
-flight:
+  mass_kg: 175000
+flight: # all chosen, but for the engines and times, which follow the webcast
   period_ms: 20
   fall:
-    along_speed_m_s: 10
-    along_at_ignition_m: -220
+    along_speed_m_s: 0
+    along_at_ignition_m: -222
     position_bandwidth_rad_s: 0.3
     attitude_bandwidth_rad_s: 0.8
     max_tilt_deg: 10
   flip:
-    ignition_height_m: 950
+    ignition_height_m: 917
     light_every_s: 0.54
-    begin_s: 1.6
-    duration_s: 4.0
+    begin_s: 1.0
+    duration_s: 4.7
     past_upright_deg: 20
-    throttle: 0.55
+    throttle: 0.42
   phases:
-    - {name: three_engines, engines: 3, target_m: [16, 0, 130], velocity_m_s: [0, 0, -38], duration_s: 5.36}
-    - {name: two_engines, engines: 2, target_m: [0, 0, 6], velocity_m_s: [0, 0, -4], duration_s: 6.32}
+    - name: three_engines
+      engines: 3
+      target_m: [null, 0, 110]
+      velocity_m_s: [3, 0, -31.5]
+      push_m_s2: [-3.5, 0]
+      duration_s: 5.26
+    - name: two_engines
+      engines: 2
+      target_m: [0, 0, 1.2]
+      velocity_m_s: [0, 0, -1.2]
+      duration_s: 6.32
   capture:
     engines: 1
-    descent_speed_m_s: 0.8
+    descent_speed_m_s: 0.9
     speed_gain_per_s: 2.0
     position_bandwidth_rad_s: 0.6
     max_lean_deg: 5
   position_bandwidth_rad_s: 0.5
-  max_lean_deg: 25
-  attitude_bandwidth_rad_s: 2.0
+  height_bandwidth_rad_s: 1.2
+  max_lean_deg: 28
+  attitude_bandwidth_rad_s: 1.8
   roll_bandwidth_rad_s: 0.5
-  max_turn_rate_deg_s: 60
+  max_turn_rate_deg_s: 14
+truth: {settle_s: 60}
 gates:
   sink_rate_m_s: 1.5
   drift_m_s: 0.5
