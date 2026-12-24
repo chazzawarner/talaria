@@ -296,15 +296,13 @@ class _Books:
             way = [self._f.at(f"chaser_{kind}"), *map(self._f.site, valve.through)]
             way.append(self._f.at(f"target_{kind}"))
             p = p + w * (way[-1] - way[0])
-            for a, b in zip(way, way[1:], strict=False):
-                turning = turning + w * np.cross(a, b)
+            turning = turning + w * np.cross(way[:-1], way[1:]).sum(axis=0)
         return p, np.asarray(turning - np.cross(self._point, p))
 
     def _acting(self) -> tuple[Vector, Vector]:
-        force, torque = np.zeros(3), np.zeros(3)
-        for push, at, twist in self._f.outside():
-            force, torque = force + push, torque + np.cross(at - self._point, push) + twist
-        return force, torque
+        pushes, places, twists = map(np.array, zip(*self._f.outside(), strict=True))
+        torques = np.cross(places - self._point, pushes) + twists
+        return pushes.sum(axis=0), torques.sum(axis=0)
 
     def open(self) -> None:
         """Begin an interval over which the thrusters do not change."""
@@ -338,6 +336,9 @@ class _Flown:
         self._on = np.zeros(2 * self._n)
         self.impulse_n_s = np.zeros(2)
         self._fired_s = np.zeros(2 * self._n)  # since the last row
+        self._pushed_n_s = np.zeros(
+            3
+        )  # the chaser by the target, from what it is as each chunk ends
         self._row_ns = 0
         self.meeting: Relative | None = None
         self.latched: _Grip | None = None
@@ -636,7 +637,9 @@ class _Flown:
             self.worst_attitude_deg = max(self.worst_attitude_deg, self.attitude_error_deg())
         if repeating:
             return
-        load = float(np.linalg.norm(self.load()))
+        force = self.load()
+        self._pushed_n_s += force * seconds
+        load = float(np.linalg.norm(force))
         if self.locked is None:
             self.peak_probe_n = max(self.peak_probe_n, load)
             self.peak_stroke_m = max(self.peak_stroke_m, abs(self.stroke_m))
@@ -746,7 +749,7 @@ class _Flown:
             target_thruster_share=share[n:],
             propellant_used_kg=self.used_kg,
             flow_kg_s=[valve.flow_kg_s for valve in self.valves.values()],
-            joint_force_n=turn.apply(self.load()),
+            joint_force_n=turn.apply(self._pushed_n_s / span if span else self._pushed_n_s),
             balance_m=self.balance(),
             latched=float(self.latched is not None),
             locked=float(self.locked is not None),
@@ -759,7 +762,7 @@ class _Flown:
             # To a tenth of a micrometre: enough to draw it, in a third of the space.
             places = 9 if "omega" in key else 7
             self.log.setdefault(key, []).append(np.round(np.asarray(value, float), places).tolist())
-        self._fired_s = np.zeros_like(self._fired_s)
+        self._fired_s, self._pushed_n_s = np.zeros_like(self._fired_s), np.zeros(3)
         self._row_ns = ns
 
     def moved_kg(self) -> float:

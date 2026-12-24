@@ -21,6 +21,7 @@ MEANT_TO_FAIL = {
     "docking_too_fast": "not_captured",
     "crew_dragon_off_centre": "not_captured",
     "starship_engine_out": "missed_the_arms",
+    "starship_refuelling_unsettled": "drew_gas",
 }
 NAMES = sorted(p.stem for p in SCENARIOS.glob("*.yaml"))
 
@@ -67,6 +68,29 @@ def test_rendezvous_costs_what_was_published(name, cost):
 )
 def test_both_plants_agree_over_a_whole_descent(name):
     compare(*load(SCENARIOS / f"{name}.yaml"))
+
+
+@pytest.mark.example
+def test_filling_a_starship_costs_and_settles_as_plain_sums_say():
+    """None of these are published. docs/starship-refuelling.md says what they are for."""
+    record = solve(read("starship_refuelling"))
+    r, log = record.results, {k: np.array(v) for k, v in record.telemetry.items()}
+    t, stack = log["time_s"], record.scenario.stack
+    # A push of mass times acceleration, at 70 s of impulse, by engines set 10 degrees off.
+    kg = np.interp(r["transferring_starts_s"], t, log["chaser_propellant_kg"].sum(axis=1))
+    kg += np.interp(r["transferring_starts_s"], t, log["target_propellant_kg"].sum(axis=1)) + 308e3
+    lasts = r["finishing_starts_s"] - r["transferring_starts_s"]
+    speed = 70 * 9.80665 * 0.985
+    burnt = kg * (1 - np.exp(-stack.settling_m_s2 * lasts / speed))
+    assert r["transferring_used_kg"] == pytest.approx(burnt, rel=0.02)
+    # The way in settles the tanker. It climbs at 0.2 m/s and pushes forward so as not to fall
+    # behind, by twice the orbit's rate times its climb. Its liquid is left behind.
+    rate = (3.986004418e14 / 6.728e6**3) ** 0.5
+    deep = log["chaser_propellant_kg"][:, 0] / (1141 * np.pi * 4.5**2)
+    clear = log["chaser_liquid_m"][:, 0] - deep / 2 - 6
+    landed = t[np.flatnonzero(clear < 0.05)[0]]
+    climbs_from = r["approach_starts_s"] + 0.2 / 0.005 / 2  # half way through gathering speed
+    assert landed - climbs_from == pytest.approx((2 * clear[0] / (2 * rate * 0.2)) ** 0.5, rel=0.05)
 
 
 def solid(mass_kg, radius_m, length_m):

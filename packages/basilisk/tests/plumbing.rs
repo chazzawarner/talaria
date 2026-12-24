@@ -188,3 +188,25 @@ fn nonsense_is_refused() {
     s.advance(STEP).unwrap();
     assert!(s.pipe("left", "right", &["a"]).is_err());
 }
+
+#[test]
+fn moving_liquid_outward_on_a_spinning_craft_takes_eulers_torque() {
+    // Euler's equation for a pump: torque = flow x spin x (r2^2 - r1^2). Here 5 kg/s goes from 1 m to 5 m
+    // off the axis of a craft so heavy that its spin hardly changes.
+    let model = r#"<mujoco><option tolerance="1e-14" iterations="200"/><worldbody>
+      <body name="hull"><freejoint/><inertial pos="0 0 0" mass="1e6" diaginertia="1e7 1e7 1e7"/><site name="on"/>
+        <body name="in" pos="1 0 0"><joint name="in" type="slide" axis="0 0 1" limited="true" range="-1 1"/>
+          <inertial pos="0 0 0" mass="300" diaginertia="60 60 90"/></body>
+        <body name="out" pos="5 0 0"><joint name="out" type="slide" axis="0 0 1" limited="true" range="-1 1"/>
+          <inertial pos="0 0 0" mass="300" diaginertia="60 60 90"/></body>
+      </body></worldbody></mujoco>"#;
+    let mut s = Scene::new(model, [0.0; 3], STEP, &["on"]).unwrap();
+    let pipe = s.pipe("in", "out", &["on"]).unwrap();
+    s.set_velocity("hull", [0.0; 3], [0.0, 0.0, 0.1]).unwrap();
+    s.pump(pipe, 5.0, S).unwrap();
+    s.advance(20 * S).unwrap();
+    let slowed = 0.1 - s.body("hull").unwrap().omega_rad_s[2];
+    let torque = 5.0 * 0.1 * (25.0 - 1.0);
+    let wanted = torque * 19.5 / 1e7; // the flow took a second to build up
+    assert!((slowed / wanted - 1.0).abs() < 2e-3, "{slowed} {wanted}");
+}
