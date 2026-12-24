@@ -4,6 +4,9 @@
   `packages/basilisk/`.
 - A bug fix starts with a failing test. Try new checks against a planted bug (`docs/verification.md`).
 - Do not open windows from tests.
+- Tests fly small cases of their own (`tests/cases/`), as short as still shows the thing tested, never
+  `scenarios/`. Whole scenarios and long benchmarks go in the nightly run: mark them `example`, and
+  check them with `uv run pytest -m example`.
 - `contracts` imports only numpy. `gfold`, `scvx` and `hcw` never import `lab` or a simulator. Tests enforce both.
 - Truth reaches flight software only through `ideal_navigation`.
 - Physics belongs to Basilisk. Do not write a Rust integrator or spacecraft model (ADR 10).

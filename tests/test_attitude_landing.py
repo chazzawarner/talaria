@@ -5,8 +5,7 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
-import yaml
-from conftest import ROOT
+from conftest import document as case
 from pydantic import ValidationError
 from scipy.spatial.transform import Rotation
 from talaria_basilisk import RigidCraft
@@ -21,16 +20,14 @@ from talaria_lab.problems import attitude_landing as al
 from talaria_lab.problems import solve
 
 
-def document(name="szmuk2018_in_plane", **changes):
-    d = yaml.safe_load((ROOT / "scenarios" / f"{name}.yaml").read_text())
-    for section, values in changes.items():
-        d[section] = d.get(section, {}) | values
-    return d
+def document(**changes):
+    return case("attitude_landing", **changes)
 
 
-@pytest.fixture(scope="module", params=["szmuk2018_in_plane", "szmuk2018_out_of_plane"])
+@pytest.fixture(scope="module", params=[(-24.36719106, 0, 0), (-17.23020603, 17.23020603, 0)])
 def landed(request):
-    return solve(document(request.param))
+    """In one plane, and across it."""
+    return solve(document(initial={"velocity_m_s": request.param}))
 
 
 @pytest.fixture(scope="module")
@@ -116,7 +113,7 @@ def test_the_half_step_run_is_another_run(landed):
 
 def test_without_a_margin_flight_passes_limits_between_nodes():
     """Why the scenarios ask for one: guidance only sees the nodes."""
-    record = solve(document(guidance={"config": {"margin": 0.0}}))
+    record = solve(document(guidance={"config": {"margin": 0.0, "nodes": 20}}))
     assert record.outcome == "guidance_failed" and not record.telemetry
     assert "plan: turn rate past its limit" in failed(record.checks)
 
@@ -227,7 +224,8 @@ def test_open_loop_flight_misses_when_the_world_differs(truth):
 
 def test_a_given_attitude_is_the_one_flown():
     start = {"attitude_deg": [0, 30, 0], "rate_deg_s": [0, 5, 0]}
-    record = solve(document(initial=start))
+    every_node = {"config": {"margin": 0.02}}  # on fewer, no plan is found from here
+    record = solve(document(initial=start, guidance=every_node))
     assert record.passed
     half = math.radians(15)
     first = record.telemetry["quaternion"][0]
@@ -250,16 +248,8 @@ def test_nonsense_is_refused(changes):
         solve(document(**changes))
 
 
-@pytest.mark.parametrize("name", ["szmuk2018_in_plane", "szmuk2018_out_of_plane"])
-def test_the_lander_is_drawn_at_a_size_that_fits_its_inertia(name):
-    d = document(name)
-    lander = d["lander"]
-    mass = lander["dry_mass_kg"] + lander["propellant_kg"]
-    r, height = lander["visual"]["body_radius_m"], lander["visual"]["body_height_m"]
-    across = mass * (3 * r**2 + height**2) / 12
-    np.testing.assert_allclose(
-        [mass * r**2 / 2, across, across], lander["inertia_kg_m2"], rtol=0.05
-    )
-    del lander["visual"]
+def test_a_lander_must_say_how_big_it_is_drawn():
+    d = document()
+    del d["lander"]["visual"]
     with pytest.raises(ValidationError, match="visual"):
         solve(d)

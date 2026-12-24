@@ -31,6 +31,28 @@ async function sameInstant(page: Page) {
   return Number(t)
 }
 
+/**
+ * How many seconds of flight pass in each real second of playback, from `play` to `pause`. Both are read
+ * on the browser's own frame clock, so a machine too slow to draw many frames gives the same answer.
+ */
+async function rate(page: Page, seconds: number, play: () => Promise<void>, pause: () => Promise<void>) {
+  const head = page.getByTestId('playhead')
+  await head.evaluate((el) => {
+    const seen: [number, number][] = []
+    Object.assign(window, { seen })
+    const note = () => seen.push([Number(document.timeline.currentTime) / 1000, Number(el.getAttribute('data-time'))])
+    new MutationObserver(note).observe(el, { attributeFilter: ['data-time'] })
+  })
+  const flown = async () => Number(await head.getAttribute('data-time'))
+  const from = await flown()
+  await play()
+  await expect.poll(flown).toBeGreaterThan(from + seconds)
+  await pause()
+  const seen = await page.evaluate(() => (window as unknown as { seen: [number, number][] }).seen)
+  const [first, last] = [seen[0]!, seen.at(-1)!]
+  return (last[1] - first[1]) / (last[0] - first[0])
+}
+
 test('a passing run says so once and draws', async ({ page }) => {
   await start(page)
   expect(await alarms(page)).toBe(0)
@@ -86,14 +108,11 @@ test('one instant everywhere: click, drag, keys and playback', async ({ page }) 
   await page.keyboard.press('ArrowRight')
   expect((await sameInstant(page)) - before).toBeCloseTo(0.02, 6)
   await page.keyboard.press('Home')
-  const began = Date.now()
-  await page.keyboard.press('Space')
-  await page.waitForTimeout(1000)
-  await page.keyboard.press('Space')
-  const passed = (Date.now() - began) / 1000 // A busy machine is slow to press the second key.
-  const played = await sameInstant(page)
-  expect(played).toBeGreaterThan(0.5)
-  expect(played).toBeLessThan(passed + 0.1)
+  const space = () => page.keyboard.press('Space')
+  const speed = await rate(page, 1, space, space)
+  expect(speed).toBeGreaterThan(0.95)
+  expect(speed).toBeLessThan(1.05)
+  await sameInstant(page)
 })
 
 test('a crash is said twice at most: by the title, and by what failed', async ({ page }) => {
@@ -426,14 +445,11 @@ test('speed, events and the sidebar', async ({ page }) => {
   await page.keyboard.press('Home')
   await page.getByLabel('Playback Speed').selectOption('5')
   await page.keyboard.press('Home')
-  const began = Date.now()
-  await page.getByRole('button', { name: 'Play', exact: true }).click()
-  await page.waitForTimeout(1000)
-  await page.getByRole('button', { name: 'Pause' }).click()
-  const passed = (Date.now() - began) / 1000
-  const t = await sameInstant(page)
-  expect(t).toBeGreaterThan(4)
-  expect(t).toBeLessThan(5 * passed + 0.1)
+  const press = (name: string) => () => page.getByRole('button', { name, exact: true }).click()
+  const speed = await rate(page, 4, press('Play'), press('Pause'))
+  expect(speed).toBeGreaterThan(4.75)
+  expect(speed).toBeLessThan(5.25)
+  await sameInstant(page)
   const before = (await page.locator('.signals').boundingBox())!.width
   await page.getByRole('button', { name: 'Hide Runs' }).click()
   await expect(page.locator('.sidebar')).toHaveCount(0)

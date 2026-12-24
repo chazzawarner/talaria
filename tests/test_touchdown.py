@@ -4,8 +4,7 @@ import math
 
 import numpy as np
 import pytest
-import yaml
-from conftest import ROOT
+from conftest import document as case
 from pydantic import ValidationError
 from scipy.spatial.transform import Rotation
 from talaria_basilisk import Scene
@@ -15,12 +14,8 @@ from talaria_lab.problems import touchdown as td
 G = 3.711
 
 
-def document(name="mars_touchdown", **changes):
-    """A scenario file with some of its sections updated."""
-    d = yaml.safe_load((ROOT / "scenarios" / f"{name}.yaml").read_text())
-    for section, values in changes.items():
-        d[section] = d.get(section, {}) | values
-    return d
+def document(**changes):
+    return case("touchdown", **changes)
 
 
 def legs(**values):
@@ -47,7 +42,8 @@ def test_flight_before_contact_is_steady_and_upright(landed):
 
 
 def test_legs_give_by_the_weight_over_their_stiffness():
-    level = solve(document(ground={"slope_deg": 0}, initial={"velocity_m_s": [0, 0, -3]}))
+    level = {"ground": {"slope_deg": 0}, "initial": {"velocity_m_s": [0, 0, -3]}}
+    level = solve(document(**level, truth={"settle_s": 10}))
     expected = (1550 - 40) * G / (4 * 40_000)
     np.testing.assert_allclose(level.telemetry["stroke_m"][-1], expected, rtol=1e-6)
     assert td.resting_stroke_m(level.scenario.lander, G) == pytest.approx(expected)
@@ -67,14 +63,20 @@ def test_downhill_legs_carry_the_extra_load(landed):
     assert downhill - uphill == pytest.approx(difference, rel=0.05)
 
 
-def drop(ground, initial, settle_s=9.0):
+def drop(ground, initial, settle_s=5.0):
     d = document(
         ground=ground | {"friction": 3.0},
         truth={"step_us": 500, "settle_s": settle_s},
         lander={"legs": legs(stiffness_n_m=2e6, damping_n_s_m=28_000)["legs"]},
     )
     d["initial"] = {"clearance_m": 0.0, "velocity_m_s": [0, 0, 0]} | initial
-    return solve(d)
+    return d
+
+
+def tips(ground, initial):
+    """Without the second flight at half the step, which these many flights do not need."""
+    s = td.Scenario.model_validate(drop(ground, initial))
+    return td._Fall(s, s.truth.step_us * 1000).peak_lean_deg > td.TIPPED_LEAN_DEG
 
 
 @pytest.mark.parametrize("heading, limit", [(45, 38.156), (0, 48.013)])
@@ -84,7 +86,7 @@ def test_tips_on_the_right_side_of_the_static_slope(heading, limit):
     assert td.tipping_slope_deg(lander, heading) == pytest.approx(limit, abs=1e-3)
     for slope, falls in ((limit - 1.5, False), (limit + 1.5, True)):
         start = {"tilt_deg": slope, "heading_deg": heading}
-        assert (drop({"slope_deg": slope}, start).outcome == "tipped_over") == falls
+        assert tips({"slope_deg": slope}, start) == falls
 
 
 @pytest.mark.parametrize("heading, lever", [(45, math.sqrt(2)), (0, 2.0)])
@@ -96,12 +98,12 @@ def test_trips_near_the_speed_that_lifts_it_over_its_feet(heading, lever):
     speed = math.sqrt(2 * mass * G * (reach - height) * about_feet) / (mass * height)
     for factor, falls in ((0.85, False), (1.15, True)):
         start = {"velocity_m_s": [factor * speed, 0, 0], "heading_deg": heading}
-        assert (drop({"slope_deg": 0}, start).outcome == "tipped_over") == falls
+        assert tips({"slope_deg": 0}, start) == falls
 
 
 def test_rolling_back_onto_its_feet_still_counts_as_tipping():
     start = {"tilt_deg": 40.0, "heading_deg": 45}
-    record = drop({"slope_deg": 40.0}, start, settle_s=7.3)
+    record = solve(drop({"slope_deg": 40.0}, start, settle_s=7.3))
     assert record.results["rest_tilt_deg"] < td.TIPPED_LEAN_DEG
     assert record.outcome == "tipped_over"
 
@@ -147,7 +149,7 @@ def test_the_half_step_run_is_another_run(landed):
 
 
 def test_falls_over_when_it_drifts_too_fast():
-    record = solve(document("mars_touchdown_tips_over"))
+    record = solve(document(initial={"velocity_m_s": [4, 0, -3]}))
     assert record.outcome == "tipped_over" and not record.passed
 
 

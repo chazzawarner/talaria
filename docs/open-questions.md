@@ -70,3 +70,6 @@
 29. With other lengths for the last guided phase, 3 of 12 tried fail the check on energy after the engines stop,
     by up to 0.07 J, and one bounces 7 cm. The engines stopped while it was still settling. What bound is right
     then? The published flight's own settings pass.
+30. After a gentle landing the legs crush only 3 to 6 mm, and halving the step then moves the deepest crush by
+    about its limit of 1%, or 0.04 mm. In 24 short landings on different slopes and at different masses, 7 went
+    over it, by up to 2.6 times. Should the limit have a floor in millimetres, or the contact step be shorter?

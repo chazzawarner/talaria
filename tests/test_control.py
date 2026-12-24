@@ -11,7 +11,7 @@ G = np.array([0.0, 0.0, -3.711])
 
 @pytest.fixture
 def limits(scenario):
-    return capability(scenario("mars_descent")[1], 0.0)
+    return capability(scenario()[1], 0.0)
 
 
 def hover():

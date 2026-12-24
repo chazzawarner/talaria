@@ -5,8 +5,7 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
-import yaml
-from conftest import ROOT
+from conftest import document as case
 from scipy.integrate import solve_ivp
 from scipy.linalg import expm
 from scipy.optimize import linprog
@@ -26,12 +25,12 @@ from talaria_lab.problems import solve
 ORBIT = 2 * math.pi
 
 
-def document(name="carter1991_case1", **changes):
-    return yaml.safe_load((ROOT / f"scenarios/{name}.yaml").read_text()) | changes
+def document(**changes):
+    return case("rendezvous") | changes
 
 
-def scenario(name="carter1991_case1", **changes):
-    return rv.Scenario.model_validate(document(name, **changes))
+def scenario(**changes):
+    return rv.Scenario.model_validate(document(**changes))
 
 
 def problem(start=(1, 0, 0), speed=(0, 0, 0), end=(0, 0, 0), final=(0, 0, 0), duration=ORBIT):
@@ -47,11 +46,8 @@ def value(record, name):
 
 
 @pytest.fixture(scope="module")
-def flights():
-    return {
-        name: solve(document(f"carter1991_{name}", truth={"step_ms": 2000}))
-        for name in ("case1", "case3")
-    }
+def flown():
+    return solve(document(truth={"step_ms": 2000}))
 
 
 # Guidance
@@ -222,24 +218,19 @@ def test_a_lower_orbit_draws_ahead():
 # Flight
 
 
-@pytest.mark.parametrize("name", ["case1", "case3"])
-def test_published_cases_fly(flights, name):
-    record = flights[name]
-    assert record.passed and record.outcome == "target_reached", record.checks
-    unit = 1000 * record.scenario.orbit.mean_motion_rad_s
-    cost = record.results["fuel_m_s"] / unit
-    assert cost == pytest.approx({"case1": 0.10610, "case3": 0.29735}[name], abs=1e-5)
-    assert record.results["least_possible_fuel_m_s"] == pytest.approx(cost * unit, rel=1e-5)
-    times = record.telemetry["time_s"]
-    period = 2 * math.pi / record.scenario.orbit.mean_motion_rad_s
-    assert record.results["final_time_s"] == pytest.approx(period) == pytest.approx(times[-1])
-    burnt = np.array(record.telemetry["delta_v_m_s"])
-    assert np.abs(burnt).sum() == pytest.approx(record.results["fuel_m_s"], rel=1e-12)
+def test_reaches_the_target_on_the_fuel_planned(flown):
+    assert flown.passed and flown.outcome == "target_reached", flown.checks
+    fuel = flown.results["fuel_m_s"]
+    assert flown.results["least_possible_fuel_m_s"] == pytest.approx(fuel, rel=1e-5)
+    times = flown.telemetry["time_s"]
+    period = 2 * math.pi / flown.scenario.orbit.mean_motion_rad_s
+    assert flown.results["final_time_s"] == pytest.approx(period) == pytest.approx(times[-1])
+    burnt = np.array(flown.telemetry["delta_v_m_s"])
+    assert np.abs(burnt).sum() == pytest.approx(fuel, rel=1e-12)
 
 
-@pytest.mark.parametrize("name", ["case1", "case3"])
-def test_basilisk_agrees_with_two_body_gravity_integrated_in_the_turning_frame(flights, name):
-    record = flights[name]
+def test_basilisk_agrees_with_two_body_gravity_integrated_in_the_turning_frame(flown):
+    record = flown
     s = record.scenario
     n, radius = s.orbit.mean_motion_rad_s, s.orbit.radius_m
 

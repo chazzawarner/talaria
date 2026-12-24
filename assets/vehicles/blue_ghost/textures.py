@@ -171,7 +171,7 @@ def cloth(size=512):
 
 
 def drawn(name, wide):
-    """One of the real markings, `wide` pixels across, on nothing."""
+    """One of the markings, `wide` pixels across, on nothing."""
     svg = (Path(__file__).parent / "marks" / f"{name}.svg").read_text()
     # Its size in millimetres or as a share of a page means nothing here; its proportions do.
     head = re.search(r"<svg[^>]*>", svg, re.S)[0]
@@ -224,9 +224,9 @@ def array(size=512, n=16):
 
 
 foil(), carbon(), brushed(), heat(), cloth(), array()
-sticker("emblem", "firefly", ink=(12, 12, 14))
-sticker("emblem_bare", "firefly", ink=(12, 12, 14), border=None)
-sticker("agency", "nasa")
+sticker("emblem", "talaria", ink=(12, 12, 14))
+sticker("emblem_bare", "talaria", ink=(12, 12, 14), border=None)
+sticker("target", "target")
 drawn("flag", 1140).convert("RGB").save(out / "flag.png")
 solar("solar_side", 16, 14)
 solar("solar_top", 12, 12, notch=False)
