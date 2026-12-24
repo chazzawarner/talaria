@@ -53,6 +53,61 @@ def test_docks_and_passes_every_check(docked):
     assert log["range_m"][-1] < 0.01 and log["hooked"][-1] == 1
 
 
+def test_speeds_and_turn_rates_are_how_fast_places_and_attitudes_change(docked):
+    log = {k: np.array(v) for k, v in docked.telemetry.items()}
+    dt, v = np.diff(log["time_s"])[:, None], log["chaser_velocity_m_s"]
+    gone = np.diff(log["chaser_position_m"], axis=0)
+    # A pulse, or the blow at contact, can come at either end of a row.
+    np.testing.assert_allclose(gone, (v[1:] + v[:-1]) / 2 * dt, atol=5e-3)
+    assert np.abs(gone).max() > 0.03
+    # Attitudes are among axes that turn once an orbit, about minus their y.
+    turn = Rotation.from_quat(log["chaser_quaternion"], scalar_first=True)
+    rate = math.sqrt(3.986004418e14 / 6.787e6**3)
+    seen = log["chaser_omega_rad_s"] + turn.inv().apply([0, rate, 0])
+    turned = (turn[:-1].inv() * turn[1:]).as_rotvec()
+    np.testing.assert_allclose(turned, (seen[1:] + seen[:-1]) / 2 * dt, atol=1e-4)
+
+
+def test_once_latched_the_ring_stays_put_in_the_port(docked):
+    s, log = docked.scenario, {k: np.array(v) for k, v in docked.telemetry.items()}
+    held = log["latched"] == 1
+    chaser, target = (
+        Rotation.from_quat(log[f"{name}_quaternion"][held], scalar_first=True)
+        for name in ("chaser", "target")
+    )
+    ring = log["chaser_position_m"][held] + chaser.apply(log["ring_m"][held])
+    at = target.inv().apply(ring) - s.target.port_m
+    # Caught a little to one side, there it stays, but for a hair's give in the latch.
+    np.testing.assert_allclose(at, at[:1].repeat(len(at), 0), atol=5e-4)
+    aside = docked.results["contact_lateral_m"]
+    np.testing.assert_allclose([at[0, 0], np.hypot(*at[0, 1:])], [od.PLATE_M, aside], atol=5e-4)
+    tilt = Rotation.from_rotvec(log["ring_tilt_deg"][held], degrees=True)
+    against = np.degrees((target.inv() * chaser * tilt * od.FACING_BACK.inv()).as_rotvec())
+    # Contact twists the latch by a hundredth of a degree, and so does the ring as it is drawn back
+    # onto its stop. Look between the two.
+    since = log["time_s"] - docked.results["contact_time_s"]
+    quiet = (since > 3) & (since < s.mechanism.retracted_s)
+    against = against[quiet[held]]
+    assert len(against) > 100
+    np.testing.assert_allclose(against, against[-1:].repeat(len(against), 0), atol=2e-3)
+    assert np.abs(log["ring_tilt_deg"]).max() > 8e-3  # or that would show nothing
+    # The stroke is how far it has been pushed back from where it stands ready.
+    out = s.chaser.port_m + s.mechanism.travel_m - od.PLATE_M
+    np.testing.assert_allclose(log["stroke_m"], out - log["ring_m"][:, 0], atol=1e-5)
+    assert log["stroke_m"].max() > 0.29
+
+
+def test_until_it_is_drawn_back_the_ring_is_pushed_by_its_spring_and_damper(docked):
+    m, log = docked.scenario.mechanism, {k: np.array(v) for k, v in docked.telemetry.items()}
+    since = log["time_s"] - docked.results["contact_time_s"]
+    rows = (since > 0.5) & (since < m.settle_s - 0.5)
+    asked = m.stiffness_n_m * log["stroke_m"] + m.damping_n_s_m * log["closing_m_s"]
+    size = np.linalg.norm(log["contact_force_n"], axis=1)
+    # The ring's own mass takes a little of it.
+    np.testing.assert_allclose(size[rows], np.abs(asked[rows]), atol=0.02 * size[rows].max())
+    assert size[rows].max() > 300
+
+
 def test_the_whole_moves_on_as_one_craft(docked):
     """The two ran into each other at a known speed; what they do afterwards is plain momentum."""
     m1, m2 = 12519, 419725
