@@ -201,7 +201,8 @@ def flight_time_by_ipopt(p, nodes, substeps):
 @pytest.mark.parametrize("velocity", [OUT_OF_PLANE, *rest((IN_PLANE,))])
 def test_against_a_general_nonlinear_solver(velocity):
     ours = ScvxGuidance(nodes=30).solve(paper(velocity)).trajectory.duration_s
-    assert ours == pytest.approx(flight_time_by_ipopt(paper(velocity), 30, 10), abs=2e-3)
+    # Ten steps change the time by 1e-7 s, and took Ipopt 677 iterations on Linux in place of 68.
+    assert ours == pytest.approx(flight_time_by_ipopt(paper(velocity), 30, 5), abs=2e-3)
 
 
 def test_units_do_not_matter():

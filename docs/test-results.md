@@ -14,6 +14,10 @@ passed with no change to the code or to any tolerance. The browser tests drew 3D
 processor time to 94 s. Coverage stayed at 99%, and all of 14 newly planted bugs were caught: in docking,
 touchdown, landing with attitude, polynomial and attitude guidance, and replay.
 
+On GitHub one test still took 130 s of about 235 s: Ipopt, our outside check on successive convexification,
+needed 677 iterations there against 64 on a Mac, for the same flight time to 1e-10 s. With 5 integration
+steps in place of 10 it needs 68 on both, and the time moves by 1e-7 s against a tolerance of 2e-3 s.
+
 **Planted bugs.** 27 deliberate bugs, one at a time, across the plant, tracker, checks, run logic and
 schemas. A suite of 92 tests, covering about 94% of the code, caught 16. It now catches all 27. The
 bugs were chosen by hand, so this shows those gaps are closed, not that none remain.
