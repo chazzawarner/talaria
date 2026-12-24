@@ -19,8 +19,9 @@ needed 677 iterations there against 64 on a Mac, for the same flight time to 1e-
 steps in place of 10 it needs 68 on both, and the time moves by 1e-7 s against a tolerance of 2e-3 s.
 
 **Shorter CI, 2026-12-24.** The app's checks and its browser tests ran one after another in one job of 5 min
-14 s. They now run in three jobs side by side, and compiled C++ is kept between runs. The slowest job of
-any took 1 min 51 s with the cache and 3 min 39 s without, with every test still run. Half of Chromium's
+14 s. They now run in three jobs side by side, and compiled C++ is kept between runs. The app's
+slowest job took 1 min 28 s to 1 min 51 s with the cache. The library's took 1 min 43 s once and 3 min 24 s
+once, on a slower machine: GitHub's vary by about two to one. Every test is still run. Half of Chromium's
 time is one test, the Moon drawn without a graphics card. A smaller window did not help, nor did plainer
 shadows, so it is left alone.
 
