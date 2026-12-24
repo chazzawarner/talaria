@@ -7,7 +7,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
 sys.path.insert(0, str(Path(__file__).parent.parent))
-from paint import brushed, drawn, foil, noise, normal, out, save
+from paint import Skin, brushed, drawn, foil, noise, normal, out, save
 
 MARKS = Path(__file__).parent / "marks"
 
@@ -19,55 +19,14 @@ X = [-0.45, -0.9, -1.5, -2.2, -2.9, -3.45]
 R = [1.10, 1.30, 1.53, 1.75, 1.90, 1.97]
 
 
-class Skin:
-    """Draws in metres on the curved skin."""
-
-    def __init__(self, mode, fill):
-        self.im = Image.new(mode, (W, H), fill)
-        self.d = ImageDraw.Draw(self.im)
-
-    def at(self, angle, x, across=0.0, along=0.0):
-        x = x + along
-        r = np.interp(-x, [-v for v in X], R)
-        u = (angle / 360 + across / (2 * np.pi * r)) % 1
-        return u * W, (x - FRONT) / (BACK - FRONT) * H
-
-    def shape(self, angle, x, points, fill):
-        """Points are metres to the left as seen from outside with the nose up, and forward."""
-        p = np.array([self.at(angle, x, a, b) for a, b in points])
-        if np.ptp(p[:, 0]) > W / 2:
-            p[p[:, 0] < W / 2, 0] += W
-        for shift in (0, -W):
-            self.d.polygon([(a + shift, b) for a, b in p], fill=fill)
-
-    def oval(self, angle, x, a, b, fill, across=0.0, along=0.0, lean=0.0):
-        t = np.linspace(0, 2 * np.pi, 40)
-        p, q = a * np.cos(t), b * np.sin(t)
-        c, s = np.cos(lean), np.sin(lean)
-        self.shape(angle, x, np.column_stack([across + c * p - s * q, along + s * p + c * q]), fill)
-
-    def line(self, points, fill, width):
-        """Through (angle, x) pairs that do not cross angle zero."""
-        self.d.line([self.at(a, x) for a, x in points], fill=fill, width=width, joint="curve")
-
-    def frame(self, angle, x, w, h, r, fill, width):
-        """A rounded rectangle."""
-        t = np.linspace(0, np.pi / 2, 7)
-        p = []
-        for sx, sy, k in ((1, 1, 0), (-1, 1, 1), (-1, -1, 2), (1, -1, 3)):
-            for v in t + k * np.pi / 2:
-                p.append((sx * (w / 2 - r) + r * np.cos(v), sy * (h / 2 - r) + r * np.sin(v)))
-        p = [self.at(angle, x, a, b) for a, b in [*p, p[0]]]
-        self.d.line(p, fill=fill, width=width, joint="curve")
-
-
 def clusters():
     return [(sign * 90 + turn * 30, turn * sign) for sign in (1, -1) for turn in (1, -1)]
 
 
 def skin():
-    paint, height = Skin("RGB", (226, 226, 222)), Skin("L", 128)
-    shine = Skin("L", 118)
+    hull = (W, H), X, R
+    paint, height = Skin("RGB", (226, 226, 222), *hull), Skin("L", 128, *hull)
+    shine = Skin("L", 118, *hull)
 
     def seam(points, bolts=0.07):
         paint.line(points, (188, 187, 181), 3)
@@ -138,26 +97,14 @@ def skin():
         paint.frame(a, x, w, h, 0.05, (200, 199, 193), 2)
         height.frame(a, x, w, h, 0.05, 106, 3)
 
-    def decal(im, angle, x, wide, turn):
-        """`turn` is how far its top leans from the nose."""
-        r = np.interp(-x, [-v for v in X], R)
-        im = im.rotate(turn, expand=True, resample=Image.BICUBIC)
-        size = (
-            max(1, round(wide / (2 * np.pi * r) * W)),
-            max(1, round(wide * im.height / im.width / (FRONT - BACK) * H)),
-        )
-        im = im.resize(size, Image.LANCZOS)
-        u, v = paint.at(angle, x)
-        paint.im.paste(im, (round(u - im.width / 2), round(v - im.height / 2)), im)
-
     flag = drawn(MARKS, "flag", 1000)
     logo = drawn(MARKS, "talaria", 700)
     ink = Image.new("RGBA", logo.size, (30, 34, 52, 255))
     ink.putalpha(logo.getchannel("A"))
     for angle in (36, 216):
-        decal(flag, angle, -1.62, 0.56, 0)
+        paint.decal(flag, angle, -1.62, 0.56, 0)
     for angle in (144, 324):
-        decal(ink, angle, -1.62, 0.36, 0)
+        paint.decal(ink, angle, -1.62, 0.36, 0)
 
     # Weathering: brown wash along the seams, streaks running aft, and a dull patchy white.
     base = np.asarray(paint.im, float) / 255

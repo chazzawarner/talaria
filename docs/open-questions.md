@@ -102,3 +102,12 @@
 45. Where are Starship's thrusters, how strong are they, and what is their specific impulse? Settling's cost goes as one over it.
 46. How can a 100 t depot settle at 1e-4 g on 100 lb of gas an hour, as published? It implies a specific impulse near 790 s.
 47. How stiff are the probes, and what load can they take? Everything about them but their number and place is chosen.
+
+**Orion docking with Starship**
+
+48. How still will Starship hold itself? The docking standard's 0.2°/s is far too loose for a port 33 m from the middle. Is there a tighter agreement
+    between NASA and SpaceX?
+49. Where do Orion's six pods sit and which way does each nozzle point? It sets how well Orion could hold the pair if Starship could not.
+50. Where exactly is the port on Starship's nose, and how much does the test article weigh?
+51. How much does swinging of Orion's wings, or 20 t of slosh, disturb a pair held this gently? Neither is modelled.
+52. Should Basilisk's gravity-gradient model be put on each craft? Alone, neither is turned by gravity here.

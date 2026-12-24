@@ -92,6 +92,12 @@ Smaller decisions, all 2026-12-23:
 | Ships dock back to back with the tanker below | As in SpaceX's animation |
 | Both ships fire to settle, sharing the push so that the joint carries little | One alone pushes off the pair's centre and loads the locks |
 | The load between ships is averaged over each row | Thrusters pulse, so one instant says little about it |
+| Artemis III reuses `orbital_docking`, with a target that has thrusters and an optional `pair` | It is the same docking. Runs without the new fields give the same record to the last bit |
+| Both craft let go of the controls from contact until the hooks close | As Crew Dragon does. Two pilots pushing through a soft ring would fight |
+| The pair is steered with turning pushes only | No place has to be held once joined, and it needs no knowledge of the other craft's engines |
+| The hooks' loads come from how Starship moves, less its own thrusters and gravity, not from MuJoCo's weld | A weld's force is one sample of a stiff solver. Motion averaged over a row can be checked by hand |
+| Starship keeps its flaps and tiles | NASA's pictures of the mission show them, though a lunar Starship has none |
+| The scenario meant to fail has Orion steering, untold | Starship untold passes easily, as it is most of the pair |
 | The scenario meant to fail starts 10 m out | From 100 m the climb settles the tanker's liquid by itself, and it passed |
 
 ## Mistakes worth remembering
@@ -149,3 +155,9 @@ Smaller decisions, all 2026-12-23:
   kind, not by the order they are named. Check a sign against a push whose direction is known.
 - A scenario meant to fail, for want of settling, passed. The climb had settled the liquid already. A surprise in the direction you
   want least is still worth an hour: it became a result.
+- A target that sways moved its port away from a pilot that could see it perfectly. Correcting what is seen always trails something that moves.
+  The first pilot missed by 2 cm more than is allowed, 33 m from the centre of a craft turning at a hundredth of a degree a second.
+- Two sources on the page for Artemis III pointed at pages without the numbers. The numbers were right and had come from other pages of the
+  same agencies. Open each link and look for the figure before calling it published.
+- Parts of a scenario that may be left out never showed in New Run, and nothing said so. The test that each number is a setting found it,
+  once a scenario used one.

@@ -54,6 +54,8 @@ class Flight(_Model):
     attitude_bandwidth_rad_s: Positive
     # What a real sensor would get wrong about where the port is, along the target's y and z.
     aim_error_m: tuple[Finite, Finite] = (0.0, 0.0)
+    # Match how fast the target's turning sweeps its port along, not only where the port is.
+    follows_port: bool = False
 
     @model_validator(mode="after")
     def _starts_and_ends(self) -> Self:
@@ -73,7 +75,10 @@ class AttitudeHold(_Model):
     """How the target keeps still among its own LVLH axes."""
 
     bandwidth_rad_s: Positive
-    max_torque_n_m: NonNegative
+    max_torque_n_m: NonNegative | None = None  # none: its thrusters set the limit
+    # About each axis, an error smaller than this is left alone.
+    deadband_deg: NonNegative = 0.0
+    deadband_deg_s: NonNegative = 0.0
 
 
 def tide(r: Vector, v: Vector, n: float) -> Vector:
@@ -230,16 +235,22 @@ class Pilot:
         r, v = r + ahead * v, v + ahead * tide(r, v, n)
 
         w = self._config.bandwidth_rad_s
+        velocity, swept = ref.velocity_m_s, np.zeros(3)
+        if self._config.follows_port:
+            # How the target turns among these axes. The reference is fixed to it, so turns with it.
+            swept = turn.apply(target.omega_rad_s) - axes @ turning
+            velocity = velocity + np.cross(swept, ref.position_m)
         wanted = (
             ref.acceleration_m_s2
             + w**2 * (ref.position_m - r)
-            + 2 * w * (ref.velocity_m_s - v)
+            + 2 * w * (velocity - v)
             - tide(r, v, n)
         )
         body = _attitude(own)
         impulse = own.mass_kg * self._window_s * body.inv().apply(axes.T @ wanted)
         return self._allocate.ticks(
-            impulse, self._window_s * self._torque(own, body, ref, turn, axes, turning)
+            impulse,
+            self._window_s * self._torque(own, body, ref, turn, axes, turning + axes.T @ swept),
         )
 
     def _facing(self, at: Vector, turn: Rotation) -> tuple[Rotation, Vector]:
@@ -286,11 +297,132 @@ class TargetHold:
         axes, turning = lvlh(own.position_m, own.velocity_m_s)
         body = _attitude(own)
         error = (body.inv() * Rotation.from_matrix(axes.T) * self._attitude).as_rotvec()
-        w, spin = self._config.bandwidth_rad_s, own.omega_rad_s
-        angular = w**2 * error + 2 * w * (body.inv().apply(turning) - spin)
+        c, spin = self._config, own.omega_rad_s
+        w, slow = c.bandwidth_rad_s, body.inv().apply(turning) - spin
+        error = _beyond(error, math.radians(c.deadband_deg))
+        slow = _beyond(slow, math.radians(c.deadband_deg_s))
+        angular = w**2 * error + 2 * w * slow
         torque = self._inertia @ angular + np.cross(spin, self._inertia @ spin)
-        size, most = float(np.linalg.norm(torque)), self._config.max_torque_n_m
-        return np.asarray(torque * min(1.0, most / size) if size > 0 else torque)
+        size, most = float(np.linalg.norm(torque)), c.max_torque_n_m
+        if most is None or size == 0:
+            return np.asarray(torque)
+        return np.asarray(torque * min(1.0, most / size))
+
+
+def _beyond(error: Vector, deadband: float) -> Vector:
+    """What is left of an error outside its deadband."""
+    if deadband == 0:
+        return error
+    return np.asarray(np.sign(error) * np.maximum(np.abs(error) - deadband, 0.0))
+
+
+class PairFlight(_Model):
+    """What two joined craft do, steered by one of them: rest, turn once about one line, rest."""
+
+    holder: Literal["chaser", "target"]
+    # Whether the holder steers the pair, or goes on as though it flew alone.
+    told: bool = True
+    bandwidth_rad_s: Positive
+    rest_s: Positive
+    turn_deg: Vec3  # a rotation vector among the target's own axes as it should lie when level
+    rate_deg_s: Positive
+    acceleration_deg_s2: Positive
+    after_s: Positive
+
+    @model_validator(mode="after")
+    def _turns(self) -> Self:
+        if not any(self.turn_deg):
+            raise ValueError("turn_deg must turn the pair")
+        return self
+
+
+PAIR_STAGES = ("pair_resting", "pair_turning", "pair_steadying")
+
+
+@dataclass(frozen=True)
+class Solid:
+    """One craft as its own flight software knows it."""
+
+    mass_kg: float
+    inertia: Vector  # the whole matrix
+    thrusters: Thrusters
+    bandwidth_rad_s: float  # with which it holds its attitude when it flies alone
+
+
+class PairPilot:
+    """Holds and turns two joined craft with the thrusters of one of them. One call per window.
+
+    It only asks for torque, so its thrusters fire in couples and leave the orbit alone. The
+    attitude it steers is the target's among its LVLH axes, which starts level.
+    """
+
+    def __init__(self, config: PairFlight, chaser: Solid, target: Solid, joined_s: float):
+        self._config, self._chaser, self._target = config, chaser, target
+        self._holder = chaser if config.holder == "chaser" else target
+        self._allocate = Allocator(self._holder.thrusters)
+        self._window_s = self._holder.thrusters.window_ms / 1000
+        size = float(np.linalg.norm(config.turn_deg))
+        self._axis = np.array(config.turn_deg) / size
+        self._turn = Straight(size, config.rate_deg_s, config.acceleration_deg_s2, stop=True)
+        ends = joined_s + np.cumsum([0.0, config.rest_s, self._turn.duration_s])
+        self.starts = {name: float(at) for name, at in zip(PAIR_STAGES, ends, strict=True)}
+        self.ends_s = self.starts["pair_steadying"] + config.after_s
+
+    def stage(self, t: float) -> int:
+        return sum(t >= at - 1e-6 for at in self.starts.values()) - 1
+
+    def wanted(self, t: float) -> tuple[Rotation, Vector, Vector]:
+        """The target's attitude among its LVLH axes, how fast it should turn, and gather speed."""
+        since = t - self.starts["pair_turning"]
+        since = min(max(since, 0.0), self._turn.duration_s)
+        angle, rate, gathers = self._turn.at(since)
+        if since == 0:
+            gathers = 0.0
+        turned = Rotation.from_rotvec(self._axis * math.radians(angle))
+        return turned, self._axis * math.radians(rate), self._axis * math.radians(gathers)
+
+    def error(self, target: RigidNavigation) -> Vector:
+        """How far the target has still to turn, in its own axes."""
+        axes, _ = lvlh(target.position_m, target.velocity_m_s)
+        wanted = Rotation.from_matrix(axes.T) * self.wanted(target.time_ns / NS_PER_S)[0]
+        return np.asarray((_attitude(target).inv() * wanted).as_rotvec())
+
+    def inertia(self, chaser: RigidNavigation, target: RigidNavigation) -> Vector:
+        """Of the pair about its centre of mass, in the holder's axes."""
+        own = chaser if self._config.holder == "chaser" else target
+        back, parts = _attitude(own).inv(), []
+        for solid, seen in ((self._chaser, chaser), (self._target, target)):
+            m = (back * _attitude(seen)).as_matrix()
+            at = back.apply(seen.position_m - own.position_m)
+            parts.append((solid.mass_kg, at, m @ solid.inertia @ m.T))
+        return joined(parts)[2]
+
+    def command(self, chaser: RigidNavigation, target: RigidNavigation) -> tuple[int, ...]:
+        """Ticks for each of the holder's thrusters."""
+        c, t = self._config, target.time_ns / NS_PER_S + self._window_s / 2
+        own = chaser if c.holder == "chaser" else target
+        axes, turning = lvlh(target.position_m, target.velocity_m_s)
+        body, other = _attitude(own), _attitude(target)
+        _, rate, gathers = self.wanted(t)
+        w = c.bandwidth_rad_s if c.told else self._holder.bandwidth_rad_s
+        spin = own.omega_rad_s
+        error = body.inv().apply(other.apply(self.error(target)))
+        slow = body.inv().apply(turning + axes.T @ rate) - spin
+        angular = w**2 * error + 2 * w * slow + body.inv().apply(axes.T @ gathers)
+        inertia = self.inertia(chaser, target) if c.told else self._holder.inertia
+        torque = inertia @ angular + np.cross(spin, inertia @ spin)
+        return self._allocate.ticks(np.zeros(3), self._window_s * torque)
+
+
+def joined(parts: list[tuple[float, Vector, Vector]]) -> tuple[float, Vector, Vector]:
+    """Mass, centre of mass and inertia about it of solid parts, each given the same way."""
+    mass = sum(m for m, _, _ in parts)
+    centre = sum((m * r for m, r, _ in parts), np.zeros(3)) / mass
+    inertia = np.zeros((3, 3))
+    for m, r, own in parts:
+        d = r - centre
+        inertia += own + m * (d @ d * np.eye(3) - np.outer(d, d))
+    return mass, centre, inertia
 
 
 def _attitude(state: RigidNavigation) -> Rotation:

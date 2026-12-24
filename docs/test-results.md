@@ -407,6 +407,39 @@ test failed each time.
 **Found on the way.** Docked ships jumped when one burned propellant: MuJoCo resets a latch's grip when a mass changes. No earlier
 scenario ran long enough after docking to show it.
 
+## Orion docking with Starship
+
+`artemis_iii_docking`, Basilisk over MuJoCo in a scene that falls round the Earth. 29 of 29 checks pass. No such flight has been made, so the last
+column holds limits, not real values.
+
+| | Flown | Limit |
+|---|---|---|
+| Contact | 1,418 s, 0.0749 m/s, 2.0 mm to one side | 0.05 to 0.10 m/s, 0.1 m |
+| Load on the ring | Under 1 kN | 3 kN |
+| Ring pushed in | 114 mm | 300 mm |
+| Hooks: along, across | 0.14 kN, 0.90 kN | 5 kN |
+| Hooks: twist, bending | 0.40 kN m, 4.5 kN m | 15 kN m, 65.3 kN m |
+| Worst attitude error of the pair, and at the end | 2.15°, 0.04° | 5° |
+| Turning at the end | 0.0024°/s | 0.01°/s |
+| Propellant used | 10.9 kg by Orion, 51.5 kg by Starship | |
+| Momentum not accounted for | 0.00014 N s | 0.025 N s |
+| At half the step: contact, final attitude | 1.7 ms, 0.015° | 50 ms, 0.5° |
+
+[Artemis III](artemis-iii.md) has other sways, and Orion steering.
+
+**Meant to fail:** in `artemis_iii_orion_not_told` Orion steers with the pushes that suit it alone. The pair swings 8.9° from where it should
+be and is still turning at 0.042°/s at the end.
+
+**Independent checks.** The ring's stroke matches a spring and a damper between two masses within 0.3%. The untold pair's swing matches one equation
+of motion, 8.93° against 8.93°, and 0.06° rms throughout. That equation needs the orbit's pull on the pair: without it the match is 9.30°. In small cases the pair's turning matches one solid
+craft flown apart, given the same pulses, and the hooks' loads match what swings the other craft.
+
+**Planted bugs caught:** a pilot blind to the port's motion, a pilot not told of the pair, thrusters left out of the books, navigation that leans,
+hooks carrying too much, a pair that ends elsewhere at half the step. Each signal recorded about the pair was set to zero in turn. Three results went unnoticed,
+and now have a test.
+
+**Earlier runs** of Crew Dragon and of refuelling give the same telemetry, results and checks, to the last bit.
+
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 
 | Intervals | 50 | 100 | 200 | 400 | 800 |

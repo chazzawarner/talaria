@@ -30,10 +30,10 @@ export type Setting = { path: string; group: string; was: Value } & (Plain | { k
 const GROUPS: Record<string, string> = {
   initial: 'Start', final_time: 'Flight Time', vehicle: 'Vehicle', truth: 'Actual Conditions', constraints: 'Flight Limits',
   final: 'Finish', duration_orbits: 'Flight Time', limits: 'Flight Limits', lander: 'Lander', chaser: 'Chaser', target: 'Target', mechanism: 'Docking Ring', capture_limits: 'Capture Limits',
-  ship: 'Ship', stack: 'Joined Flight', tower: 'Tower', air: 'Air', ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', control: 'Control', gates: 'Pass Limits',
+  ship: 'Ship', stack: 'Joined Flight', pair: 'Joined Flight', tower: 'Tower', air: 'Air', ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', control: 'Control', gates: 'Pass Limits',
 }
 const LABELS: Record<string, string> = { 'scenario.guidance.gravity_m_s2': 'Assumed Gravity', 'vehicle.engine.isp_s': 'Specific Impulse',
-  'scenario.stack.rest_s': 'Time At Rest', 'scenario.stack.settling_m_s2': 'Settling Push', 'scenario.stack.settle_s': 'Time To Settle', 'scenario.stack.moved_kg': 'Propellant To Move',
+  'scenario.stack.rest_s': 'Time At Rest', 'scenario.pair.rest_s': 'Time At Rest', 'scenario.pair.after_s': 'Time Afterwards', 'scenario.pair.rate_deg_s': 'Turn Rate', 'scenario.pair.acceleration_deg_s2': 'Turn Acceleration', 'scenario.stack.settling_m_s2': 'Settling Push', 'scenario.stack.settle_s': 'Time To Settle', 'scenario.stack.moved_kg': 'Propellant To Move',
   'scenario.stack.ramp_s': 'Time To Open Or Close Valves', 'scenario.stack.after_s': 'Time Afterwards', 'scenario.chaser.afloat': 'Liquid Starts At, 0 Bottom To 1 Top', 'scenario.target.afloat': 'Liquid Starts At, 0 Bottom To 1 Top' }
 /** Drawing hints, which nothing in a run reads, and measurements of a real flight, which are not settings. */
 const HIDDEN = /\.visual$|^scenario\.reference$/
@@ -76,7 +76,11 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
       for (const [key, raw] of Object.entries(s.properties ?? {})) {
         const at = `${path}.${key}`
         if (HIDDEN.test(at)) continue
-        const here = resolve(raw)
+        // A part that may be left out has settings once the scenario has it.
+        const parts = raw.anyOf?.filter((o) => o.type !== 'null').map(resolve)
+        const optional = raw.anyOf && parts?.length === 1 && parts[0]!.properties
+        if (optional && !value[key]) continue
+        const here = optional ? parts[0]! : resolve(raw)
         const where = group ?? (key === 'mechanism' && files.scenario.stack ? 'Docking Probes' : GROUPS[key]) ?? label(key)
         const was = value[key] as Value
         const one = plain(key, here, at)

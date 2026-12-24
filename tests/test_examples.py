@@ -8,6 +8,8 @@ import numpy as np
 import pytest
 import yaml
 from conftest import ROOT
+from scipy.integrate import solve_ivp
+from scipy.spatial.transform import Rotation
 from talaria_lab import cli
 from talaria_lab.config import load
 from talaria_lab.experiment import execute
@@ -22,6 +24,7 @@ MEANT_TO_FAIL = {
     "crew_dragon_off_centre": "not_captured",
     "starship_engine_out": "missed_the_arms",
     "starship_refuelling_unsettled": "drew_gas",
+    "artemis_iii_orion_not_told": "lost_attitude",
 }
 NAMES = sorted(p.stem for p in SCENARIOS.glob("*.yaml"))
 
@@ -91,6 +94,53 @@ def test_filling_a_starship_costs_and_settles_as_plain_sums_say():
     landed = t[np.flatnonzero(clear < 0.05)[0]]
     climbs_from = r["approach_starts_s"] + 0.2 / 0.005 / 2  # half way through gathering speed
     assert landed - climbs_from == pytest.approx((2 * clear[0] / (2 * rate * 0.2)) ** 0.5, rel=0.05)
+
+
+@pytest.mark.example
+def test_orion_sinks_into_the_ring_as_a_spring_and_a_damper_would_have_it():
+    """Two masses, one spring, one damper: any textbook. docs/artemis-iii.md says what it is for."""
+    r = solve(read("artemis_iii_docking")).results
+    reduced = 22200 * 174000 / (22200 + 174000)
+    rate = (3000 / reduced) ** 0.5
+    ratio = 6300 / (2 * (3000 * reduced) ** 0.5)
+    late = ratio / (1 - ratio**2) ** 0.5 * np.arccos(ratio)
+    deepest = r["contact_closing_m_s"] / rate * np.exp(-late)
+    assert r["peak_stroke_m"] == pytest.approx(deepest, rel=0.02)
+
+
+@pytest.mark.example
+def test_an_orion_that_is_not_told_swings_the_pair_as_one_equation_says():
+    """Turning about the vertical only: pushes sized for Orion alone, on the inertia of the two, and
+    the orbit's pull back towards the path."""
+    record = solve(read("artemis_iii_orion_not_told"))
+    log = {k: np.array(v) for k, v in record.telemetry.items()}
+    late = log["time_s"] >= record.results["pair_turning_starts_s"]
+    t = log["time_s"][late] - log["time_s"][late][0]
+    turns = Rotation.from_quat(log["target_quaternion"][late], scalar_first=True)
+    yaw = turns.as_rotvec(degrees=True)[:, 2]
+    alone, long, apart = 149960, 3.40e6 + 61600, 33.1 + 4.784
+    pair = alone + 4.47e7 + 22200 * 174000 / 196200 * apart**2
+    orbit = 3.986004418e14 / 6759600**3
+    ramp, lasts = 100.0, 400.0  # to reach 0.05 deg/s, and to turn 15 deg
+
+    def order(u):
+        up, down = np.minimum(u, ramp), np.maximum(u - (lasts - ramp), 0)
+        at = 0.0005 * up**2 / 2 + 0.05 * np.maximum(u - ramp, 0) - 0.0005 * down**2 / 2
+        push = 0.0005 * (float(u < ramp) - float(u > lasts - ramp)) if np.ndim(u) == 0 else None
+        return at, 0.0005 * (up - down), push
+
+    def swing(time, state):
+        at, speed, push = order(min(time, lasts))
+        told = 0.2**2 * (at - state[0]) + 2 * 0.2 * (speed - state[1]) + push * (time < lasts)
+        back = np.degrees(orbit * np.sin(2 * np.radians(state[0])) / 2) * (pair - long) / pair
+        return [state[1], alone / pair * told - back]
+
+    start = [yaw[0], (yaw[2] - yaw[0]) / (t[2] - t[0])]
+    by_hand = solve_ivp(swing, (0, t[-1]), start, t_eval=t, max_step=1).y[0]
+    assert np.sqrt(np.mean((yaw - by_hand) ** 2)) < 0.2
+    swung = np.abs(by_hand - order(np.minimum(t, lasts))[0]).max()
+    assert record.results["worst_pair_error_deg"] == pytest.approx(swung, rel=0.03)
+    assert swung > 5  # the limit it breaks
 
 
 def solid(mass_kg, radius_m, length_m):

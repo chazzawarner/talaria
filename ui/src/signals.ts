@@ -67,6 +67,9 @@ const KNOWN: Record<string, Known> = {
   flow_kg_s: { label: 'Flow', parts: ['Oxygen', 'Methane'], note: 'From the chaser to the target' },
   joint_force_n: { label: 'Force Between Ships', parts: BODY, note: "On the chaser, along its body axes. Average since the row before" },
   balance_m: { label: 'Centre Of Mass', parts: BODY, note: "Of both ships and all their propellant, along the chaser's body axes" },
+  pair_error_deg: { label: 'Pair Attitude Error', note: 'How far the joined craft are turned from where they should point. Before the hooks close there is no pair, and it is 0', limits: (r) => MAX(r.scenario.gates?.pair_attitude_deg) },
+  hook_force_n: { label: 'Hook Load', parts: BODY, note: "On the chaser through the closed hooks, along the target's body axes. Average since the row before" },
+  hook_moment_n_m: { label: 'Hook Moment', parts: BODY, note: "On the chaser through the closed hooks, about the port, along the target's body axes. Average since the row before" },
   attitude_error_deg: { label: 'Attitude Error', note: 'How far the target is turned from where it should point', limits: (r) => MAX(r.scenario.gates?.attitude_deg) },
   probes_m: { label: 'Probe Position', parts: BODY, aside: true, note: "Of the middle of the four tips, along the chaser's body axes" },
   probes_tilt_deg: { label: 'Probe Tilt', parts: BODY, aside: true, note: "About the chaser's body axes" },
@@ -121,6 +124,8 @@ const FIRST: Record<string, string[]> = {
   lunar_landing: ['altitude_m', 'velocity_m_s', 'thrust_n', 'rcs_share', 'tilt', 'stroke_m'],
   docking: ['range_m', 'closing_m_s', 'lateral_m', 'stroke_m', 'force_n'],
   orbital_docking: ['range_m', 'closing_m_s', 'lateral_m', 'misaligned_deg', 'thruster_share', 'stroke_m'],
+  /** Where the two then fly as one. */
+  'orbital_docking.pair': ['range_m', 'closing_m_s', 'lateral_m', 'thruster_share', 'target_thruster_share', 'pair_error_deg'],
   orbital_refuelling: ['range_m', 'closing_m_s', 'chaser_propellant_kg', 'target_propellant_kg', 'flow_kg_s', 'attitude_error_deg'],
   tower_catch: ['above_arms_m', 'velocity_m_s', 'pitch_deg', 'throttle', 'flap_deg', 'arm_travel_m'],
   rendezvous: ['position_m', 'velocity_m_s', 'delta_v_m_s', 'minus_linear_m'],
@@ -162,7 +167,7 @@ const DERIVED: { key: string; label: string; unit: string; from: string; part?: 
 
 export function signals(r: RunRecord): Signal[] {
   if (!r.time.length) return []
-  const first = FIRST[r.problem]
+  const first = (r.telemetry.pair_error_deg && FIRST[`${r.problem}.pair`]) || FIRST[r.problem]
   const shown = (key: string, known: boolean) => !known || !first || first.includes(key)
   const plan = (key: string, of: (rows: Rows) => number[][]) => { const rows = r.plan?.telemetry[key]; return r.plan && rows?.length ? { time: r.plan.time, values: of(rows) } : undefined }
   const out: Signal[] = []

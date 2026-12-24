@@ -10,7 +10,7 @@ from pathlib import Path
 
 import numpy as np
 import resvg_py
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy.ndimage import gaussian_filter
 from scipy.spatial import cKDTree
 
@@ -93,3 +93,61 @@ def drawn(marks, name, wide):
     return Image.open(io.BytesIO(bytes(resvg_py.svg_to_bytes(svg_string=svg, width=wide)))).convert(
         "RGBA"
     )
+
+
+class Skin:
+    """Draws in metres on a round hull along x, unrolled. Its radius is `r` at `x`, front first."""
+
+    def __init__(self, mode, fill, size, x, r):
+        self.size, self.x, self.r = size, x, r
+        self.im = Image.new(mode, size, fill)
+        self.d = ImageDraw.Draw(self.im)
+
+    def girth(self, x):
+        return np.interp(-x, [-v for v in self.x], self.r)
+
+    def at(self, angle, x, across=0.0, along=0.0):
+        x = x + along
+        r = self.girth(x)
+        u = (angle / 360 + across / (2 * np.pi * r)) % 1
+        return u * self.size[0], (x - self.x[0]) / (self.x[-1] - self.x[0]) * self.size[1]
+
+    def shape(self, angle, x, points, fill):
+        """Points are metres to the left as seen from outside with the nose up, and forward."""
+        wide = self.size[0]
+        p = np.array([self.at(angle, x, a, b) for a, b in points])
+        if np.ptp(p[:, 0]) > wide / 2:
+            p[p[:, 0] < wide / 2, 0] += wide
+        for shift in (0, -wide):
+            self.d.polygon([(a + shift, b) for a, b in p], fill=fill)
+
+    def oval(self, angle, x, a, b, fill, across=0.0, along=0.0, lean=0.0):
+        t = np.linspace(0, 2 * np.pi, 40)
+        p, q = a * np.cos(t), b * np.sin(t)
+        c, s = np.cos(lean), np.sin(lean)
+        self.shape(angle, x, np.column_stack([across + c * p - s * q, along + s * p + c * q]), fill)
+
+    def line(self, points, fill, width):
+        """Through (angle, x) pairs that do not cross angle zero."""
+        self.d.line([self.at(a, x) for a, x in points], fill=fill, width=width, joint="curve")
+
+    def frame(self, angle, x, w, h, r, fill, width):
+        """A rounded rectangle."""
+        t = np.linspace(0, np.pi / 2, 7)
+        p = []
+        for sx, sy, k in ((1, 1, 0), (-1, 1, 1), (-1, -1, 2), (1, -1, 3)):
+            for v in t + k * np.pi / 2:
+                p.append((sx * (w / 2 - r) + r * np.cos(v), sy * (h / 2 - r) + r * np.sin(v)))
+        p = [self.at(angle, x, a, b) for a, b in [*p, p[0]]]
+        self.d.line(p, fill=fill, width=width, joint="curve")
+
+    def decal(self, im, angle, x, wide, turn):
+        """`turn` is how far its top leans from the front."""
+        im = im.rotate(turn, expand=True, resample=Image.BICUBIC)
+        size = (
+            max(1, round(wide / (2 * np.pi * self.girth(x)) * self.size[0])),
+            max(1, round(wide * im.height / im.width / (self.x[0] - self.x[-1]) * self.size[1])),
+        )
+        im = im.resize(size, Image.LANCZOS)
+        u, v = self.at(angle, x)
+        self.im.paste(im, (round(u - im.width / 2), round(v - im.height / 2)), im)
