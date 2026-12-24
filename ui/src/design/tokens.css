@@ -47,10 +47,11 @@
   --fail-surface: #3d2226;
   --on-fail: #ffffff;
 
-  /* Data. axis-1..3 are the first three components of any vector, in every panel. */
+  /* Data. axis-1..4 are the first four components of anything with parts, in every panel. */
   --axis-1: #338ced;
   --axis-2: #e76624;
   --axis-3: #00a888;
+  --axis-4: #b58cf2;
   --scalar: #dfe1e3;
   --flown: #f2f2f2;
   --plan: #7d8286;
@@ -84,6 +85,7 @@
   --axis-1: #257de0;
   --axis-2: #d9571a;
   --axis-3: #00937a;
+  --axis-4: #8a55d8;
   --scalar: #2a2c2e;
   --flown: #191a1b;
   --plan: #a4a8ab;

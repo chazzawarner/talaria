@@ -4,6 +4,9 @@ import { openRun, runScenario, useStore } from './store'
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
+/** These are meant to fail. Every other scenario is meant to pass. */
+const FAIL = ['docking_too_fast.yaml', 'mars_descent_infeasible.yaml', 'mars_touchdown_tips_over.yaml']
+
 /** Drives the real program in a hidden window: list, run, open, draw. See scripts/smoke.sh. */
 export async function smoke() {
   let ok = true
@@ -18,10 +21,12 @@ export async function smoke() {
     for (const scenario of (await api.list()).scenarios) {
       await runScenario(scenario, null)
       const s = useStore.getState()
-      expect(`${scenario}: recorded and opened, ${s.record?.verdict.reason ?? s.openError ?? 'no record'}`, s.job.state === 'idle' && !!s.record)
+      if (s.job.state === 'broken') { expect(`${scenario}: ${s.job.output.trim().split('\n').at(-1)}`, false); continue }
+      expect(`${scenario}: recorded and opened, ${s.record?.verdict.reason ?? s.openError ?? 'no record'}`, s.record?.name === scenario.replace('.yaml', ''))
       await pause(400)
       const title = document.querySelector('header .verdict')?.textContent
-      expect(`  title says ${title}`, title === (s.record?.verdict.passed ? 'Passed' : 'Failed'))
+      expect(`  title says ${title}`, title === (FAIL.includes(scenario) ? 'Failed' : 'Passed'))
+      expect('  a 3D view opened', !!document.querySelector('.trajectory canvas'))
       const plots = document.querySelectorAll('.strip canvas').length
       expect(`  ${plots} plots`, s.record?.time.length ? plots >= 4 : plots === 0)
     }

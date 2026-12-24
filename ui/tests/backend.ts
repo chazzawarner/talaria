@@ -3,6 +3,8 @@
 export type Setup = {
   records: Record<string, string>
   scenario: string
+  /** Scenario files that differ from that one, by file name. */
+  others: Record<string, string>
   /** Newest first, as the library lists them. */
   listed: string[]
   /** What a scenario run records, and what the file picker returns. */
@@ -35,9 +37,9 @@ export function backend(setup: Setup) {
     const created_utc = new Date(Date.UTC(2026, 11, 23, 21, 37, 10 + (stamps[id] ?? 0))).toISOString()
     try {
       const d = heads[id] ? undefined : JSON.parse(records[id]!)
-      heads[id] ??= { id, name: d.scenario.name, description: d.scenario.description, algorithm: d.guidance.algorithm, outcome: d.outcome, passed: d.passed, checks_total: d.checks.length, checks_failed: d.checks.filter((c: any) => !c.passed).length, error: null }
+      heads[id] ??= { id, name: d.scenario.name, description: d.scenario.description, problem: d.problem ?? null, algorithm: d.guidance?.algorithm ?? '', outcome: d.outcome, passed: d.passed, checks_total: d.checks.length, checks_failed: d.checks.filter((c: any) => !c.passed).length, error: null }
       return { ...heads[id], created_utc }
-    } catch { return { id, name: id, description: '', algorithm: '', outcome: '', passed: false, checks_total: 0, checks_failed: 0, created_utc: null, error: 'torn' } }
+    } catch { return { id, name: id, description: '', problem: null, algorithm: '', outcome: '', passed: false, checks_total: 0, checks_failed: 0, created_utc: null, error: 'torn' } }
   }
   const callbacks: ((e: unknown) => void)[] = []
   let listener = -1
@@ -49,11 +51,11 @@ export function backend(setup: Setup) {
   const answer = async (cmd: string, args: any) => {
     const longest = setup.wait?.[cmd] ?? 0
     // What is on disk is read when asked for, and arrives later.
-    const list = cmd === 'list_workspace' && { root: '/w', runs: listed.map(head), scenarios: ['broken.yaml', 'torn.yaml', 'weak.yaml'] }
+    const list = cmd === 'list_workspace' && { root: '/w', runs: listed.map(head), scenarios: ['broken.yaml', 'torn.yaml', 'weak.yaml', ...Object.keys(setup.others)] }
     if (longest) await new Promise((r) => setTimeout(r, random ? Math.random() * longest : longest))
     if (list) return list
     if (cmd === 'open_run') return records[args.id]
-    if (cmd === 'open_scenario') { if (args.scenario === 'torn.yaml') throw 'bad yaml'; return scenario }
+    if (cmd === 'open_scenario') { if (args.scenario === 'torn.yaml') throw 'bad yaml'; return setup.others[args.scenario] ?? scenario }
     if (cmd === 'pick_run') { if (random ? Math.random() < 0.5 : b.cancelPick) return null; b.asked = nameOf(recorded); return records[recorded] }
     if (cmd === 'run_scenario') {
       if (args.scenario === 'broken.yaml') return { id: null, output: 'error: bad scenario' }

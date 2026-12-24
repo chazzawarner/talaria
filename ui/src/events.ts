@@ -1,7 +1,7 @@
 /** Moments worth jumping to. Each comes from the record; the record itself has no event list yet. */
 import { titled } from './format'
 import { endTime, type RunRecord } from './record'
-import { signals } from './signals'
+import { signals, vectors } from './signals'
 
 export type TimelineEvent = {
   label: string
@@ -17,10 +17,17 @@ export function events(r: RunRecord): TimelineEvent[] {
   if (!n) return []
   const at = (row: number, e: Omit<TimelineEvent, 'time' | 'row'>): TimelineEvent => ({ ...e, row, time: r.time[row]! })
   const out = [at(n - 1, { label: titled(r.verdict.reason), detail: 'How the flight ended', failed: !r.verdict.passed })]
+  const touch = r.results.contact_time_s
+  const touched = touch === undefined ? -1 : r.time.findIndex((t) => t >= touch)
+  if (touched >= 0) out.push(at(touched, { label: 'First Contact', detail: 'The first row at or after the recorded time of contact' }))
+  const latched = r.telemetry.latched?.findIndex(Boolean) ?? -1
+  if (latched >= 0) out.push(at(latched, { label: 'Latched', detail: 'The first row recorded as latched' }))
+  vectors(r.telemetry, 'delta_v_m_s')?.flatMap((v, row) => (v.some((x) => x !== 0) ? [row] : []))
+    .forEach((row, i) => out.push(at(row, { label: `Burn ${i + 1}`, detail: 'A recorded change of velocity' })))
   const speed = signals(r).find((s) => s.key === 'speed')?.values[0]
-  if (speed) out.push(at(speed.indexOf(Math.max(...speed)), { label: 'Top Speed', detail: 'Calculated: the row with the largest recorded velocity' }))
+  if (speed) out.push(at(speed.reduce((best, v, i) => (v > speed[best]! ? i : best), 0), { label: 'Top Speed', detail: 'Calculated: the row with the largest recorded velocity' }))
   const saturated = r.telemetry.saturated?.findIndex(Boolean) ?? -1
   if (saturated >= 0) out.push(at(saturated, { label: 'Thrust Saturated', detail: 'The first row recorded as saturated' }))
-  if (r.time[n - 1]! < endTime(r) * 0.99) out.push({ label: 'Plan Ends', time: r.guidance.final_time_s, detail: 'The planned end, which this flight did not reach' })
+  if (r.plannedEnd !== undefined && r.time[n - 1]! < endTime(r) * 0.99) out.push({ label: 'Plan Ends', time: r.plannedEnd, detail: 'The planned end, which this flight did not reach' })
   return out
 }

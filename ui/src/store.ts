@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { api } from './api'
 import type { Listing } from './bindings/Listing'
 import { events } from './events'
-import { parseRecord, type RunRecord } from './record'
+import { endTime, parseRecord, type RunRecord } from './record'
 import type { Changes, Value } from './settings'
 
 /** What the new-run window holds, kept so the next "what if" starts from the last one. */
@@ -55,8 +55,13 @@ async function show(id: string | undefined, read: () => Promise<string>) {
   } catch (e) {
     next = { id, record: undefined, openError: e instanceof Error ? e.message : String(e) }
   }
-  if (mine === opening) set({ ...next, k: 0, hover: undefined, playing: false })
+  if (mine === opening) set({ ...next, speed: speedFor(get().record, next.record, get().speed), k: 0, hover: undefined, playing: false })
 }
+/** An orbit takes an hour and a half, so it starts at a speed that shows it within a minute. Between runs of
+ *  a like length the chosen speed stays. */
+const usual = (r?: RunRecord) => (r && endTime(r) > 300 ? (SPEEDS.find((s) => endTime(r) / s <= 60) ?? SPEEDS.at(-1)!) : 1)
+export const speedFor = (before: RunRecord | undefined, now: RunRecord | undefined, speed: number) => (!now || usual(before) === usual(now) ? speed : usual(now))
+
 export const openRun = (id: string) => show(id, () => api.open(id))
 /** Nothing changes until a file is chosen, so cancelling leaves a run that is still loading alone. */
 export async function pickRun() {
@@ -93,19 +98,21 @@ export async function begin() {
   if (!opening && newest) await openRun(newest.id)
 }
 
+/** When nothing is recorded, the run on screen is still the last one. The window that says so is opened
+ *  again if it was closed meanwhile, so the old verdict is not taken for the new run's. */
 export async function runScenario(scenario: string, guidance: string | null, changes: Changes = {}) {
   if (get().job.state === 'running') return
   set({ job: { state: 'running', scenario, since: Date.now() } })
   try {
     const { id, output } = await api.run(scenario, guidance, changes)
-    set({ job: id ? { state: 'idle' } : { state: 'broken', scenario, output } })
+    set(id ? { job: { state: 'idle' } } : { job: { state: 'broken', scenario, output }, composing: true })
     if (id) {
       await openRun(id)
       set({ composing: false })
       await relist()
     }
   } catch (e) {
-    set({ job: { state: 'broken', scenario, output: String(e) } })
+    set({ job: { state: 'broken', scenario, output: String(e) }, composing: true })
   }
 }
 
@@ -128,7 +135,7 @@ export function nearest(time: number[], t: number): number {
   return lo > 0 && t - time[lo - 1]! < time[lo]! - t ? lo - 1 : lo
 }
 
-export const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 5, 10]
+export const SPEEDS = [0.1, 0.25, 0.5, 1, 2, 5, 10, 30, 100, 300, 1000]
 export const setSpeed = (speed: number) => set({ speed })
 export const changeSpeed = (by: 1 | -1) =>
   set({ speed: SPEEDS[Math.max(0, Math.min(SPEEDS.length - 1, SPEEDS.indexOf(get().speed) + by))]! })

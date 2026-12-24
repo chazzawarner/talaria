@@ -11,8 +11,8 @@ export function precise(v: number): string {
   return a !== 0 && (a < 1e-3 || a >= 1e5) ? v.toExponential(2) : String(Number(v.toPrecision(4)))
 }
 
-/** Labels read in Title Case, whatever the record calls them: target_reached is Target Reached. */
-export const titled = (s: string) => s.replaceAll('_', ' ').replace(/(^|\s)[a-z]/g, (c) => c.toUpperCase())
+/** Labels read in Title Case, whatever the record calls them: target_reached is Target Reached. Units such as m/s stay as they are. */
+export const titled = (s: string) => s.replaceAll('_', ' ').replace(/(^|\s)[a-z](?!\/)/g, (c) => c.toUpperCase())
 
 export function ticks(end: number, count: number): number[] {
   const raw = end / count

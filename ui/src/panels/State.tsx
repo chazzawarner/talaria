@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { reading } from '../format'
 import type { RunRecord } from '../record'
-import { valueAt, type Signal } from '../signals'
+import { partColor, valueAt, type Signal } from '../signals'
 import { hover } from '../store'
 
 const shown = (s: Signal, part: number, k: number) => {
@@ -36,21 +36,25 @@ export function State({ all, time, k, x, y }: { all: Signal[]; time: number[]; k
     el.style.top = `${Math.max(8, Math.min(y + 14, panel.clientHeight - el.offsetHeight - 8))}px`
   })
   const parts = Math.max(...all.map((s) => s.parts.length))
-  const names = all.find((s) => s.parts.length === parts)!.parts
+  // Signals whose parts have the same names share one heading: East means nothing for a turn about a body axis.
+  const names = (s: Signal) => (s.parts.length > 1 ? s.parts.join() : '')
+  const groups = [...new Set(all.map(names))].sort((a, b) => Number(!a) - Number(!b)).map((n) => [n, all.filter((s) => names(s) === n)] as const)
   return (
     <div className="state" role="status" aria-label="State" ref={card}>
       <strong className="num">{time[k]!.toFixed(2)} s</strong>
       <table>
-        {parts > 1 && <thead><tr><th />{names.map((n, i) => <th key={n}><i className="key" style={{ background: `var(--axis-${(i % 3) + 1})` }} />{n}</th>)}<th /></tr></thead>}
-        <tbody>
-          {all.map((s) => (
-            <tr key={s.key}>
-              <th>{s.label}</th>
-              {s.parts.length === parts ? s.parts.map((p, i) => <td className="num" key={p}>{shown(s, i, k)}</td>) : <td className="num" colSpan={parts}>{shown(s, 0, k)}</td>}
-              <td className="dim">{s.unit !== 'yes = 1' && s.unit}</td>
-            </tr>
-          ))}
-        </tbody>
+        {groups.map(([heading, group]) => (
+          <tbody key={heading}>
+            {heading && <tr><td />{group[0]!.parts.map((n, i) => <th key={n}><i className="key" style={{ background: `var(--${partColor(group[0]!, i)})` }} />{n}</th>)}</tr>}
+            {group.map((s) => (
+              <tr key={s.key}>
+                <th scope="row">{s.label}</th>
+                {s.parts.map((p, i) => <td className="num" key={p} colSpan={i === s.parts.length - 1 ? parts - i : 1}>{shown(s, i, k)}</td>)}
+                <td className="dim">{s.unit !== 'yes = 1' && s.unit}</td>
+              </tr>
+            ))}
+          </tbody>
+        ))}
       </table>
     </div>
   )

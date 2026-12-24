@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { Verdict } from '../design/components'
-import { titled } from '../format'
+import { precise, titled } from '../format'
 import { endTime, type RunRecord, type Verdict as V } from '../record'
 import { signals } from '../signals'
 import { useStore } from '../store'
+import { naming } from '../units'
 
 /** Passed or Failed beside the run's name. Hover to look, click to keep the details open. */
 export function Result({ verdict, record }: { verdict: V; record?: RunRecord }) {
@@ -28,20 +29,24 @@ export function Result({ verdict, record }: { verdict: V; record?: RunRecord }) 
 function Details({ verdict, record: r }: { verdict: V; record?: RunRecord }) {
   const recorded = useStore((s) => s.listing?.runs.find((x) => x.id === s.id)?.created_utc)
   const failed = r?.checks.filter((c) => !c.passed).length ?? 0
-  const used = r && signals(r).find((s) => s.key === 'propellant')?.values[0]!.at(-1)
+  const used = r && !('propellant_used_kg' in r.results) ? signals(r).find((s) => s.key === 'propellant')?.values[0]!.at(-1) : undefined
+  const results = Object.entries(r?.results ?? {}).filter(([key]) => key !== 'final_time_s').map(([key, value]) => ({ ...naming(key), value }))
   const flown = r?.time.at(-1)
   const g = r?.guidance
   return <>
     {r?.description && <p>{r.description}</p>}
     <dl>
       <dt>Outcome</dt><dd>{titled(verdict.reason)}</dd>
-      {r && g && <>
+      {r && <>
         <dt>Checks</dt><dd>{!r.checks.length ? 'None Ran' : failed ? `${failed} of ${r.checks.length} Failed` : `All ${r.checks.length} Passed`}</dd>
         {flown !== undefined && <><dt>Flight Time</dt><dd>{flown.toFixed(2)} s{flown < endTime(r) * 0.99 && `, planned ${endTime(r).toFixed(2)} s`}</dd></>}
         {used !== undefined && <><dt title="Calculated: starting mass minus final recorded mass">Propellant Used</dt><dd>{used.toFixed(1)} kg</dd></>}
-        <dt>Guidance</dt><dd>{g.algorithm}, {titled(g.status)}</dd>
-        <dt>Solver</dt><dd>{g.solver}, {titled(g.solver_status)}, {g.iterations} iterations</dd>
-        {g.message && <><dt>Message</dt><dd>{g.message}</dd></>}
+        {results.map((x) => <Fragment key={x.key}><dt>{x.label}</dt><dd>{precise(x.value)}{x.unit === '°' ? x.unit : x.unit && ` ${x.unit}`}</dd></Fragment>)}
+        {g && <>
+          <dt>Guidance</dt><dd>{g.algorithm}, {titled(g.status)}</dd>
+          <dt>Solver</dt><dd>{g.solver}, {titled(g.solver_status)}, {g.iterations} iterations</dd>
+          {g.message && <><dt>Message</dt><dd>{g.message}</dd></>}
+        </>}
         <dt>Physics</dt><dd>{titled(r.physics)}</dd>
       </>}
       {recorded && <><dt>Recorded</dt><dd>{new Date(recorded).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</dd></>}

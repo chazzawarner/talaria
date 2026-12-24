@@ -1,7 +1,9 @@
-/** Turns recorded telemetry into plots. This table is the only place that knows signal names;
- *  a signal it has never seen is still offered, under its recorded name. */
-import type { RunRecord } from './record'
+/** Turns recorded telemetry into plots. This file is the only place that knows signal names; a signal it
+ *  has never seen is still offered, under its recorded name. */
+import type { Rows, RunRecord, Telemetry } from './record'
+import { axes, naming } from './units'
 
+type Limit = { label: string; value: number }
 export type Signal = {
   key: string
   label: string
@@ -12,67 +14,131 @@ export type Signal = {
   /** Drawn as a wide band behind: the plan, or the command. */
   under?: number[][]
   underLabel?: string
+  /** A plan recorded at its own times, drawn as dots there and nowhere between. */
+  planned?: { time: number[]; values: number[][] }
   /** Each value holds until the next row, and the last row is only an end marker. */
   held?: boolean
   /** Worked out here from recorded values, not recorded. Always shown as such. */
   derived?: string
-  limits?: { label: string; value: number }[]
+  /** What the name alone does not say. */
+  note?: string
+  limits?: Limit[]
+  /** The craft it belongs to, where there are two. */
+  of?: string
+  /** Bookkeeping, not part of the state of a craft. */
+  aside?: boolean
   shown: boolean
 }
 
-type Known = { label: string; unit: string; under?: string; underLabel?: string; held?: boolean; shown?: boolean }
+type Known = Pick<Signal, 'underLabel' | 'held' | 'note' | 'aside'> & { label: string; unit?: string; under?: string; parts?: string[]; limits?: (r: RunRecord) => Limit[] }
+const BODY = axes('')
+const [MAX, MIN] = ['Max', 'Min'].map((label) => (value?: number | null): Limit[] => (value == null ? [] : [{ label, value }])) as [(v?: number | null) => Limit[], (v?: number | null) => Limit[]]
+const thrustLimits = (r: RunRecord) => [...MIN(engine(r)?.min_thrust_n), ...MAX(engine(r)?.max_thrust_n)]
+export const engine = (r: RunRecord) => (r.vehicle ?? r.scenario.lander)?.engine as { min_thrust_n: number; max_thrust_n: number; max_gimbal_deg?: number } | undefined
+
 const KNOWN: Record<string, Known> = {
-  position_m: { label: 'Position', unit: 'm', under: 'reference_position_m', underLabel: 'plan', shown: true },
-  velocity_m_s: { label: 'Velocity', unit: 'm/s', under: 'reference_velocity_m_s', underLabel: 'plan', shown: true },
-  applied_force_n: { label: 'Force', unit: 'N', under: 'commanded_force_n', underLabel: 'command', held: true, shown: true },
-  mass_kg: { label: 'Mass', unit: 'kg' },
+  position_m: { label: 'Position', under: 'reference_position_m', underLabel: 'plan' },
+  velocity_m_s: { label: 'Velocity', under: 'reference_velocity_m_s', underLabel: 'plan' },
+  quaternion: { label: 'Attitude', parts: ['w', 'x', 'y', 'z'], note: 'A quaternion from body axes to world axes, scalar first' },
+  omega_rad_s: { label: 'Turn Rates', parts: BODY, note: 'About the body axes' },
+  applied_force_n: { label: 'Force', under: 'commanded_force_n', underLabel: 'command', held: true },
+  mass_kg: { label: 'Mass' },
   saturated: { label: 'Thrust Saturated', unit: 'yes = 1', held: true },
+  contact_force_n: { label: 'Contact Force' },
+  torque_n_m: { label: 'Torque', parts: BODY, held: true, note: 'About the body axes' },
+  energy_j: { label: 'Energy', aside: true },
+  'touchdown.stroke_m': { label: 'Leg Stroke', parts: ['Leg 1', 'Leg 2', 'Leg 3', 'Leg 4'], limits: (r) => MAX(r.scenario.lander?.legs?.travel_m) },
+  'touchdown.thrust_n': { label: 'Thrust', note: "Along the body's axis", limits: (r) => MAX(r.scenario.lander?.max_thrust_n) },
+  'attitude_landing.thrust_n': { label: 'Thrust Vector', parts: BODY, held: true, note: 'Along the body axes' },
+  'docking.stroke_m': { label: 'Ring Stroke', limits: (r) => MAX(r.scenario.mechanism?.travel_m) },
+  'docking.force_n': { label: 'Thruster Force', parts: BODY, held: true, note: "Along the chaser's body axes" },
+  'docking.torque_n_m': { label: 'Thruster Torque', parts: BODY, held: true, note: "About the chaser's body axes" },
+  range_m: { label: 'Range', note: 'Between the docking planes' },
+  lateral_m: { label: 'Lateral Offset', limits: (r) => MAX(r.scenario.capture_limits?.lateral_m) },
+  closing_m_s: { label: 'Closing Speed', limits: (r) => { const [lo, hi] = r.scenario.capture_limits?.closing_m_s ?? []; return [...MIN(lo), ...MAX(hi)] } },
+  latched: { label: 'Latched', unit: 'yes = 1' },
+  momentum_n_s: { label: 'Momentum', aside: true },
+  angular_momentum_n_m_s: { label: 'Angular Momentum', aside: true },
+  delta_v_m_s: { label: 'Burns' },
+  chaser_icrf_m: { label: 'Chaser Position, ICRF', parts: BODY, aside: true },
+  target_icrf_m: { label: 'Target Position, ICRF', parts: BODY, aside: true },
+  minus_linear_m: { label: 'Error Of Linear Plan', aside: true, note: "How far the flight departs from the plan's linear equations" },
+  minus_second_order_m: { label: 'Error With Next Order', aside: true, note: 'The same, once the next order of gravity is added to them' },
 }
 const UNDER = new Set(Object.values(KNOWN).map((k) => k.under))
+/** Shown until someone chooses otherwise. For a problem not listed, everything recorded is. */
+const FIRST: Record<string, string[]> = {
+  landing: ['position_m', 'velocity_m_s', 'applied_force_n', 'thrust', 'propellant'],
+  touchdown: ['position_m', 'velocity_m_s', 'tilt', 'stroke_m', 'contact_force_n', 'thrust_n'],
+  attitude_landing: ['position_m', 'velocity_m_s', 'thrust', 'tilt', 'turn_rate', 'gimbal'],
+  docking: ['range_m', 'closing_m_s', 'lateral_m', 'stroke_m', 'force_n'],
+  rendezvous: ['position_m', 'velocity_m_s', 'delta_v_m_s', 'minus_linear_m'],
+}
 
-const columns = (rows: RunRecord['telemetry'][string]): number[][] => {
+/** Two craft share a table: chaser_position_m is the Position of the Chaser. */
+function lookUp(problem: string, key: string): { known?: Known; of?: string } {
+  const known = KNOWN[`${problem}.${key}`] ?? KNOWN[key]
+  if (known) return { known }
+  const [, of, rest] = /^(chaser|target)_(.+)$/.exec(key) ?? []
+  const own = rest && KNOWN[rest]
+  return own ? { known: { ...own, label: `${of === 'chaser' ? 'Chaser' : 'Target'} ${own.label}` }, of } : {}
+}
+
+const columns = (rows: Rows): number[][] => {
   const first = rows[0]
   if (!Array.isArray(first)) return [(rows as (number | boolean)[]).map(Number)]
   return first.map((_, i) => (rows as number[][]).map((r) => r[i]!))
 }
 const size = (cols: number[][]) => cols[0]!.map((_, i) => Math.hypot(...cols.map((c) => c[i]!)))
-const partNames = (n: number, frame: string) =>
-  n === 1 ? ['Value'] : n === 3 ? (frame.endsWith('_enu') ? ['East', 'North', 'Up'] : ['x', 'y', 'z']) : Array.from({ length: n }, (_, i) => String(i + 1))
+const degrees = (rad: number) => (rad * 180) / Math.PI
+const lean = (up: number) => degrees(Math.acos(Math.min(1, Math.max(-1, up))))
+const partNames = (n: number, frame: string) => (n === 1 ? ['Value'] : n === 3 ? axes(frame) : Array.from({ length: n }, (_, i) => String(i + 1)))
+
+/** Simple display values. Each works on the flight and on a plan that recorded the same things. */
+const DERIVED: { key: string; label: string; unit: string; from: string; part?: string; held?: boolean; only?: (r: RunRecord) => boolean; why: string; of: (cols: number[][], r: RunRecord) => number[]; limits?: (r: RunRecord) => Limit[] }[] = [
+  { key: 'thrust', label: 'Thrust', unit: 'N', from: 'applied_force_n', held: true, why: 'Size of the recorded force', of: size, limits: thrustLimits },
+  { key: 'thrust', label: 'Thrust', unit: 'N', from: 'thrust_n', held: true, only: (r) => r.problem === 'attitude_landing', why: 'Size of the recorded thrust', of: size, limits: thrustLimits },
+  { key: 'throttle', label: 'Throttle', unit: '%', from: 'applied_force_n', held: true, only: (r) => !!engine(r), why: "Recorded force as a share of the engine's maximum", of: (c, r) => size(c).map((f) => (100 * f) / engine(r)!.max_thrust_n) },
+  { key: 'tilt', label: 'Tilt', unit: '°', from: 'applied_force_n', held: true, only: (r) => !r.telemetry.quaternion, why: 'Angle between the recorded force and vertical. The run records no attitude', of: (_, r) => pointing(r).map((p) => lean(p[2])) },
+  // The third part of the body's z axis in world axes, from its quaternion.
+  { key: 'tilt', label: 'Tilt', unit: '°', from: 'quaternion', only: (r) => r.frame.endsWith('_enu'), why: "Angle between the recorded body axis and vertical", of: ([, x, y]) => x!.map((v, i) => lean(1 - 2 * (v * v + y![i]! ** 2))),
+    limits: (r) => [...MAX(r.scenario.limits?.max_tilt_deg), ...(r.scenario.gates?.rest_tilt_deg ? [{ label: 'Max At Rest', value: r.scenario.gates.rest_tilt_deg }] : [])] },
+  { key: 'turn_rate', label: 'Turn Rate', unit: '°/s', from: 'omega_rad_s', why: 'Size of the recorded turn rates', of: (c) => size(c).map(degrees), limits: (r) => MAX(r.scenario.limits?.max_rate_deg_s) },
+  { key: 'gimbal', label: 'Gimbal', unit: '°', from: 'thrust_n', held: true, only: (r) => r.problem === 'attitude_landing', why: "Angle between the recorded thrust and the body's axis", of: ([x, y, z]) => x!.map((v, i) => degrees(Math.atan2(Math.hypot(v, y![i]!), z![i]!))), limits: (r) => MAX(engine(r)?.max_gimbal_deg) },
+  { key: 'propellant', label: 'Propellant Used', unit: 'kg', from: 'mass_kg', part: 'Used', why: 'Starting mass minus recorded mass', of: ([m]) => m!.map((v) => m![0]! - v) },
+  { key: 'speed', label: 'Speed', unit: 'm/s', from: 'velocity_m_s', why: 'Size of the recorded velocity', of: size },
+]
 
 export function signals(r: RunRecord): Signal[] {
   if (!r.time.length) return []
+  const first = FIRST[r.problem]
+  const shown = (key: string, known: boolean) => !known || !first || first.includes(key)
+  const plan = (key: string, of: (rows: Rows) => number[][]) => { const rows = r.plan?.telemetry[key]; return r.plan && rows?.length ? { time: r.plan.time, values: of(rows) } : undefined }
   const out: Signal[] = []
   for (const [key, rows] of Object.entries(r.telemetry)) {
     if (UNDER.has(key)) continue
-    const known = KNOWN[key]
+    const { known, of } = lookUp(r.problem, key)
     const values = columns(rows)
     const under = known?.under && r.telemetry[known.under]
+    const limits = known?.limits?.(r)
     out.push({
-      key, values, parts: partNames(values.length, r.frame), label: known?.label ?? key, unit: known?.unit ?? '',
-      under: under ? columns(under) : undefined, underLabel: known?.underLabel, held: known?.held, shown: known ? !!known.shown : true,
+      key, values, of, label: known?.label ?? key, unit: known ? (known.unit ?? naming(key).unit) : '',
+      parts: known?.parts?.length === values.length ? known.parts : partNames(values.length, r.frame),
+      under: under ? columns(under) : undefined, underLabel: known?.underLabel, held: known?.held, note: known?.note, aside: known?.aside,
+      planned: plan(key, columns), limits: limits?.length ? limits : undefined, shown: shown(key, !!known),
     })
   }
-  const find = (key: string) => out.find((s) => s.key === key)
-  const force = find('applied_force_n')
-  if (force)
+  for (const d of DERIVED) {
+    const source = out.find((s) => s.key === d.from)
+    if (!source || (d.only && !d.only(r))) continue
+    const of = (cols: number[][]) => [d.of(cols, r)]
+    const limits = d.limits?.(r)
     out.push({
-      key: 'thrust', label: 'Thrust', unit: 'N', parts: ['Size'], values: [size(force.values)], under: force.under && [size(force.under)],
-      underLabel: 'command', held: true, shown: true, derived: 'Size of the recorded force',
-      limits: r.thrustLimits && [{ label: 'Min', value: r.thrustLimits[0] }, { label: 'Max', value: r.thrustLimits[1] }],
+      key: d.key, label: d.label, unit: d.unit, parts: [d.part ?? 'Size'], values: of(source.values), held: d.held, derived: d.why, limits: limits?.length ? limits : undefined, shown: !!first?.includes(d.key),
+      under: source.under && (d.key === 'thrust' || d.key === 'speed') ? of(source.under) : undefined, underLabel: source.underLabel,
+      planned: plan(d.from, (rows) => of(columns(rows))),
     })
-  const most = r.thrustLimits?.[1]
-  if (force && most)
-    out.push({ key: 'throttle', label: 'Throttle', unit: '%', parts: ['Size'], values: [size(force.values).map((f) => (100 * f) / most)], held: true, shown: false, derived: "Recorded force as a share of the engine's maximum" })
-  if (force?.values.length === 3)
-    out.push({ key: 'tilt', label: 'Tilt', unit: '°', parts: ['Size'], values: [pointing(r).map((p) => (Math.acos(Math.min(1, Math.max(-1, p[2]!))) * 180) / Math.PI)], held: true, shown: false, derived: 'Angle between the recorded force and vertical. The run records no attitude' })
-  const mass = find('mass_kg')
-  if (mass) {
-    const m = mass.values[0]!
-    out.push({ key: 'propellant', label: 'Propellant Used', unit: 'kg', parts: ['Used'], values: [m.map((v) => m[0]! - v)], shown: true, derived: 'Starting mass minus recorded mass' })
   }
-  const velocity = find('velocity_m_s')
-  if (velocity)
-    out.push({ key: 'speed', label: 'Speed', unit: 'm/s', parts: ['Size'], values: [size(velocity.values)], under: velocity.under && [size(velocity.under)], underLabel: 'plan', shown: false, derived: 'Size of the recorded velocity' })
   return out
 }
 
@@ -85,8 +151,12 @@ export function pointing(r: RunRecord): [number, number, number][] {
   })
 }
 
+/** What a craft's own state is made of. */
+export const stateOf = (all: Signal[], craft?: string) => all.filter((s) => !s.aside && (!s.of || s.of === craft))
+export const vectors = (t: Telemetry, key: string) => { const rows = t[key]; return Array.isArray(rows?.[0]) && rows[0].length === 3 ? (rows as number[][]) : undefined }
+
 /** The value at a row, or none where a held signal has ended. */
 export const valueAt = (s: Signal, part: number, k: number): number | undefined =>
   s.held && k === s.values[part]!.length - 1 ? undefined : s.values[part]![k]
 
-export const partColor = (s: Signal, part: number) => (s.parts.length === 1 ? 'scalar' : `axis-${(part % 3) + 1}`)
+export const partColor = (s: Signal, part: number) => (s.parts.length === 1 ? 'scalar' : `axis-${(part % 4) + 1}`)

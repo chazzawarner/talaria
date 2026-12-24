@@ -29,6 +29,8 @@ None of these opens a window.
 - `npm run fuzz:self` plants a bug for each exploration rule and expects it to be caught. Run it after
   changing `tests/fuzz/`.
 - The page's tests use a stand-in for the Rust side (`tests/backend.ts`). Only `scripts/smoke.sh` tests the two together.
+- `tests/fixtures/` holds real records. For the problems after landing, `tests/thin.py` left out most rows and
+  changed none. `tests/scenarios/` is what `src-tauri/src/library.py show` prints.
 - None of this is evidence about physics or guidance. That is `docs/verification.md`.
 
 ## Rules
@@ -37,7 +39,7 @@ None of these opens a window.
 - **One command, one place.** The menu bar (`src-tauri/src/menu.rs`) sends an event; the page does the
   work. Buttons call the same functions.
 - **Events come from the record.** `events.ts` marks only what the record holds or what follows exactly
-  from it. The record has no event list yet, so engine switches and contact are not marked.
+  from it: contact, a latch, burns. The record has no event list yet, so engine switches are not marked.
 - **One verdict.** `judge()` in `record.ts` decides pass or fail, and `<Verdict>` is the only way to show
   it. A run passes only if the record says so, at least one check ran, and none failed.
 - **Recorded or labelled.** `signals.ts` may calculate simple display values from recorded ones; they are
@@ -49,11 +51,17 @@ None of these opens a window.
   stays neutral, and red is used for nothing else.
 - **The arrangement is the person's.** `dock.tsx`: panels can be dragged, tabbed, split, repeated or
   closed, and are saved as they go. There is one Checks panel, since a second could only repeat it. Playback sits outside the panels because it drives all of them.
-- **The lander is a stand-in.** `Lander.tsx` draws it to scale from the vehicle's recorded size. Runs are point
-  masses with no attitude, so it points along the recorded force and the legend says so. From far off a
-  dot marks it instead. When a run records attitude, draw that instead.
-- **No landing in the layout.** `signals.ts` is the only place that knows telemetry names. A signal it
-  has never seen is still offered under its recorded name.
+- **What is not recorded is labelled.** Craft are drawn at their recorded size and attitude. A landing run
+  records no attitude, so its lander points along the recorded force. A landing with attitude records no
+  size, and docking only where the port is, so those sizes are illustrative or calculated. The legend says
+  which. From far off a dot marks the craft instead.
+- **No landing in the layout.** `scene.ts` says what each problem puts in 3D, and `signals.ts` is the only
+  place that knows telemetry names. The panels know neither. A signal or a problem they have never seen
+  still opens, with its signals under their recorded names, its checks and its result.
+- **Axes keep their frame's names.** East, North and Up only in `mars_local_enu`, and never for a turn or
+  a force about a body's own axes. In `LVLH_ROTATING` the third axis points at the planet, so it is drawn
+  downwards. `target_start_inertial` has no ground.
+- **A plan is drawn where it was recorded.** One with its own times is dots, with nothing between them.
 
 ## Design system
 

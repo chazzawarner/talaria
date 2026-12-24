@@ -95,7 +95,7 @@ function Strip({ signal: s, record, width, end }: { signal: Signal; record: RunR
   return (
     <section className="strip" aria-label={s.label}>
       <div className="label">
-        <strong title={s.derived ?? (s.under && `The wide band is the ${s.underLabel}`)}>{s.label}</strong> <span className="dim">{s.unit}</span>
+        <strong title={[s.derived ?? s.note, s.under ? `The wide band is the ${s.underLabel}` : s.planned && 'The dots are the plan'].filter(Boolean).join('. ') || undefined}>{s.label}</strong> <span className="dim">{s.unit}</span>
         <Readout rows={s.parts.map((part, i) => { const name = s.parts.length > 1 ? part : s.derived ? <Tag title={s.derived}>Calculated</Tag> : ''; const v = valueAt(s, i, k); return { name, color: s.parts.length > 1 ? partColor(s, i) : undefined, value: v === undefined ? 'Ended' : reading(v) } })} />
       </div>
       <div className="plot" data-signal={s.key} ref={host} />
@@ -121,7 +121,7 @@ function options(s: Signal, end: number, width: number, height: number): uPlot.O
     scales: {
       x: { time: false, range: [0, end] },
       y: { range: (_u, lo, hi) => {
-        const at = (s.limits ?? []).map((l) => l.value)
+        const at = [...(s.limits ?? []).map((l) => l.value), ...(s.planned?.values.flat() ?? [])]
         const [a, b] = [Math.min(lo, ...at), Math.max(hi, ...at)]
         const pad = (b - a) * (s.limits ? 0.14 : 0.08) || Math.abs(a) * 0.1 || 1
         return [a - pad, b + pad]
@@ -136,6 +136,10 @@ function options(s: Signal, end: number, width: number, height: number): uPlot.O
       drawAxes: [(u) => {
         const c = u.ctx
         c.save()
+        s.planned?.values.forEach((v, part) => {
+          c.fillStyle = token(partColor(s, part)) + '80'
+          s.planned!.time.forEach((t, i) => { c.beginPath(); c.arc(u.valToPos(t, 'x', true), u.valToPos(v[i]!, 'y', true), 3 * devicePixelRatio, 0, 2 * Math.PI); c.fill() })
+        })
         c.strokeStyle = c.fillStyle = token('text-dim')
         c.font = `${12 * devicePixelRatio}px ${token('font-ui')}`
         c.lineWidth = devicePixelRatio
@@ -144,8 +148,8 @@ function options(s: Signal, end: number, width: number, height: number): uPlot.O
           const y = u.valToPos(l.value, 'y', true)
           c.setLineDash([6 * devicePixelRatio, 4 * devicePixelRatio])
           c.beginPath(); c.moveTo(u.bbox.left, y); c.lineTo(u.bbox.left + u.bbox.width, y); c.stroke()
-          c.textBaseline = l.label === 'Max' ? 'bottom' : 'top'
-          c.fillText(`${l.label} ${l.value}`, u.bbox.left + 6 * devicePixelRatio, y + (l.label === 'Max' ? -2 : 3) * devicePixelRatio)
+          c.textBaseline = l.label === 'Min' ? 'top' : 'bottom'
+          c.fillText(`${l.label} ${Number(l.value.toPrecision(4))}`, u.bbox.left + 6 * devicePixelRatio, y + (l.label === 'Min' ? 3 : -2) * devicePixelRatio)
         }
         c.restore()
       }],

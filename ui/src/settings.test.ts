@@ -1,18 +1,21 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from 'vitest'
-import { blank, changes, problem, settings, type ScenarioFile } from './settings'
+import { blank, changes, partProblem, problem, settings, type ScenarioFile } from './settings'
 
 const file: ScenarioFile = JSON.parse(readFileSync('tests/scenario.json', 'utf8'))
 const all = settings(file, 'gfold')
+const others = ['docking', 'mars_touchdown', 'szmuk2018_out_of_plane', 'carter1991_case3'].map((n) => JSON.parse(readFileSync(`tests/scenarios/${n}.json`, 'utf8')) as ScenarioFile)
 const at = (path: string) => all.find((s) => s.path === path)!
 
 test('every number in the scenario and vehicle is a setting, except drawing hints', () => {
   const numbers = (v: unknown, path: string): string[] =>
     typeof v === 'number' || v === null || (Array.isArray(v) && v.every((x) => typeof x === 'number')) ? [path]
       : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => numbers(x, `${path}.${k}`)) : []
-  const expected = [...numbers(file.files.scenario, 'scenario'), ...numbers(file.files.vehicle, 'vehicle')]
-    .filter((p) => !p.startsWith('vehicle.visual')).map((p) => p.replace('final_time.search_s', 'final_time'))
-  expect(all.map((s) => s.path).sort()).toEqual(expected.sort())
+  for (const f of [file, ...others]) {
+    const expected = [...numbers(f.files.scenario, 'scenario'), ...numbers(f.files.vehicle, 'vehicle')]
+      .filter((p) => !p.startsWith('vehicle.visual')).map((p) => p.replace('final_time.search_s', 'final_time'))
+    expect(settings(f, f.files.scenario.guidance?.algorithm ?? '').map((s) => s.path).sort()).toEqual(expected.sort())
+  }
 })
 
 test('units and limits come from the library', () => {
@@ -46,4 +49,29 @@ test('an edited run is renamed and says what changed', () => {
 test("another algorithm does not get the first one's options", () => {
   expect(settings(file, 'polynomial').map((s) => s.path)).not.toContain('scenario.guidance.config.intervals')
   expect(changes(file, settings(file, 'polynomial'), { 'scenario.guidance.config.intervals': 50 }).send).toEqual({})
+})
+
+test('parts and units of the other problems say what they are', () => {
+  const [docking, touchdown, attitude, rendezvous] = others.map((f) => (path: string) => settings(f, '').find((s) => s.path === `scenario.${path}`)!)
+  expect(docking!('mechanism.stiffness_n_m').unit).toBe('N/m')
+  expect(docking!('chaser.max_torque_n_m').unit).toBe('N m')
+  expect(docking!('initial.lateral_m')).toMatchObject({ parts: ['y', 'z'], unit: 'm', group: 'Start' })
+  expect(docking!('capture_limits.closing_m_s')).toMatchObject({ parts: ['From', 'To'], unit: 'm/s', group: 'Capture Limits' })
+  // About the body's axes, so not East, North and Up.
+  expect(touchdown!('lander.inertia_kg_m2')).toMatchObject({ parts: ['x', 'y', 'z'], unit: 'kg m²' })
+  expect(touchdown!('initial.velocity_m_s')).toMatchObject({ parts: ['East', 'North', 'Up'] })
+  expect(rendezvous!('initial.position_m')).toMatchObject({ parts: ['x', 'y', 'z'] })
+  expect(attitude!('initial.attitude_deg')).toMatchObject({ kind: 'vector', optional: true })
+})
+
+test('a vector that may be left out is left out whole or filled in whole', () => {
+  const f = { limits: [0, 1, 2].map(() => ({ whole: false, optional: false })), optional: true }
+  expect(partProblem(null, 0, f)).toBe('')
+  expect([0, 1].map((i) => partProblem([null, 2, null], i, f))).toEqual(['enter a number', ''])
+})
+
+test('an edited scenario without a vehicle is renamed too', () => {
+  const [docking] = others
+  const { send } = changes(docking!, settings(docking!, ''), { 'scenario.chaser.mass_kg': 9000 })
+  expect(send).toEqual({ 'scenario.chaser.mass_kg': 9000, 'scenario.name': 'docking_edited', 'scenario.description': 'Edited from docking. Chaser, Mass: 9000 kg (was 10000 kg).' })
 })

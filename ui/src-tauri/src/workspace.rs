@@ -15,6 +15,9 @@ pub struct RunSummary {
     pub id: String,
     pub name: String,
     pub description: String,
+    /// Which problem it was, or none for a landing, which has its own file format.
+    pub problem: Option<String>,
+    /// Empty where the problem uses no guidance.
     pub algorithm: String,
     pub outcome: String,
     /// What the record says. The interface decides the verdict from all of these together.
@@ -53,7 +56,9 @@ pub struct RunResult {
 #[derive(Deserialize)]
 struct Head {
     scenario: Named,
-    guidance: Algorithm,
+    #[serde(default)]
+    problem: Option<String>,
+    guidance: Option<Algorithm>,
     outcome: String,
     passed: bool,
     checks: Vec<Checked>,
@@ -126,7 +131,8 @@ impl Workspace {
                 id,
                 name: h.scenario.name,
                 description: h.scenario.description,
-                algorithm: h.guidance.algorithm,
+                problem: h.problem,
+                algorithm: h.guidance.map(|g| g.algorithm).unwrap_or_default(),
                 outcome: h.outcome,
                 passed: h.passed,
                 checks_total: h.checks.len() as u32,
@@ -138,6 +144,7 @@ impl Workspace {
                 name: id.clone(),
                 id,
                 description: String::new(),
+                problem: None,
                 algorithm: String::new(),
                 outcome: String::new(),
                 passed: false,
@@ -156,7 +163,7 @@ impl Workspace {
         std::fs::read_to_string(self.record(id)).map_err(|e| e.to_string())
     }
 
-    /// A scenario file, its vehicle and the library's own schema for both, as JSON.
+    /// A scenario file, its vehicle if it has one, and the library's own schema, as JSON.
     pub fn scenario(&self, scenario: &str) -> Result<String, String> {
         let done = self.library("show", scenario, "")?;
         if done.status.success() {
@@ -234,6 +241,7 @@ mod tests {
         for (id, body) in [
             ("good", r#"{"scenario":{"name":"a"},"guidance":{"algorithm":"g"},"outcome":"target_reached","passed":true,"checks":[{"passed":true}],"telemetry":{"x":[1]}}"#),
             ("bad", r#"{"scenario":{"name":"b"},"guidance":{"algorithm":"g"},"outcome":"crashed","passed":false,"checks":[{"passed":true},{"passed":false}]}"#),
+            ("dock", r#"{"schema":"talaria.record/1","problem":"docking","scenario":{"name":"d"},"guidance":null,"outcome":"docked","passed":true,"checks":[{"passed":true}]}"#),
             ("torn", r#"{"scenario":{"na"#),
         ] {
             let run = dir.path().join("runs").join(id);
@@ -255,8 +263,9 @@ mod tests {
         let by = |id: &str| l.runs.iter().find(|r| r.id == id).unwrap();
         assert!(by("good").passed && by("good").error.is_none());
         assert_eq!((by("bad").checks_failed, by("bad").checks_total), (1, 2));
+        assert_eq!((by("dock").problem.as_deref(), by("dock").error.as_deref()), (Some("docking"), None));
         assert!(by("torn").error.is_some() && !by("torn").passed);
-        assert_eq!(["good", "bad", "torn"].map(|id| by(id).sound()), [true, false, false]);
+        assert_eq!(["good", "bad", "dock", "torn"].map(|id| by(id).sound()), [true, false, true, false]);
     }
 
     #[test]
@@ -282,6 +291,12 @@ mod tests {
         let shown: Value = serde_json::from_str(&w.scenario("mars_descent.yaml").unwrap()).unwrap();
         assert_eq!(shown["files"]["scenario"]["name"], "mars_descent");
         assert!(shown["schema"]["vehicle"]["properties"]["engine"].is_object());
+        let dock: Value = serde_json::from_str(&w.scenario("docking.yaml").unwrap()).unwrap();
+        assert!(dock["schema"]["scenario"]["properties"]["chaser"].is_object());
+        assert_eq!((&dock["files"]["vehicle"], &dock["algorithms"]), (&Value::Null, &json!([])));
+        let changes = json!({ "scenario.chaser.mass_kg": -1 });
+        let refused = w.run("docking.yaml", None, changes.as_object().unwrap()).unwrap();
+        assert_eq!(refused.output.trim(), "chaser.mass_kg: Input should be greater than 0");
         let changes = json!({ "scenario.truth.thrust_scale": -1 });
         let refused = w.run("mars_descent.yaml", None, changes.as_object().unwrap()).unwrap();
         assert_eq!(refused.id, None);

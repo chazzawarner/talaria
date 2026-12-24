@@ -11,7 +11,7 @@ const COLOURS: [string, string[]][] = [
   ['Surfaces', ['canvas', 'surface', 'raised', 'hover', 'line', 'grid']],
   ['Text', ['text', 'text-dim', 'text-faint', 'focus']],
   ['Status', ['pass', 'fail', 'fail-fill', 'fail-surface']],
-  ['Data', ['axis-1', 'axis-2', 'axis-3', 'scalar', 'flown', 'plan', 'limit', 'force', 'craft', 'craft-dark']],
+  ['Data', ['axis-1', 'axis-2', 'axis-3', 'axis-4', 'scalar', 'flown', 'plan', 'limit', 'force', 'craft', 'craft-dark']],
 ]
 const Part = ({ title, children }: { title: string; children: ReactNode }) => <section><h2>{title}</h2><div className="demo">{children}</div></section>
 

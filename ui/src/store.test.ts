@@ -52,3 +52,11 @@ test('cancelling the file picker changes nothing', () => inAnyOrder(['open', 'ca
 test('a run recorded again never takes the place of the one asked for', () => inAnyOrder(['open', 'recordAgain', 'refresh'], (asked) => expect(shown()).toBe(asked)))
 test('a new run is in the list, whichever answer comes last', () => inAnyOrder(['run', 'refresh'], (_, disk) =>
   expect(store.useStore.getState().listing!.runs.map((r) => r.id)).toEqual(Object.keys(disk))))
+
+test('a run that records nothing opens the window that says so, even if it was closed', async () => {
+  const { useStore, runScenario, compose } = store
+  answers.run = async () => { compose(false); return { id: null, output: 'error: bad scenario' } }
+  compose(true)
+  await runScenario('x', null)
+  expect(useStore.getState()).toMatchObject({ composing: true, job: { state: 'broken', output: 'error: bad scenario' } })
+})

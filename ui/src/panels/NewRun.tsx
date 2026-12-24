@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { api } from '../api'
 import { Button, NumberInput, Select, TextInput } from '../design/components'
-import { blank, changes, chosen, problem, same, settings, written, type ScenarioFile, type Setting, type Value, type Vector } from '../settings'
+import { blank, changes, chosen, partProblem, problem, same, settings, written, type ScenarioFile, type Setting, type Value, type Vector } from '../settings'
 import { compose, draft, edit, runScenario, useStore } from '../store'
 
 type Loaded = { scenario: string; file?: ScenarioFile; error?: string }
@@ -25,16 +25,17 @@ export function NewRun() {
 
   const now = loaded?.scenario === scenario ? loaded : undefined
   const file = now?.file
-  const algorithm = guidance ?? file?.files.scenario.guidance.algorithm ?? ''
+  const algorithm = guidance ?? file?.files.scenario.guidance?.algorithm ?? ''
   const all = useMemo(() => (file ? settings(file, algorithm) : []), [file, algorithm])
   const plan = file && changes(file, all, edits, name)
+  const choice = file?.algorithms ?? []
   const running = job.state === 'running'
   const run = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const bad = e.currentTarget.querySelector<HTMLInputElement>('input:invalid')
     setWrong(bad ? `${bad.getAttribute('aria-label') ?? 'Run Name'}: ${bad.validity.customError ? bad.validationMessage : 'enter a number'}` : '')
     if (bad) bad.focus()
-    else if (scenario && plan) void runScenario(scenario, algorithm, plan.send)
+    else if (scenario && plan) void runScenario(scenario, choice.length ? algorithm : null, plan.send)
   }
   return (
     <dialog ref={dialog} className="new-run" aria-labelledby="new-run" onClose={() => compose(false)}>
@@ -42,7 +43,7 @@ export function NewRun() {
         <h2 id="new-run">New Run</h2>
         <div className="run-head">
           <Select label="Scenario" value={scenario ?? ''} onChange={(s) => draft({ scenario: s, guidance: undefined, name: undefined, edits: {} })} options={scenarios.map((s) => ({ value: s, label: s.replace(/\.ya?ml$/, '') }))} />
-          <Select label="Guidance" value={algorithm} onChange={(g) => draft({ guidance: g })} options={(file?.algorithms ?? []).map((n) => ({ value: n, label: n }))} />
+          {choice.length > 0 && <Select label="Guidance" value={algorithm} onChange={(g) => draft({ guidance: g })} options={choice.map((n) => ({ value: n, label: n }))} />}
           <TextInput label="Run Name" value={plan?.name ?? ''} onChange={(n) => draft({ name: n })} problem={plan && !/^[a-z0-9_]+$/.test(plan.name) ? 'use lowercase letters, digits and underscores' : ''} />
         </div>
         <div className="settings">
@@ -82,7 +83,7 @@ function Row({ setting: s, value }: { setting: Setting; value: Value }) {
           const v = (inside ? (value as Record<string, Value>)[f.key] : value) as number | null | Vector
           const put = (n: number | null | Vector) => set(inside ? { ...(value as Record<string, number | null | Vector>), [f.key]: n } : n)
           if (f.kind === 'number') return <NumberInput key={f.key} label={f.label} value={v as number | null} onChange={put} placeholder={f.limits.optional ? 'None' : undefined} problem={problem(v as number | null, f.limits)} />
-          return f.parts.map((part, i) => <NumberInput key={f.key + part} label={`${f.label} ${part}`} prefix={part} value={(v as Vector)[i]!} onChange={(n) => put((v as Vector).with(i, n))} problem={problem((v as Vector)[i]!, f.limits[i]!)} />)
+          return f.parts.map((part, i) => <NumberInput key={f.key + part} label={`${f.label} ${part}`} prefix={part} placeholder={f.optional ? 'None' : undefined} value={(v as Vector | null)?.[i] ?? null} onChange={(n) => { const next = ((v as Vector | null) ?? f.parts.map(() => null)).with(i, n); put(f.optional && next.every((x) => x === null) ? null : next) }} problem={partProblem(v as Vector | null, i, f)} />)
         })}
         <span>{fields[0]!.unit}</span>
       </div>

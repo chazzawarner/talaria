@@ -25,7 +25,7 @@ const ui = extract(({ document: d, window }) => {
     unrecorded: !!run && marks.some((t) => !run.times.includes(Number(t))),
     verdict: d.querySelector('header .verdict')?.textContent ?? null, passed: run?.passed ?? null,
     alarms: new Set([...d.querySelectorAll('header .verdict.fail, .stage .verdict, .failures, tr.fail, .empty.fail')].filter(seen).map((e) => e.closest('table') ?? e)).size,
-    tip: d.querySelector('.signals .state tbody th')?.textContent ?? null, under: under ?? null,
+    tip: d.querySelector('.signals .state th[scope=row]')?.textContent ?? null, under: under ?? null,
   }
 })
 

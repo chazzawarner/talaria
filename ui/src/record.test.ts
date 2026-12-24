@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { events } from './events'
-import { precise, reading, ticks } from './format'
+import { precise, reading, ticks, titled } from './format'
 import { judge, parseRecord } from './record'
 import { pointing, signals, valueAt } from './signals'
 
@@ -51,7 +51,7 @@ describe('signals', () => {
   })
   it('offers signals it has never seen', () => {
     const s = signals(parseRecord(edit(CRASH, (d) => { d.telemetry.attitude_quat = d.telemetry.time_s.map(() => [1, 0, 0, 0]) }))).find((x) => x.key === 'attitude_quat')!
-    expect([s.label, s.parts.length, s.shown]).toEqual(['attitude_quat', 4, true])
+    expect([s.label, s.parts.length, s.shown]).toEqual(["attitude_quat", 4, true])
   })
   it('has none for a run that never flew', () => expect(signals(parseRecord(REFUSED))).toEqual([]))
 })
@@ -72,6 +72,7 @@ describe('events', () => {
 })
 
 it('formats', () => {
+  expect(titled('capture: closing speed from 0.075 m/s')).toBe('Capture: Closing Speed From 0.075 m/s')
   expect([reading(-0.001), reading(20945.3), precise(3.89e-11), precise(0.5)]).toEqual(['0.00', '20945', '3.89e-11', '0.5'])
   expect(ticks(23.37, 8)).toEqual([0, 5, 10, 15, 20])
 })

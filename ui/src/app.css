@@ -45,6 +45,7 @@ main { display: flex; height: 100%; }
 .trajectory { position: relative; height: 100%; overflow: hidden; }
 .legend { position: absolute; bottom: var(--space-2); left: var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--text-s); color: var(--text-dim); z-index: 2; }
 .legend li { display: flex; align-items: center; gap: 7px; } .legend .key { width: 16px; }
+.legend .dot { width: 10px; height: 10px; margin: 0 3px; border-radius: 50%; background: var(--flown); }
 .overlay { position: absolute; inset: 0; pointer-events: none; } .overlay .empty strong { font-size: 17px; } .overlay .empty > * { padding: 0 var(--space-2); background: var(--surface); }
 .labels { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; }
 .label-3d { position: absolute; left: 0; top: 0; line-height: 0; white-space: nowrap; font-size: var(--text-s); color: var(--text-dim); text-shadow: 1px 0 var(--surface), -1px 0 var(--surface), 0 1px var(--surface), 0 -1px var(--surface); }
@@ -54,7 +55,7 @@ main { display: flex; height: 100%; }
 .trajectory.aiming canvas { cursor: pointer; }
 .playhead.ghost { opacity: .45; }
 .swatch { width: 16px; height: 12px; flex: none; }
-.label-3d.start { text-indent: 12px; } .label-3d.start i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--flown); }
+.label-3d.start, .label-3d.target { text-indent: 12px; } .label-3d.start i { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--flown); }
 
 .failures li { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: center; }
 .failures .glyph { color: var(--fail); }

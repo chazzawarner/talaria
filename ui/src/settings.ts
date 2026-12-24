@@ -1,7 +1,7 @@
 /** Turns the library's own schema and a scenario's values into form fields. No setting is listed
  *  here: a new problem's numbers appear by themselves. The tables below only improve the wording. */
 
-import { titled } from './format'
+import { axes, label, naming } from './units'
 
 export type Vector = (number | null)[]
 export type Value = number | null | Vector | { [key: string]: number | null | Vector }
@@ -15,30 +15,27 @@ export type Schema = {
 }
 type Tree = { [key: string]: unknown }
 export type ScenarioFile = {
-  files: { scenario: Tree & { name: string; frame: string; guidance: { algorithm: string } }; vehicle: Tree & { id: string } }
-  schema: { scenario: Schema; vehicle: Schema }
+  /** Only landing keeps its vehicle in a second file. */
+  files: { scenario: Tree & { name: string; frame: string; guidance?: { algorithm?: string } }; vehicle?: Tree & { id: string } }
+  schema: { scenario: Schema; vehicle?: Schema }
+  /** What can be chosen from. None where the problem gives no choice. */
   algorithms: string[]
 }
 
 export type Limits = { min?: number; max?: number; above?: number; below?: number; whole: boolean; optional: boolean }
-type Plain = { key: string; label: string; unit: string } & ({ kind: 'number'; limits: Limits } | { kind: 'vector'; parts: string[]; limits: Limits[] })
+type Plain = { key: string; label: string; unit: string } & ({ kind: 'number'; limits: Limits } | { kind: 'vector'; parts: string[]; limits: Limits[]; optional: boolean })
 export type Option = { label: string; fields: Plain[] }
 export type Setting = { path: string; group: string; was: Value } & (Plain | { kind: 'choice'; key: string; label: string; unit: string; options: Option[] })
 
-const UNITS: [string, string][] = [['_m_s2', 'm/s²'], ['_rad_s', 'rad/s'], ['_m_s', 'm/s'], ['_deg', '°'], ['_kg', 'kg'], ['_ms', 'ms'], ['_n', 'N'], ['_m', 'm'], ['_s', 's']]
 const GROUPS: Record<string, string> = {
   initial: 'Start', final_time: 'Flight Time', vehicle: 'Vehicle', truth: 'Actual Conditions', constraints: 'Flight Limits',
-  target: 'Target', guidance: 'Guidance', control: 'Control', gates: 'Pass Limits',
+  final: 'Finish', duration_orbits: 'Flight Time', limits: 'Flight Limits', lander: 'Lander', chaser: 'Chaser', target: 'Target', mechanism: 'Docking Ring', capture_limits: 'Capture Limits',
+  ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', control: 'Control', gates: 'Pass Limits',
 }
 const LABELS: Record<string, string> = { 'scenario.guidance.gravity_m_s2': 'Assumed Gravity', 'vehicle.engine.isp_s': 'Specific Impulse' }
 /** Drawing hints; nothing in a run reads them. */
 const HIDDEN = new Set(['vehicle.visual'])
 
-const label = (s: string) => titled(s.replace(/(?<=[a-z])(?=[A-Z])/g, ' '))
-const naming = (key: string) => {
-  const [suffix, unit] = UNITS.find(([s]) => key.endsWith(s)) ?? ['', '']
-  return { key, label: label(key.slice(0, key.length - suffix.length)), unit }
-}
 const numeric = (s: Schema) => s.type === 'number' || s.type === 'integer'
 const limits = (s: Schema, optional = false): Limits =>
   ({ min: s.minimum, max: s.maximum, above: s.exclusiveMinimum, below: s.exclusiveMaximum, whole: s.type === 'integer', optional })
@@ -46,16 +43,22 @@ const limits = (s: Schema, optional = false): Limits =>
 export function settings({ files, schema }: ScenarioFile, algorithm: string): Setting[] {
   const out: Setting[] = []
   const frame = files.scenario.frame
-  const parts = (n: number) =>
-    n === 3 ? (frame.endsWith('_enu') ? ['East', 'North', 'Up'] : ['x', 'y', 'z']) : n === 2 ? ['From', 'To'] : Array.from({ length: n }, (_, i) => String(i + 1))
+  /** Only these run along the frame's axes. The rest turn about them, or belong to a body. Two numbers
+   *  are a range, except where they lie across the docking axis. */
+  const parts = (key: string, n: number) =>
+    n === 3 ? (/^(position|velocity|gravity)_/.test(key) ? axes(frame) : axes('')) : n === 2 ? (/^(lateral|aim_error)_m$/.test(key) ? ['y', 'z'] : ['From', 'To']) : Array.from({ length: n }, (_, i) => String(i + 1))
 
   for (const root of ['scenario', 'vehicle'] as const) {
-    const resolve = (s: Schema): Schema => (s.$ref ? schema[root].$defs![s.$ref.split('/').pop()!]! : s)
+    const [from, top] = [files[root], schema[root]]
+    if (!from || !top) continue
+    const resolve = (s: Schema): Schema => (s.$ref ? top.$defs![s.$ref.split('/').pop()!]! : s)
     const plain = (key: string, s: Schema): Plain | undefined => {
       const some = s.anyOf?.filter((o) => o.type !== 'null')
       if (numeric(s)) return { ...naming(key), kind: 'number', limits: limits(s) }
       if (some?.length === 1 && numeric(some[0]!)) return { ...naming(key), kind: 'number', limits: limits(some[0]!, true) }
-      if (s.prefixItems?.length && s.prefixItems.every(numeric)) return { ...naming(key), kind: 'vector', parts: parts(s.prefixItems.length), limits: s.prefixItems.map((i) => limits(i)) }
+      const vector = s.prefixItems ? s : some?.length === 1 ? some[0]! : undefined
+      if (vector?.prefixItems?.length && vector.prefixItems.every(numeric))
+        return { ...naming(key), kind: 'vector', parts: parts(key, vector.prefixItems.length), limits: vector.prefixItems.map((i) => limits(i)), optional: vector !== s }
     }
     const walk = (value: Tree, s: Schema, path: string, group?: string) => {
       for (const [key, raw] of Object.entries(s.properties ?? {})) {
@@ -73,13 +76,13 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
         } else if (here.properties) walk(was as Tree, here, at, where)
         else if (here.additionalProperties === true) {
           // Options the schema leaves to the algorithm. Another algorithm starts from its own.
-          if (algorithm !== files.scenario.guidance.algorithm) continue
+          if (algorithm !== files.scenario.guidance?.algorithm) continue
           for (const [k, v] of Object.entries(was as Tree))
             if (typeof v === 'number') out.push({ ...naming(k), kind: 'number', limits: { whole: Number.isInteger(v), optional: false }, path: `${at}.${k}`, group: where, was: v })
         }
       }
     }
-    walk(files[root], schema[root], root, root === 'vehicle' ? GROUPS['vehicle'] : undefined)
+    walk(from, top, root, root === 'vehicle' ? GROUPS['vehicle'] : undefined)
   }
   const order = Object.values(GROUPS)
   const rank = (s: Setting) => (order.indexOf(s.group) + 1) || order.length + 1
@@ -100,6 +103,10 @@ export function problem(v: number | null, l: Limits): string {
   return ''
 }
 
+/** One box of a vector. One that may be left out is left out whole. */
+export const partProblem = (value: Vector | null, i: number, f: { limits: Limits[]; optional: boolean }) =>
+  f.optional && !value?.some((v) => v !== null) ? '' : problem(value?.[i] ?? null, f.limits[i]!)
+
 export function written(v: Value, unit = ''): string {
   if (v === null) return 'none'
   if (Array.isArray(v)) return `(${v.join(', ')})${unit && ` ${unit}`}`
@@ -117,6 +124,6 @@ export function changes(file: ScenarioFile, all: Setting[], edits: Record<string
   if (called !== scenario.name) send['scenario.name'] = called
   if (edited.length)
     send['scenario.description'] = `Edited from ${scenario.name}. ${edited.map((s) => `${s.group}${s.kind === 'choice' ? '' : `, ${s.label}`}: ${written(edits[s.path]!, s.unit)} (was ${written(s.was, s.unit)})`).join('. ')}.`
-  if (edited.some((s) => s.path.startsWith('vehicle.'))) send['vehicle.id'] = `${vehicle.id}_edited`
+  if (vehicle && edited.some((s) => s.path.startsWith('vehicle.'))) send['vehicle.id'] = `${vehicle.id}_edited`
   return { name: called, edited, send }
 }

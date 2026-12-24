@@ -461,6 +461,75 @@ test('fits a small window', async ({ page }) => {
   await expect(page.getByRole('button', { name: 'Run Scenario' })).toBeInViewport({ ratio: 1 })
 })
 
+const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
+  ['docking', 'Passed', ['Range', 'Closing Speed', 'Lateral Offset', 'Ring Stroke', 'Thruster Force']],
+  ['docking_too_fast', 'Failed', ['Range', 'Closing Speed', 'Lateral Offset', 'Ring Stroke', 'Thruster Force']],
+  ['mars_touchdown', 'Passed', ['Position', 'Velocity', 'Leg Stroke', 'Thrust', 'Contact Force', 'Tilt']],
+  ['mars_touchdown_tips_over', 'Failed', ['Position', 'Velocity', 'Leg Stroke', 'Thrust', 'Contact Force', 'Tilt']],
+  ['szmuk2018_out_of_plane', 'Passed', ['Position', 'Velocity', 'Thrust', 'Tilt', 'Turn Rate', 'Gimbal']],
+  ['carter1991_case3', 'Passed', ['Position', 'Velocity', 'Burns', 'Error Of Linear Plan']],
+]
+for (const [name, verdict, plots] of PROBLEMS)
+  test(`${name} opens, draws and plays`, async ({ page }) => {
+    await start(page)
+    await open(page, `^${name} `)
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
+    await expect(page.locator('header .verdict')).toHaveText(verdict)
+    expect(await alarms(page)).toBe(verdict === 'Passed' ? 0 : 2)
+    expect((await page.locator('.strip').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')))).sort()).toEqual([...plots].sort())
+    await expect(page.locator('.trajectory canvas')).toBeVisible()
+    for (const [i, key] of ['Home', 'Middle', 'End'].entries()) {
+      if (key === 'Middle') { const b = (await page.locator('.track').boundingBox())!; await page.mouse.click(b.x + b.width * 0.4, b.y + b.height / 2) } else await page.keyboard.press(key)
+      await sameInstant(page)
+      await page.waitForTimeout(300)
+      await page.screenshot({ path: shots() + `${name}-${i}.png` })
+    }
+    // Close to, with the pointer on the craft: its whole state.
+    await page.getByRole('button', { name: 'Follow' }).click()
+    await page.waitForTimeout(300) // The label moves when the next frame is drawn.
+    const now = (await page.locator('.label-3d.now i').boundingBox())!
+    await page.mouse.move(now.x + now.width / 2, now.y + now.height / 2)
+    await expect(page.getByRole('status', { name: 'State' })).toBeVisible()
+    await page.waitForTimeout(200)
+    await page.screenshot({ path: shots() + `${name}-close.png` })
+    await page.keyboard.press('Home')
+    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await expect.poll(async () => Number(await page.getByTestId('playhead').getAttribute('data-time'))).toBeGreaterThan(0)
+    await page.locator('header .result button').click()
+    await expect(page.getByRole('region', { name: 'Run Details' })).toBeVisible()
+    await page.screenshot({ path: shots() + `${name}-details.png` })
+  })
+
+test('a problem without a choice of guidance offers none, and its settings can be changed', async ({ page }) => {
+  await start(page)
+  await menu(page, 'new-run')
+  await page.getByRole('combobox', { name: 'Scenario' }).selectOption('docking.yaml')
+  await expect(page.getByLabel('Run Name')).toHaveValue('docking')
+  await expect(page.getByRole('combobox', { name: 'Guidance' })).toHaveCount(0)
+  await page.getByRole('group', { name: 'Chaser', exact: true }).getByLabel('Mass', { exact: true }).fill('9000')
+  await page.screenshot({ path: shots() + 'new-docking.png' })
+  await page.getByRole('button', { name: 'Run Scenario' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  const [sent] = await page.evaluate(() => (window as any).backend.calls.filter((c: any) => c[0] === 'run_scenario').map((c: any) => c[1]))
+  expect(sent).toMatchObject({ scenario: 'docking.yaml', guidance: null, changes: { 'scenario.chaser.mass_kg': 9000, 'scenario.name': 'docking_edited' } })
+  // Start attitude may be left out, and then only whole.
+  await menu(page, 'new-run')
+  await page.getByRole('combobox', { name: 'Scenario' }).selectOption('szmuk2018_out_of_plane.yaml')
+  await page.getByLabel('Attitude y').fill('5')
+  await page.getByRole('button', { name: 'Run Scenario' }).click()
+  await expect(page.locator('.problem')).toHaveText('Attitude x: enter a number')
+})
+
+test('a run that records nothing after its window was closed still says so', async ({ page }) => {
+  await start(page)
+  await menu(page, 'new-run')
+  await page.evaluate(() => { (window as any).backend.setup.wait.run_scenario = 600 })
+  await page.getByRole('button', { name: 'Run Scenario' }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.locator('.broken')).toHaveText('Nothing was recorded for broken.yaml')
+})
+
 test('design system page', async ({ page }) => {
   await page.goto('/design.html')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()

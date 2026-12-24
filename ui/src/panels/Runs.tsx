@@ -1,9 +1,10 @@
 import { Button, Empty, Verdict } from '../design/components'
+import { titled } from '../format'
 import { judge } from '../record'
 import { compose, openRun, useStore } from '../store'
 
 const when = (utc: string | null) =>
-  utc && new Date(utc).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+  utc && new Date(utc).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\s/g, '\u00a0') // Breaks before the date, never inside it.
 
 export function Runs() {
   const listing = useStore((s) => s.listing)
@@ -21,7 +22,7 @@ export function Runs() {
             <li key={r.id}>
               <button type="button" className="run" aria-current={r.id === open} title={[r.description, r.id].filter(Boolean).join('\n')} onClick={() => openRun(r.id)}>
                 <span className="run-name">{r.name}</span>
-                <span className="dim">{[r.algorithm, when(r.created_utc)].filter(Boolean).join(', ')}</span>
+                <span className="dim">{[r.problem ? titled(r.problem) : r.algorithm, when(r.created_utc)].filter(Boolean).join(', ')}</span>
                 {!verdict.passed && r.id !== open && <Verdict of={verdict} quiet />}
               </button>
             </li>

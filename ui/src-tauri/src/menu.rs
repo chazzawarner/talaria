@@ -84,7 +84,8 @@ pub fn show_recent(app: &AppHandle, listing: &Listing) -> tauri::Result<()> {
     let mut items = Vec::new();
     for run in listing.runs.iter().take(RECENT) {
         let mark = if run.sound() { "" } else { " (failed)" };
-        let text = format!("{}, {}{mark}", run.name, run.algorithm);
+        let what = run.problem.as_deref().unwrap_or(&run.algorithm).replace('_', " ");
+        let text = format!("{}, {what}{mark}", run.name);
         items.push(MenuItem::with_id(app, format!("run:{}", run.id), text, true, None::<&str>)?);
     }
     if items.is_empty() {
