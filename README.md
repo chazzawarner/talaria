@@ -1,78 +1,136 @@
-# Talaria
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="ui/brand/talaria-wordmark-on-dark.svg">
+    <img src="ui/brand/talaria-wordmark-on-light.svg" alt="Talaria" width="360">
+  </picture>
+</p>
 
-A library for posing, running and checking spacecraft guidance problems. So far: Mars powered
-descent, touchdown on legs, docking, landing with position and attitude planned together,
-and orbital rendezvous. Physics comes from
-[Basilisk](https://github.com/AVSLab/basilisk), called directly from Rust. Next:
-[more problems](docs/problems.md) ([plan](docs/plan.md)).
+<p align="center">Pose, fly and check spacecraft guidance problems.</p>
 
-A declared lander, a standalone G-FOLD-style guidance package, an independent truth
-simulation, checks and exportable records for every run, and an optional 3D replay viewer.
+<p align="center">
+  <a href="https://github.com/chazzawarner/talaria/actions/workflows/ci.yml"><img src="https://github.com/chazzawarner/talaria/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="https://codecov.io/gh/chazzawarner/talaria"><img src="https://codecov.io/gh/chazzawarner/talaria/branch/main/graph/badge.svg" alt="Coverage"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/chazzawarner/talaria" alt="Licence: MIT"></a>
+  <img src="https://img.shields.io/badge/python-3.13-3776ab?logo=python&logoColor=white" alt="Python 3.13">
+  <img src="https://img.shields.io/badge/rust-1.95%2B-b7410e?logo=rust&logoColor=white" alt="Rust 1.95 or newer">
+  <img src="https://img.shields.io/badge/platform-macOS-555?logo=apple&logoColor=white" alt="Platform: macOS">
+</p>
 
-![Published large-divert case, replayed](docs/images/overview.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/mars_touchdown-dark.png">
+  <img src="docs/images/mars_touchdown-light.png" alt="The Talaria app replaying a lander just before its legs touch a slope on Mars">
+</picture>
 
-Research code on synthetic vehicles. Point mass, flat Mars, no atmosphere, ideal navigation,
-instant thrust steering. It says nothing about flight readiness.
+Talaria is a library. You describe a mission in one file; it plans the manoeuvre, flies it in an
+independent simulation, checks every limit and records the result. The physics is
+[Basilisk](https://github.com/AVSLab/basilisk), called directly from Rust, with MuJoCo for contact.
 
-## Use
+- **Plans are checked before they fly.** A solver saying "solved" is not enough: every limit is worked
+  out again, between the solver's points as well as at them.
+- **Runs repeat.** Each one records its inputs, versions, telemetry and checks. `talaria replay` flies it
+  again and compares every value.
+- **Guidance is a plugin.** Bring your own algorithm and judge it on the same problems.
+- **No window needed.** A desktop app shows recorded runs; everything works without it.
 
-Needs [uv](https://docs.astral.sh/uv/), Rust 1.95 or newer and a C++20 compiler. The first sync
-builds Basilisk from source in this repository, in under a minute.
+> [!NOTE]
+> This is research code on made-up vehicles, with perfect navigation and no atmosphere. It says nothing
+> about whether anything is ready to fly.
+
+## Problems
+
+| | |
+|---|---|
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/mars_descent_min_fuel-dark.png"><img src="docs/images/mars_descent_min_fuel-light.png" alt="A powered descent inside its glide slope"></picture><br>**Powered descent** on least propellant | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/szmuk2018_out_of_plane-dark.png"><img src="docs/images/szmuk2018_out_of_plane-light.png" alt="A curved landing with attitude, thrust and turn rate plotted"></picture><br>**Landing with attitude**, position and pointing planned together |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/docking-dark.png"><img src="docs/images/docking-light.png" alt="Two spacecraft approaching to dock"></picture><br>**Docking** of two free craft: touch, latch and hold | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/carter1991_case3-dark.png"><img src="docs/images/carter1991_case3-light.png" alt="A rendezvous path with its four burns"></picture><br>**Rendezvous** in orbit on least fuel |
+
+Each is checked against something we did not produce:
+
+| Problem | Compared with |
+|---|---|
+| Powered descent | Blackmore et al. 2010, and two other solvers within 0.2% |
+| Touchdown on legs | Weight at rest, and tipping angles worked out by hand, within 1° |
+| Docking | Conservation of momentum, and impacts worked out by hand |
+| Landing with attitude | Szmuk and Açıkmeşe 2018, and a second solver |
+| Rendezvous | Carter 1991, two cases within its rounding |
+
+[Results](docs/test-results.md) has the numbers and their caveats. Some of the 2018 paper's inputs are not
+printed and had to be inferred, so part of that match is by construction.
+
+## Quick start
+
+You need macOS, [uv](https://docs.astral.sh/uv/), Rust 1.95 or newer and a C++20 compiler. The first
+`uv sync` builds Basilisk from the source in this repository.
 
 ```sh
+git clone https://github.com/chazzawarner/talaria && cd talaria
 uv sync --all-groups
-uv run talaria run scenarios/mars_descent_min_fuel.yaml     # solve, fly, check, record
-uv run talaria run scenarios/mars_descent_min_fuel.yaml --guidance polynomial
-uv run talaria run scenarios/mars_touchdown.yaml            # another problem, same commands
-uv run talaria replay runs/<run>                            # re-execute and compare
-uv run talaria export runs/* --out results.zip              # everything, in open formats
-uv run talaria view runs/<run>                              # 3D replay (first build: minutes)
-uv run talaria view runs/<run> -- --at 20 --screenshot out.png   # headless, opens no window
-uv run pytest
-(cd packages/basilisk && cargo test); (cd viewer && cargo test)
+uv run talaria run scenarios/mars_touchdown.yaml     # plan, fly, check, record
+uv run talaria replay runs/<run>                     # fly it again and compare
+uv run talaria export runs/* --out results.zip       # everything, in open formats
 ```
 
-`run` exits 0 only if every check passes, 1 if the flight or the plan failed, 2 for bad input.
-Each run directory holds `run.json` (everything replay and the viewer need), `manifest.json`
-(commit, lockfile hash, versions) and `plots.png`. An export adds `report.md` (the physics simulated, its assumptions, every check),
-`telemetry.csv`, `plan.csv`, `checks.csv`, the inputs, and a `summary.csv` across runs.
+`run` exits 0 only if every check passes, 1 if the plan or the flight failed, and 2 for bad input. There
+are 13 [scenarios](scenarios); three are meant to fail.
 
-The same from Python:
+To see runs in the desktop app, which needs [Node](https://nodejs.org):
+
+```sh
+cd ui && npm install && npm run app
+```
+
+From Python:
 
 ```python
 from pathlib import Path
-import talaria_lab as lab
 
-run = lab.execute(*lab.load(Path("scenarios/mars_descent.yaml")))
-lab.export([lab.save(run, Path("runs"))], Path("results.zip"))
+import yaml
+from talaria_lab import execute, load, save, solve
+
+# Powered descent takes a scenario and a vehicle.
+run = execute(*load(Path("scenarios/mars_descent.yaml")))
+print(run.outcome, run.passed)
+save(run, Path("runs"))
+
+# Every other problem takes one document.
+record = solve(yaml.safe_load(Path("scenarios/docking.yaml").read_text()))
+print(record.outcome, record.results["contact_closing_m_s"])
 ```
 
-Problems after landing take one document: `lab.solve(yaml.safe_load(...))`.
+A run is a folder: `run.json` holds everything, `manifest.json` the commit and versions, and `plots.png` a
+summary. An export adds a readable report and CSV files.
 
 ## Layout
 
-| Path | Holds | May depend on |
-|---|---|---|
-| `packages/contracts` | Typed states, problem, trajectory, protocols | numpy |
-| `packages/gfold` | The guidance algorithm | contracts, CVXPY, Clarabel |
-| `packages/scvx` | Guidance for position and attitude together | contracts, CVXPY, Clarabel |
-| `packages/hcw` | Guidance for rendezvous in circular orbit | contracts, CVXPY, Clarabel |
-| `packages/basilisk` | Basilisk's dynamics, as a Rust crate and a Python backend | contracts, vendored C++ |
-| `packages/lab` | Schemas, cross-check plant, tracker, baseline, checks, CLI | contracts, basilisk, SciPy, Pydantic |
-| `viewer` | Bevy replay of `run.json` | nothing above |
-| `scenarios`, `assets/vehicles` | Declarative inputs | |
-| `spikes` | Experiments that informed a decision | |
+| Path | Holds |
+|---|---|
+| `packages/lab` | Problems, checks, records, export and the command line |
+| `packages/contracts` | The types guidance and simulation share; depends only on numpy |
+| `packages/gfold` | Guidance for powered descent |
+| `packages/scvx` | Guidance for position and attitude together |
+| `packages/hcw` | Guidance for rendezvous in a circular orbit |
+| `packages/basilisk` | Basilisk's dynamics, as a Rust crate and a Python module |
+| `ui` | The desktop app for recorded runs |
+| `viewer` | A smaller 3D replay for powered descent, which can also save pictures without a window |
+| `scenarios`, `assets/vehicles` | What to fly |
 
-Guidance plugs in through the `talaria.guidance` entry-point group, or `talaria.attitude_guidance`
-when it plans attitude too, or `talaria.impulsive_guidance` when it plans burns in orbit. Neither `lab` nor any
-vehicle file names a guidance package.
+Guidance packages never import the lab or a simulator. They plug in through entry points:
+`talaria.guidance`, `talaria.attitude_guidance` and `talaria.impulsive_guidance`.
 
 ## Documents
 
-[Problems](docs/problems.md) · [Architecture](docs/architecture.md) · [Frames](docs/frames.md) ·
-[Verification](docs/verification.md) · [Design review](docs/design-review.md) · [Mathematics](docs/math/pdg.md) ·
-[Decisions](docs/decision-log.md) · [Plan](docs/plan.md) · [Results](docs/test-results.md) ·
-[Open questions](docs/open-questions.md) · [Original handoff](docs/handoff/README.md)
+- **Start here:** [Problems](docs/problems.md), [Architecture](docs/architecture.md), [Frames](docs/frames.md)
+- **Evidence:** [Results](docs/test-results.md), [How it is verified](docs/verification.md), [Mathematics](docs/math/pdg.md)
+- **Direction:** [Plan](docs/plan.md), [Decisions](docs/decision-log.md), [Open questions](docs/open-questions.md)
+
+## Development
+
+```sh
+uv run ruff check . && uv run mypy packages && uv run pytest
+(cd packages/basilisk && cargo test); (cd viewer && cargo test)
+```
+
+The app has [its own checks](ui/README.md#checks). [AGENTS.md](AGENTS.md) holds the working rules, for people
+as well as agents.
 
 ## Licence
 

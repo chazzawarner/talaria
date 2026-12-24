@@ -31,6 +31,7 @@ None of these opens a window.
 - The page's tests use a stand-in for the Rust side (`tests/backend.ts`). Only `scripts/smoke.sh` tests the two together.
 - `tests/fixtures/` holds real records. For the problems after landing, `tests/thin.py` left out most rows and
   changed none. `tests/scenarios/` is what `src-tauri/src/library.py show` prints.
+- `node scripts/screenshots.mjs RUNS_DIR ../docs/images` remakes the pictures in the main README from real runs.
 - None of this is evidence about physics or guidance. That is `docs/verification.md`.
 
 ## Rules

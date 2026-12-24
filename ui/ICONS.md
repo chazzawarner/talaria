@@ -48,3 +48,8 @@ lander) are the main logo. One gradient runs from the engine to the last dash, #
 #e8212b: exhaust cooling along the path. The single-colour files are for places that allow only one colour.
 The red end is the one exception to red meaning failure in the app; it stays inside the logo. The gradient has
 an id, so do not inline the same file twice on a page; use an `<img>`.
+
+**Wordmark:** `brand/talaria-wordmark-on-light.svg` and `-on-dark.svg`, the coloured logo beside the name in
+lower case. The letters are outlines of Inter Display, weight 600, set 2.5% tight, so no font is needed. It was
+designed in the Mac's system font, San Francisco, whose licence does not cover logos; Inter (SIL Open Font
+License) is its closest free equivalent. The logo is 48 high to 44 of type, 12 apart.
