@@ -119,6 +119,8 @@ class Truth(_Model):
     give_up_s: Positive = 120.0
     # Engines that never light. The flight software is not told.
     dead_engines: tuple[Annotated[int, Field(ge=0)], ...] = ()
+    # The real air's density over what the flight software believes. It is not told this either.
+    thicker_air: Positive = 1.0
 
 
 class Gates(_Model):
@@ -245,7 +247,8 @@ class _Catch:
                 tower.middle_m, tower.along, s.gravity_m_s2,
             ),
         )  # fmt: skip
-        self.names, self.axes = self.computer.names, self.computer.axes
+        self.names = self.computer.names
+        self.axes = np.array([tower.along, np.cross(UP, tower.along), UP])  # one a row
         self.log: dict[str, list[Any]] = {}
         self.nozzles = Nozzles(ship.engines)
         self.folds = np.radians([p.folded_deg / 2 for p in (ship.shape.forward,) * 2]
@@ -273,7 +276,10 @@ class _Catch:
             _model(s, position, q), gravity_m_s2=(0.0, 0.0, -s.gravity_m_s2),
             step_ns=self._step_ns(), sites=sites,
         )  # fmt: skip
-        self.scene.fly_in("centre", *self.surfaces.for_basilisk(s.air))
+        self.air = s.air.model_copy(
+            update=dict(density_kg_m3=s.air.density_kg_m3 * s.truth.thicker_air)
+        )
+        self.scene.fly_in("centre", *self.surfaces.for_basilisk(self.air))
         velocity = self.axes.T @ [i.along_m_s, i.across_m_s, -i.sink_m_s]
         self.scene.set_velocity("ship", velocity.tolist(), [0.0] * 3)
         for k, fold in enumerate(self.folds):
@@ -410,7 +416,7 @@ class _Catch:
         return np.asarray(body.apply(force) / truth.mass_kg - self.s.gravity_m_s2 * UP)
 
     def _own_air(self, truth: RigidTruth, body: Rotation) -> Vector:
-        air = self.s.air
+        air = self.air
         through = body.inv().apply(truth.velocity_m_s - np.array(air.wind_m_s))
         density = air.density(float(truth.position_m[2]))
         return self.surfaces.load(density, through, truth.omega_rad_s, self.folds.tolist())[0]
@@ -423,7 +429,7 @@ class _Catch:
             body = Rotation.from_quat(q, scalar_first=True)
             height = self.log["position_m"][k][2]
             own = self.surfaces.load(
-                self.s.air.density(height),
+                self.air.density(height),
                 body.inv().apply(v - np.array(self.s.air.wind_m_s)),
                 np.array(self.log["omega_rad_s"][k]),
                 np.radians(self.log["flap_deg"][k]).tolist(),
@@ -500,7 +506,7 @@ def against_reference(
 ) -> tuple[Vector, float, float]:
     """Flown height minus the real ship's at each of its readings, the height added to the readings,
     and how late they are taken to be. What the display measures its height from, and how far behind
-    the picture it runs, are not known, so both are fitted: the height freely, the delay up to 2 s."""
+    the picture it runs, are not known. Both are fitted: height freely, the delay up to 2 s."""
     assert s.reference is not None
     before, reading = np.array(s.reference.altitude).T
     best: tuple[float, Vector, float, float] | None = None

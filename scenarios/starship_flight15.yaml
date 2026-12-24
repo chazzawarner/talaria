@@ -61,7 +61,7 @@ tower:
   travel_m: 0.5
   moving_mass_kg: 5000
   friction: 0.3
-  rocking_m: 0.1
+  rocking_m: 0.165 # half the pads' width: what a flat pad can resist
 initial:
   along_m: -230
   across_m: 1

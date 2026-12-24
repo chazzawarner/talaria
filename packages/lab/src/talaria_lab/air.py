@@ -2,8 +2,8 @@
 
 The method is Jorgensen's for slender bodies at any angle of attack (NASA TR R-474), cut into slices
 so that turning is damped, with a flat plate for each flap. Basilisk works out the same push for the
-flight itself (`packages/basilisk/cpp/air.h`). This copy is what flight software knows of the air, and
-a second opinion on the first. Neither depends on Mach number: keep below about 0.4.
+flight itself (`packages/basilisk/cpp/air.h`). This copy is what flight software knows of the air,
+and a second opinion on the first. Neither depends on Mach number: keep below about 0.4.
 
 Body axes: z to the nose, x out of the belly, y to complete them. Heights here are from the tail.
 """

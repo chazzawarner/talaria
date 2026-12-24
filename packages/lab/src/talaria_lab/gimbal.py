@@ -41,7 +41,7 @@ class Cluster(BaseModel):
 
 
 def _fits(push: Vector, more: Vector, most: float) -> float:
-    """The largest share of `more`, up to 1, that no row of `push + share * more` outgrows `most`."""
+    """The largest share of `more`, up to 1, with which no row of the sum outgrows `most`."""
     a, b = (more**2).sum(1), (push * more).sum(1)
     c = np.minimum((push**2).sum(1) - most**2, 0.0)
     share = (np.sqrt(b**2 - a * c) - b) / np.maximum(a, 1e-9)
@@ -51,8 +51,8 @@ def _fits(push: Vector, more: Vector, most: float) -> float:
 def point(
     cluster: Cluster, below_m: float, lit: list[int], thrust_n: float, torque: Vector
 ) -> tuple[float, Vector]:
-    """The throttle all lit engines share, and each engine's swivel in radians about the body's x and
-    y (a row of zeros for one not lit). `below_m` is from the pivots up to the centre of mass.
+    """The throttle all lit engines share, and each engine's swivel in radians about the body's x
+    and y (a row of zeros for one not lit). `below_m` is from the pivots up to the centre of mass.
 
     Swivels are the smallest that give the torque. One engine cannot roll the craft: that is left
     out."""
@@ -77,7 +77,7 @@ def point(
     if n > 1:
         roll = (reach[:, 2] * wanted[2]).reshape(2, n).T
         push += roll * _fits(push, roll, most)
-    # Turned by a about x, then b about y, an engine pushes along (sin b cos a, -sin a, cos b cos a).
+    # Turned by a about x, then b about y, one pushes along (sin b cos a, -sin a, cos b cos a).
     about_x = -np.arcsin(push[:, 1] / each)
     about_y = np.arcsin(np.clip(push[:, 0] / each / np.cos(about_x), -1, 1))
     swivels[lit] = np.stack([about_x, about_y], 1)

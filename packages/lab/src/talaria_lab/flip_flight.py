@@ -1,7 +1,7 @@
 """Flight software for a craft that falls belly first, flips and comes down on its engines.
 
-It sees navigation and a switch on each catch pin. Flaps steer the fall. Then engines light, turn the
-craft upright, and D'Souza's law takes it from waypoint to waypoint on fewer and fewer of them.
+It sees navigation and a switch on each catch pin. Flaps steer the fall. Then engines light, turn
+the craft upright, and D'Souza's law takes it from waypoint to waypoint on fewer and fewer of them.
 
 It works in the axes of the place it is going: along the tower's arms, across them, and up. Lengths
 are to where the craft's catch pins would be if it stood upright.
@@ -126,8 +126,8 @@ class Plan:
     """The flight of one phase, laid down as it starts, by D'Souza's law upward and by least jerk
     along the ground.
 
-    Thrust answers at once, so upward the acceleration may jump and D'Souza's law, a straight line in
-    time, is flown as it stands. A lean takes time to come and go. Least jerk starts from the
+    Thrust answers at once, so upward the acceleration may jump and D'Souza's law, a straight line
+    in time, is flown as it stands. A lean takes time to come and go. Least jerk starts from the
     acceleration that the present lean gives and ends with the one asked for."""
 
     def __init__(self, start_s: float, span_s: float, now: Point, to: Point):
@@ -179,7 +179,7 @@ class Computer:
     # Where it is
 
     def _here(self, nav: RigidNavigation) -> tuple[Vector, Vector]:
-        """Where the pins would be if it stood as it will on the arms, and how fast that point moves.
+        """Where the pins would be if it stood as it will on the arms, and how fast that moves.
 
         Once the engines steer, it is reckoned from the point on the axis that a push at the engines
         does not move sideways at first: it swings the tail out and the nose in, and here they
@@ -237,8 +237,8 @@ class Computer:
 
     def _planned(self, t: float, here: Vector, v: Vector, leaning: Vector) -> Point:
         """Where the craft should be now, and how it should be moving. Laid down once, as the phase
-        starts, and then flown with feedback: asked again and again, a law calls for ever more as its
-        time runs out, faster than a craft this slow to turn can follow."""
+        starts, and then flown with feedback: asked again and again, a law calls for ever more as
+        its time runs out, faster than a craft this slow to turn can follow."""
         p, zero = self._flying, np.zeros(3)
         if self._plan is None:
             left = self._arrive_s - t
@@ -306,7 +306,7 @@ class Computer:
         if self.phase == SHUT_DOWN:
             return Orders((), 0.0, ((0.0, 0.0),) * n, tuple(self._most), 0.0)
         if self.phase == FALL:
-            torque = self._turn(body, self._steer(here, v), nav, inertia,
+            torque = self._turn(body, self._steer(here, v, density, nav.mass_kg), nav, inertia,
                                 bandwidth=c.fall.attitude_bandwidth_rad_s)  # fmt: skip
             self._trim(density, wind, nav.omega_rad_s, torque)
             return Orders((), 0.0, ((0.0, 0.0),) * n, tuple(self._folds), 0.0)
@@ -376,16 +376,21 @@ class Computer:
             lit, throttle, tuple((float(a), float(b)) for a, b in swivels), tuple(self._folds), roll
         )
 
-    def _steer(self, here: Vector, v: Vector) -> Rotation:
-        """Lean so that the air, which pushes out of the back, pushes towards the line to fly. Pitch
-        does it well. A bank does little: it turns the flaps, but a round hull banked is the same."""
+    def _steer(self, here: Vector, v: Vector, density: float, mass_kg: float) -> Rotation:
+        """Lean so that the air, which pushes out of the back, pushes towards the line to fly.
+        Pitch does it well. A bank does little: it turns the flaps, but a round hull banked is the
+        same."""
         c = self._c.fall
         left = max(0.0, (here[2] - self._c.flip.ignition_height_m) / max(-v[2], 1.0))
         line = np.array([c.along_at_ignition_m - c.along_speed_m_s * left, 0.0])
         w = c.position_bandwidth_rad_s
         out = w**2 * (line - here[:2]) + 2 * w * (np.array([c.along_speed_m_s, 0.0]) - v[:2])
+        # Less what the air, and any wind, would do to it lying level.
+        level = self._pitched(0.0)
+        through = level.inv().apply(self.axes.T @ v - np.array(self._k.air.wind_m_s))
+        push = self._surfaces.load(density, through, np.zeros(3), self._folds)[0]
+        out -= (self.axes @ level.apply(push))[:2] / mass_kg
         out = self._capped(out, c.max_tilt_deg, self._k.gravity_m_s2) / self._k.gravity_m_s2
-        # The air's own push along the arms, tail to nose, is small and left to the feedback.
         return self._pitched(-math.atan(out[0]), -math.atan(out[1]))
 
     def _trim(self, density: float, wind: Vector, omega: Vector, torque: Vector) -> None:
