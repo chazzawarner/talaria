@@ -251,11 +251,13 @@ def test_what_the_hooks_carry_is_what_swings_the_other_craft(docked):
         pushes.append(force)
         twists.append(own @ gathers + np.cross(w, own @ w) - np.cross(port, force))
     force, moment = log["hook_force_n"][rows], log["hook_moment_n_m"][rows]
-    assert np.abs(force).max(axis=0).min() > 5 and np.abs(moment).max(axis=0).min() > 10
     # The hooks give a little, so a pulse can reach them in the next row. Compare running sums.
     for measured, worked in ((force, pushes), (moment, twists)):
         given, wanted = (np.cumsum(v * spans, axis=0) for v in (measured, np.array(worked)))
-        np.testing.assert_allclose(given, wanted, atol=0.01 * np.abs(wanted).max())
+        most = np.abs(wanted).max(axis=0)
+        # Each axis against its own size too: the twist is a hundredth of the bending.
+        allowed = np.minimum(0.01 * most.max(), 0.02 * most)
+        assert (np.abs(given - wanted).max(axis=0) < allowed).all()
     # A row is an average, so no row passes the peaks.
     r = docked.results
     assert np.abs(force[:, 0]).max() <= r["peak_hook_axial_n"]

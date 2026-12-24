@@ -30,6 +30,17 @@ within 5e-6 s. Docking and touchdown took 14.1 s over six scenarios and now take
 telemetry value the same. Two gaps found on the way are now tested: the work done by the engine, and
 refusing an attitude that is not of unit length.
 
+**CI with the new scenarios, 2026-12-24.** The new scenarios had taken CI to 8 min 28 s. It now takes 2 min
+41 s, with 533 Python tests rather than 491: the library's job went from 504 s to 157 s and Chromium's from
+272 s to 46 s. Single vectors are turned without SciPy, tests that share a flight fly it once, and on Linux
+only WebKit draws the new scenes (both browsers draw them in the nightly run on a Mac). All 16 flights compared
+kept their verdicts, and their telemetry changed in the last digits at most. Single runs, on machines that vary by two to one.
+
+One test then failed on Linux alone. It asked that the hooks' twist pass 10 N m, and there it reached 9.0.
+The check it guarded was the real fault: it allowed 50 N m s, while the twist only adds up to 44, so no error
+in the twist could fail it. Each axis is now held to 2% of its own size, and never to more than before. A
+twist that is missing, reversed or 5% too large is caught.
+
 **Planted bugs.** 27 deliberate bugs, one at a time, across the plant, tracker, checks, run logic and
 schemas. A suite of 92 tests, covering about 94% of the code, caught 16. It now catches all 27. The
 bugs were chosen by hand, so this shows those gaps are closed, not that none remain.
