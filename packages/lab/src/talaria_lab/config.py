@@ -125,6 +125,43 @@ class Gates(_Model):
     terminal_speed_m_s: Positive = 0.5
 
 
+class Spread(_Model):
+    """One standard deviation along each axis, with a normal distribution."""
+
+    position_m: NonNegative = 0.0
+    velocity_m_s: NonNegative = 0.0
+
+
+class Navigation(_Model):
+    """How far flight software is from the truth. Left out, it knows the truth exactly."""
+
+    seed: Annotated[int, Field(ge=0)] = 0
+    noise: Spread = Spread()  # drawn afresh for every reading
+    bias: Spread = Spread()  # drawn once, and kept for the whole flight
+
+
+class Replanning(_Model):
+    """Plan again in flight, from wherever navigation says the lander is."""
+
+    every_s: Positive
+    # The new plan starts this long after it is asked for. A later answer is thrown away.
+    lead_s: Positive = 0.5
+    # How long the solver is taken to need. Stated, not measured, so that a run repeats.
+    solve_s: NonNegative = 0.2
+    min_to_go_s: Positive = 5.0
+
+
+class FinalDescent(_Model):
+    """Plan to a point above the target, then come straight down until the ground is met."""
+
+    height_m: Positive
+    speed_m_s: Positive
+
+
+def _absent(value: object) -> bool:
+    return value is None
+
+
 class Scenario(_Model):
     schema_: Literal["talaria.scenario/1"] = Field(alias="schema")
     name: str = Field(pattern=r"^[a-z0-9_]+$")
@@ -139,6 +176,19 @@ class Scenario(_Model):
     control: Control = Control()
     truth: Truth
     gates: Gates = Gates()
+    # Each is left out of records that do not use it.
+    navigation: Navigation | None = Field(default=None, exclude_if=_absent)
+    replanning: Replanning | None = Field(default=None, exclude_if=_absent)
+    final_descent: FinalDescent | None = Field(default=None, exclude_if=_absent)
+
+    @model_validator(mode="after")
+    def _answered_in_ticks(self) -> Self:
+        if self.replanning:
+            period = self.control.period_ms * 1_000_000
+            for name in ("every_s", "lead_s"):
+                if round(getattr(self.replanning, name) * 1e9) % period:
+                    raise ValueError(f"replanning.{name} must be a whole number of control periods")
+        return self
 
 
 def load_yaml(path: Path) -> Any:
@@ -175,10 +225,14 @@ def capability(vehicle: Vehicle, reserve_fraction: float) -> Capability:
 def descent_problem(
     scenario: Scenario, vehicle: Vehicle, navigation: NavigationState, final_time_s: float
 ) -> PoweredDescentProblem:
+    position, velocity = scenario.target.position_m, scenario.target.velocity_m_s
+    if last := scenario.final_descent:
+        position = (*position[:2], position[2] + last.height_m)
+        velocity = (0.0, 0.0, -last.speed_m_s)
     return PoweredDescentProblem(
         initial=navigation,
-        target_position_m=np.array(scenario.target.position_m),
-        target_velocity_m_s=np.array(scenario.target.velocity_m_s),
+        target_position_m=np.array(position),
+        target_velocity_m_s=np.array(velocity),
         final_time_s=final_time_s,
         capability=capability(vehicle, scenario.guidance.thrust_reserve_fraction),
         prediction=FlatGravityPointMass(np.array(scenario.guidance.gravity_m_s2)),

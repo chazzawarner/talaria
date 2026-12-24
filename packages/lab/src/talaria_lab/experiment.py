@@ -19,17 +19,25 @@ from talaria_contracts import (
     NS_PER_S,
     GuidanceAlgorithm,
     GuidanceSolution,
+    NavigationState,
     PlantEvent,
     PoweredDescentProblem,
     SimulationBackend,
+    Trajectory,
 )
 
 from . import plugins
 from .config import FixedTime, Scenario, Vehicle, capability, descent_problem, initial_truth
-from .control import Tracker, ideal_navigation
+from .control import Navigator, Tracker, ideal_navigation
+from .executive import Executive
 from .plant import PointMassPlant
 from .record import Record
-from .verification import Check, constraint_checks, propagation_checks
+from .verification import (
+    Check,
+    constraint_checks,
+    infeasibility_checks,
+    propagation_checks,
+)
 
 GROUP = "talaria.guidance"
 RUN_SCHEMA = "talaria.run/1"
@@ -99,6 +107,8 @@ class Run:
     checks: list[Check]
     backend: dict[str, Any]
     telemetry: dict[str, list[Any]] = field(default_factory=dict)
+    replans: list[dict[str, Any]] | None = None  # what the executive did, if there was one
+    problem_name = "landing"
 
     @property
     def passed(self) -> bool:
@@ -121,15 +131,56 @@ def make_plant(scenario: Scenario, vehicle: Vehicle) -> SimulationBackend:
     )
 
 
+def planning_checks(problem: PoweredDescentProblem, plan: Trajectory) -> list[Check]:
+    return constraint_checks(problem, plan) + propagation_checks(problem, plan)
+
+
+def straight_down(scenario: Scenario, plan: Trajectory, thirst: float) -> Trajectory:
+    """From the end of the plan to the ground and on below it, at a steady speed.
+
+    It is three times as long as it should take, for navigation that thinks the ground is nearer.
+    `thirst` is propellant flow per newton.
+    """
+    last = scenario.final_descent
+    assert last is not None
+    duration = 3 * last.height_m / last.speed_m_s
+    top, velocity = plan.position_m[-1], np.array([0, 0, -last.speed_m_s])
+    hover = -plan.gravity_m_s2
+    burnt = np.exp(-thirst * np.linalg.norm(hover) * duration)
+    return Trajectory(
+        plan.epoch_ns + round(plan.duration_s * NS_PER_S),
+        np.array([0, duration]),
+        np.array([top, top + velocity * duration]),
+        np.array([velocity, velocity]),
+        plan.mass_kg[-1] * np.array([1, burnt]),
+        hover[None],
+        hover[None],
+        plan.gravity_m_s2,
+    )
+
+
 def execute(scenario: Scenario, vehicle: Vehicle, plant: SimulationBackend | None = None) -> Run:
     truth = initial_truth(scenario, vehicle)
     if plant is None:
         plant = make_plant(scenario, vehicle)
     algorithm = make_guidance(scenario.guidance.algorithm, scenario.guidance.config)
-    navigation = ideal_navigation(truth)
+    navigator = Navigator(scenario.navigation)
+    navigation = navigator.read(ideal_navigation(truth))
 
     def make_problem(tf: float) -> PoweredDescentProblem:
         return descent_problem(scenario, vehicle, navigation, tf)
+
+    def plan_again(state: NavigationState, tf: float) -> tuple[Trajectory | None, str]:
+        """Nothing guidance does in flight may stop the flight: it only means no new plan."""
+        try:
+            posed = descent_problem(scenario, vehicle, state, tf)
+            answer = algorithm.solve(posed)
+            if answer.trajectory is None:
+                return None, f"{answer.status}: {answer.diagnostics.message}".strip(": ")
+            failed = [c for c in planning_checks(posed, answer.trajectory) if not c.passed]
+        except Exception as error:
+            return None, f"{type(error).__name__}: {error}"
+        return (None, failed[0].name) if failed else (answer.trajectory, "")
 
     if isinstance(scenario.final_time, FixedTime):
         problem, solves = make_problem(scenario.final_time.fixed_s), 1
@@ -141,15 +192,25 @@ def execute(scenario: Scenario, vehicle: Vehicle, plant: SimulationBackend | Non
     run = Run(scenario, vehicle, problem, solution, solves, "guidance_failed", [], plant.describe())
     reference = solution.trajectory
     if reference is None:
+        if solution.proof:
+            run.checks = infeasibility_checks(solution.proof)
         return run  # Nothing is flown without a valid plan.
-    run.checks = constraint_checks(problem, reference) + propagation_checks(problem, reference)
+    run.checks = planning_checks(problem, reference)
     if not all(c.passed for c in run.checks):
         return run  # Nor with a plan that fails our checks, whatever guidance claims.
 
     plant.reset(truth)
     tracker = Tracker(reference, capability(vehicle, 0.0), scenario.control)
     period = scenario.control.period_ms * 1_000_000
-    end_ns = round(reference.duration_s * NS_PER_S)
+    planned_ns = end_ns = round(reference.duration_s * NS_PER_S)
+    following = reference
+    executive = None
+    if scenario.replanning:
+        executive = Executive(reference, scenario.replanning, plan_again, planned_ns)
+        run.replans = executive.events
+    descending = scenario.final_descent is None
+    extra = ["navigated_position_m", "navigated_velocity_m_s"] if scenario.navigation else []
+    extra += ["plan_start_s"] if executive else []
     log: dict[str, list[Any]] = {
         k: []
         for k in (
@@ -162,12 +223,15 @@ def execute(scenario: Scenario, vehicle: Vehicle, plant: SimulationBackend | Non
             "commanded_force_n",
             "applied_force_n",
             "saturated",
+            *extra,
         )
     }
 
-    def record(commanded: Any, applied: Any, saturated: bool) -> None:
+    def record(commanded: Any, applied: Any, saturated: bool, nav: NavigationState) -> None:
         t = truth.time_ns / NS_PER_S
-        r_ref, v_ref, _, _ = reference.sample(min(t, reference.duration_s))
+        along = (truth.time_ns - following.epoch_ns) / NS_PER_S
+        r_ref, v_ref, _, _ = following.sample(min(along, following.duration_s))
+        seen = [nav.position_m, nav.velocity_m_s] if scenario.navigation else []
         for key, value in zip(
             log,
             (
@@ -180,29 +244,52 @@ def execute(scenario: Scenario, vehicle: Vehicle, plant: SimulationBackend | Non
                 commanded,
                 applied,
                 saturated,
+                *seen,
+                *([following.epoch_ns / NS_PER_S] if executive else []),
             ),
             strict=True,
         ):
             log[key].append(value.tolist() if isinstance(value, np.ndarray) else value)
 
     event = PlantEvent.NONE
-    while truth.time_ns < end_ns and event is PlantEvent.NONE:
+    while event is PlantEvent.NONE:
+        if truth.time_ns >= end_ns:
+            if descending:
+                break
+            descending = True
+            thirst = problem.capability.mass_flow_per_newton
+            following = straight_down(scenario, following, thirst)
+            tracker.follow(following)
+            end_ns = following.epoch_ns + round(following.duration_s * NS_PER_S)
+        # The first reading is the one the plan was made from.
+        if truth.time_ns:
+            navigation = navigator.read(ideal_navigation(truth))
+        if executive and truth.time_ns < planned_ns:
+            following = executive.tick(navigation)
+            tracker.follow(following)
         until = min(truth.time_ns + period, end_ns)
-        command = tracker.command(ideal_navigation(truth), until)
+        command = tracker.command(navigation, until)
         result = plant.advance(command, until)
-        record(command.force_n, result.applied_force_n, result.saturated)
+        record(command.force_n, result.applied_force_n, result.saturated, navigation)
         truth, event = result.state, result.event
-    record(np.zeros(3), np.zeros(3), False)
+    record(np.zeros(3), np.zeros(3), False, navigation)
     run.telemetry = log
 
-    miss = float(np.linalg.norm(truth.position_m - problem.target_position_m))
-    speed = float(np.linalg.norm(truth.velocity_m_s - problem.target_velocity_m_s))
+    if scenario.final_descent:
+        # It means to arrive moving, so what counts is how fast it meets the ground.
+        aim, arriving = np.array(scenario.target.position_m), np.zeros(3)
+    else:
+        aim, arriving = problem.target_position_m, problem.target_velocity_m_s
+    miss = float(np.linalg.norm(truth.position_m - aim))
+    speed = float(np.linalg.norm(truth.velocity_m_s - arriving))
     gates = scenario.gates
     run.checks += [
         Check("flight: terminal position error", miss, gates.terminal_position_m, "m"),
         Check("flight: terminal velocity error", speed, gates.terminal_speed_m_s, "m/s"),
     ]
     on_target = all(c.passed for c in run.checks[-2:])
+    if scenario.final_descent:
+        on_target = on_target and event is PlantEvent.GROUND_CONTACT
     # On target, first contact falls within microns of the plan's end, on either side of it,
     # so whether the ground event fired carries no information.
     if event is PlantEvent.PROPELLANT_EXHAUSTED:
@@ -228,6 +315,17 @@ def _digest(path: Path) -> str | None:
 
 
 def manifest(run: Run | Record) -> dict[str, Any]:
+    errors = getattr(run.scenario, "navigation", None)
+    return manifest_of(
+        f"navigation errors, seed {errors.seed}"
+        if errors
+        else "none: this scenario has no random inputs",
+        run.telemetry_sha256,
+    )
+
+
+def manifest_of(randomness: str, sha256: str) -> dict[str, Any]:
+    """What produced a result: when, from which code, with which versions."""
     status = _git("status", "--porcelain")
     root = _git("rev-parse", "--show-toplevel")
     return dict(
@@ -250,8 +348,8 @@ def manifest(run: Run | Record) -> dict[str, Any]:
                 "clarabel",
             )
         },
-        randomness="none: this scenario type has no random inputs",
-        telemetry_sha256=run.telemetry_sha256,
+        randomness=randomness,
+        telemetry_sha256=sha256,
     )
 
 
@@ -269,6 +367,7 @@ def artefact(run: Run) -> dict[str, Any]:
             thrust_accel_end_m_s2=t.thrust_accel_end.tolist(),
         )
     d = run.solution.diagnostics
+    replans = {} if run.replans is None else {"replans": run.replans}
     return dict(
         schema=RUN_SCHEMA,
         scenario=run.scenario.model_dump(mode="json", by_alias=True),
@@ -293,6 +392,7 @@ def artefact(run: Run) -> dict[str, Any]:
         ),
         backend=run.backend,
         telemetry=run.telemetry,
+        **replans,
     )
 
 

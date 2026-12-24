@@ -27,6 +27,7 @@ from talaria_contracts import (
     FlatGravityPointMass,
     GuidanceSolution,
     GuidanceStatus,
+    InfeasibilityProof,
     PoweredDescentProblem,
     SolverDiagnostics,
     Trajectory,
@@ -34,6 +35,12 @@ from talaria_contracts import (
 
 Array = NDArray[np.float64]
 UpperBound = Literal["chord", "tangent"]
+# About one descent in thirty stops just short of the tolerance, and which one depends on the last
+# digits of the input. Solving it again with different rounding, to the same tolerance, gets there.
+STALLED: tuple[dict[str, float], ...] = (
+    {"static_regularization_constant": 1e-9},
+    {"max_step_fraction": 0.9},
+)
 
 
 @dataclass(frozen=True)
@@ -44,6 +51,7 @@ class _Pass:
     primal_residual: float
     dual_residual: float
     duality_gap: float
+    proof: InfeasibilityProof | None
     r: Array
     v: Array
     z: Array
@@ -144,20 +152,48 @@ class _Transcription:
         # Go through CVXPY's solver interface to keep Clarabel's own status and residuals,
         # which cvxpy 1.10 drops from solver_stats.
         data, chain, inverse = prob.get_problem_data(cp.CLARABEL, solver_opts=settings)
-        raw = chain.solve_via_data(prob, data, solver_opts=settings)
-        status = str(raw.status)
+        iterations, solve_time = 0, 0.0
+        for change in ({}, *STALLED):
+            left = settings["time_limit"] - solve_time
+            if left <= 0:
+                break
+            raw = chain.solve_via_data(
+                prob, data, solver_opts=settings | change | {"time_limit": left}
+            )
+            status = str(raw.status)
+            iterations += int(raw.iterations)
+            solve_time += float(raw.solve_time)
+            if status not in ("AlmostSolved", "InsufficientProgress"):
+                break
         nan = np.full(1, np.nan)
-        values = [nan] * 5
+        values: list[Any] = [nan] * 5
         if status == "Solved":
             prob.unpack_results(raw, chain, inverse)
             values = [np.asarray(x.value) for x in (r, v, z, u, s)]
+        proof = None
+        if status == "PrimalInfeasible":
+            entries, dims = data["A"].tocoo(), data["dims"]
+            proof = InfeasibilityProof(
+                entries.row,
+                entries.col,
+                entries.data,
+                np.asarray(data["b"]),
+                (
+                    ("zero", dims.zero),
+                    ("nonnegative", dims.nonneg),
+                    *(("second_order", n) for n in dims.soc),
+                    *(("exponential", 3) for _ in range(dims.exp)),
+                ),
+                np.asarray(raw.z),
+            )
         return _Pass(
             status,
-            int(raw.iterations),
-            float(raw.solve_time),
+            iterations,
+            solve_time,
             float(raw.r_prim),
             float(raw.r_dual),
             abs(float(raw.obj_val) - float(raw.obj_val_dual)),
+            proof,
             *values,
         )
 
@@ -226,6 +262,7 @@ class GFoldGuidance:
                     message,
                 ),
                 trajectory,
+                last.proof if status is GuidanceStatus.INFEASIBLE else None,
             )
 
         def failure(p: _Pass) -> GuidanceSolution:

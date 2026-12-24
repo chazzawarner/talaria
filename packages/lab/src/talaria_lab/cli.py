@@ -9,8 +9,9 @@ import numpy as np
 import yaml
 from pydantic import ValidationError
 
+from . import campaign, formal
 from .config import Scenario, Vehicle, load, load_yaml
-from .experiment import Run, execute, guidance_names, make_guidance, save
+from .experiment import Run, artefact, execute, guidance_names, make_guidance, save
 from .export import export
 from .problems import pose, solve
 from .record import RECORD_SCHEMA, Record
@@ -78,6 +79,82 @@ def _run(args: argparse.Namespace) -> int:
     return 0 if run.passed else 1
 
 
+def _campaign(args: argparse.Namespace) -> int:
+    plan, inputs = campaign.read(args.campaign)
+    if args.only is not None:
+        run = campaign.fly(campaign.member(plan, inputs, args.only)[0])
+        out = save(run, args.out)
+        _report_record(run) if isinstance(run, Record) else _report(run)
+        print(f"artefacts {out}")
+        return 0 if run.passed else 1
+    if args.runs:
+        plan = plan.model_copy(update={"runs": args.runs})
+    document = campaign.conduct(plan, inputs, args.jobs)
+    out = campaign.save(document, args.out)
+    from .plots import save_campaign_plots
+
+    save_campaign_plots(document, out / "plots.png")
+    s = document["summary"]
+    rate = s["pass_rate"]
+    print(
+        f"campaign  {plan.name}: {s['passed']} of {s['runs']} passed, "
+        f"{rate['value']:.1%} (95% interval {rate['low']:.1%} to {rate['high']:.1%})"
+    )
+    for f in s["failures"]:
+        which = ", ".join(map(str, f["examples"]))
+        print(f"  {f['runs']:>5}  {f['outcome']}: {f['reason']} (runs {which})")
+    for name, x in s["results"].items():
+        low, mid, high = (x["quantiles"][q]["value"] for q in ("0.05", "0.5", "0.95"))
+        print(f"          {name} = {mid:.4g} (5% to 95%: {low:.4g} to {high:.4g})")
+    if zone := s["landing_zone"]:
+        for e in zone["ellipses"]:
+            a, b = e["semi_axes_m"]
+            print(
+                f"          {e['chance']:.0%} landing zone: {2 * a:.3g} m by {2 * b:.3g} m, "
+                f"holding {e['inside']:.1%} of these landings"
+            )
+    print(f"artefacts {out}")
+    return 0 if document["enough"] else 1
+
+
+def _verify(args: argparse.Namespace) -> int:
+    if args.setup:
+        formal.setup()
+        print("ready")
+    if not args.target:
+        if args.setup:
+            return 0
+        raise ValueError("name a scenario or a recorded run")
+    if args.target.is_dir():
+        document, out = json.loads((args.target / "run.json").read_text()), args.target
+    else:
+        run: Run | Record
+        if posed := pose(load_yaml(args.target)):
+            run = posed[0].execute(posed[1])
+        else:
+            run = execute(*load(args.target))
+        document = run.document if isinstance(run, Record) else artefact(run)
+        out = save(run, args.out)
+    checks = document["checks"]
+    failed = [c["name"] for c in checks if not c["passed"]]
+    said = f"{len(checks) - len(failed)} of {len(checks)} passed, {document['outcome']}"
+    evidence = [
+        formal.Evidence(
+            "Checks: plan and flight",
+            "pass" if document["passed"] else "fail",
+            said + (f"; first failure: {failed[0]}" if failed else ""),
+        ),
+        formal.timing(document),
+        formal.trace(document),
+        formal.proof(document),
+    ]
+    for e in evidence:
+        print(f"  {e.status:<8}{e.question:<42}{e.detail}")
+    (out / "evidence.json").write_text(json.dumps([vars(e) for e in evidence], indent=2))
+    print(f"artefacts {out}")
+    return 1 if any(e.status == "fail" for e in evidence) else 0
+
+
 def _validate(args: argparse.Namespace) -> int:
     if posed := pose(load_yaml(args.scenario)):
         print(f"valid: {posed[1].name}, {posed[0].name}")
@@ -136,6 +213,20 @@ def main(argv: list[str] | None = None) -> int:
     p = commands.add_parser("validate", help="check a scenario without solving it")
     p.add_argument("scenario", type=Path)
     p.set_defaults(handler=_validate)
+
+    p = commands.add_parser("campaign", help="fly a scenario many times with its numbers varied")
+    p.add_argument("campaign", type=Path)
+    p.add_argument("--runs", type=int, help="fly this many instead")
+    p.add_argument("--only", type=int, metavar="N", help="fly run N alone and record it in full")
+    p.add_argument("--jobs", type=int, help="how many at once; half the processors by default")
+    p.add_argument("--out", type=Path, default=Path("runs"))
+    p.set_defaults(handler=_campaign)
+
+    p = commands.add_parser("verify", help="gather evidence on a scenario or a recorded run")
+    p.add_argument("target", type=Path, nargs="?")
+    p.add_argument("--setup", action="store_true", help="fetch TLC and Lean first")
+    p.add_argument("--out", type=Path, default=Path("runs"))
+    p.set_defaults(handler=_verify)
 
     p = commands.add_parser("replay", help="re-execute a recorded run and compare telemetry")
     p.add_argument("run", type=Path)

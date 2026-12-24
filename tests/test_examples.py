@@ -8,7 +8,7 @@ import numpy as np
 import pytest
 import yaml
 from conftest import ROOT
-from talaria_lab import cli
+from talaria_lab import campaign, cli
 from talaria_lab.config import load
 from talaria_lab.experiment import execute
 from talaria_lab.problems import solve
@@ -86,3 +86,11 @@ def test_the_lander_is_drawn_at_a_size_that_fits_its_inertia(name):
     size, mass = lander["visual"], lander["dry_mass_kg"] + lander["propellant_kg"]
     along, across = solid(mass, size["body_radius_m"], size["body_height_m"])
     np.testing.assert_allclose([across, across, along], lander["inertia_kg_m2"], rtol=0.05)
+
+
+@pytest.mark.example
+@pytest.mark.parametrize("path", sorted((ROOT / "campaigns").glob("*.yaml")), ids=lambda p: p.stem)
+def test_most_of_a_campaign_passes(path):
+    plan, inputs = campaign.read(path)
+    done = campaign.conduct(plan.model_copy(update={"runs": 60}), inputs, jobs=2)
+    assert done["summary"]["pass_rate"]["low"] > 0.85, done["summary"]["failures"]

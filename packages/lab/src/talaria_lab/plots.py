@@ -83,3 +83,75 @@ def save_plots(run: Run, path: Path) -> None:
     grid(fig, axes)
     fig.savefig(path, dpi=110)
     plt.close(fig)
+
+
+def _zone(ax: Any, d: dict[str, Any]) -> None:
+    from matplotlib.patches import Ellipse
+
+    for passed, colour, mark, name in ((True, TRUTH, "o", "passed"), (False, LIMIT, "x", "failed")):
+        points = np.array(
+            [r["landing"] for r in d["runs"] if r["landing"] and r["passed"] is passed]
+        )
+        if len(points):
+            ax.scatter(*points.T, s=16, color=colour, marker=mark, alpha=0.6, label=name, lw=1)
+    zone = d["summary"]["landing_zone"]
+    for e in zone["ellipses"] if zone else []:
+        a, b = e["semi_axes_m"]
+        shape = Ellipse(
+            zone["centre_m"], 2 * a, 2 * b, angle=e["angle_deg"], fill=False, color=PLAN
+        )
+        ax.add_patch(shape)
+        turn = np.radians(e["angle_deg"])
+        top = zone["centre_m"][1] + np.hypot(a * np.sin(turn), b * np.cos(turn))
+        ax.annotate(f"{e['chance']:.0%}", (zone["centre_m"][0], top), ha="center", va="bottom")
+    ax.plot(0, 0, "+", color="black", ms=12, label="target")
+    ax.set(title="Where it lands, and where the next should", xlabel="east (m)", ylabel="north (m)")
+    ax.set_aspect("equal", "datalim")
+    ax.legend()
+
+
+def _band(ax: Any, d: dict[str, Any], name: str) -> None:
+    t, q = d["bands"]["time_s"], np.array(d["bands"]["signals"][name])
+    ax.fill_between(t, q[0], q[4], color=TRUTH, alpha=0.18, lw=0, label="5% to 95% of runs")
+    ax.fill_between(t, q[1], q[3], color=TRUTH, alpha=0.3, lw=0, label="25% to 75%")
+    ax.plot(t, q[2], color=TRUTH, label="median")
+    ax.set(title=name)
+
+
+def _spread(ax: Any, d: dict[str, Any], name: str) -> None:
+    values = [r["results"][name] for r in d["runs"] if name in r["results"]]
+    ax.hist(values, bins="auto", color=TRUTH, alpha=0.45)
+    top = ax.get_ylim()[1]
+    for i, (q, x) in enumerate(d["summary"]["results"][name]["quantiles"].items()):
+        height = top * (1.05 + 0.06 * i)
+        low, high = (x[k] if x[k] is not None else np.nan for k in ("low", "high"))
+        ax.plot([low, high], [height, height], color="black", lw=1.5)
+        ax.plot(x["value"], height, "o", color="black", ms=5)
+        ax.annotate(f" {float(q):.0%}", (np.nanmax([high, x["value"]]), height), va="center")
+    ax.set(title=name, xlabel="value, with 95% intervals on each quantile", ylabel="runs")
+
+
+def save_campaign_plots(d: dict[str, Any], path: Path) -> None:
+    """Landing zones if there is ground, then the headline numbers, then the first few signals."""
+    names = list(d["summary"]["results"])[:5]
+    known = list(d["bands"].get("signals", {}))
+    wanted = [n for n in ("position_m.2", "velocity_m_s.2", "mass_kg") if n in known] or known[:3]
+    panels: list[tuple[Any, ...]] = [(_zone,)] if d["summary"]["landing_zone"] else []
+    panels += [(_spread, n) for n in names] + [(_band, n) for n in wanted]
+    if not panels:
+        return
+    rows = -(-len(panels) // 3)
+    fig, axes = plt.subplots(rows, 3, figsize=(15, 4.3 * rows), layout="constrained", squeeze=False)
+    rate = d["summary"]["pass_rate"]
+    fig.suptitle(
+        f"{d['campaign']['name']}: {d['summary']['passed']} of {d['summary']['runs']} passed "
+        f"({rate['value']:.1%}, 95% interval {rate['low']:.1%} to {rate['high']:.1%})"
+    )
+    for ax, (draw, *rest) in zip(axes.flat, panels, strict=False):
+        draw(ax, d, *rest)
+    for ax in axes.flat[len(panels) :]:
+        ax.set_axis_off()
+    axes.flat[len(names) + (panels[0][0] is _zone)].legend() if wanted else None
+    grid(fig, axes)
+    fig.savefig(path, dpi=110)
+    plt.close(fig)
