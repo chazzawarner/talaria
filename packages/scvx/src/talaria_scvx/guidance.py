@@ -70,6 +70,19 @@ class _Pass:
     change: float  # 2-norm of the squared changes at each node
 
 
+def _side_by_side(by: Array) -> Array:
+    """The steps' derivatives as one matrix, on every starting state, then every thrust, then the
+    total time."""
+    steps = len(by)
+    whole = np.zeros((steps, NX, steps * NX + (steps + 1) * NU + 1))
+    for k in range(steps):
+        whole[k, :, k * NX : (k + 1) * NX] = by[k, :, :NX]
+        thrusts = steps * NX + k * NU
+        whole[k, :, thrusts : thrusts + 2 * NU] = by[k, :, NX:-1]
+    whole[:, :, -1] = by[:, :, -1]
+    return whole.reshape(steps * NX, -1)
+
+
 class ScvxGuidance:
     """`final_time_guess_s` starts the search; the answer should not depend on it.
 
@@ -226,11 +239,16 @@ class ScvxGuidance:
         ]
         if not p.attitude_free:
             rules.append(x[0, QUATERNION] == start[QUATERNION])
-        for k in range(n - 1):
-            moved = cp.hstack(
-                [x[k] - x_was[k], u[k] - u_was[k], u[k + 1] - u_was[k + 1], total - total_was]
-            )
-            rules.append(x[k + 1] == end[k] + by[k] @ moved + virtual[k])
+        # Every step at once. One rule each is the same problem, but slower to set up than to solve.
+        moved = cp.hstack(
+            [
+                cp.vec(x[:-1] - x_was[:-1], order="C"),
+                cp.vec(u - u_was, order="C"),
+                total - total_was,
+            ]
+        )
+        steps = _side_by_side(by) @ moved
+        rules.append(x[1:] == end + cp.reshape(steps, (n - 1, NX), order="C") + virtual)
 
         strongest = cap.max_thrust_n / units.force
         weakest = cap.min_thrust_n / units.force
