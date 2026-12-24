@@ -65,11 +65,19 @@ class Engine(_Model):
         return self
 
 
+class Visual(_Model):
+    """The body as drawn. The dynamics ignore it."""
+
+    body_radius_m: Positive
+    body_height_m: Positive
+
+
 class Lander(_Model):
     dry_mass_kg: Positive
     propellant_kg: Positive
     inertia_kg_m2: tuple[Positive, Positive, Positive]  # body axes; constant
     engine: Engine
+    visual: Visual
 
 
 class Limits(_Model):

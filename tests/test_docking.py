@@ -237,6 +237,19 @@ def test_a_ring_that_drives_itself_is_caught(monkeypatch):
     assert not checks["free: energy gained"]
 
 
+@pytest.mark.parametrize("name", ["docking", "docking_too_fast"])
+def test_craft_are_drawn_at_a_size_that_fits_their_inertia(name):
+    d = document(name)
+    for craft in (d["chaser"], d["target"]):
+        r, length = craft["visual"]["body_radius_m"], craft["visual"]["body_length_m"]
+        across = craft["mass_kg"] * (3 * r**2 + length**2) / 12
+        solid = [craft["mass_kg"] * r**2 / 2, across, across]
+        np.testing.assert_allclose(solid, craft["inertia_kg_m2"], rtol=0.05)
+        del craft["visual"]
+        with pytest.raises(ValidationError, match="visual"):
+            solve(d)
+
+
 def test_never_arriving_is_a_failure():
     record = solve(document(truth={"give_up_s": 5.0}))
     assert record.outcome == "never_met" and not record.passed
@@ -249,6 +262,7 @@ def test_never_arriving_is_a_failure():
         {"chaser": {"inertia_kg_m2": [17000, 500, 500]}},
         {"truth": {"step_us": 20_000}},
         {"mechanism": {"travel_m": 0}},
+        {"chaser": {"visual": {"body_radius_m": 1.8, "body_length_m": 7.1}}},
     ],
 )
 def test_nonsense_is_refused(changes):

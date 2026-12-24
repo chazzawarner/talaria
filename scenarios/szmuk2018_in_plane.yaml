@@ -10,6 +10,8 @@ lander:
   propellant_kg: 1000
   inertia_kg_m2: [1000, 1000, 1000]
   engine: {min_thrust_n: 3711, max_thrust_n: 18555, isp_s: 12.42380989, max_gimbal_deg: 20, below_centre_m: 0.1}
+  # Chosen: the paper gives no size. An even cylinder like this has the wet mass and inertia.
+  visual: {body_radius_m: 1.0, body_height_m: 1.7}
 limits: {glide_slope_half_angle_deg: 70, max_tilt_deg: 90, max_rate_deg_s: 36.55078659}
 initial: {position_m: [40, 0, 40], velocity_m_s: [-24.36719106, 0, 0]}
 target: {velocity_m_s: [0, 0, -0.6091797764]}

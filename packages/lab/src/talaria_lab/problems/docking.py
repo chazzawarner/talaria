@@ -10,11 +10,11 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Literal, Self
 
 import numpy as np
 from numpy.typing import NDArray
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from scipy.spatial.transform import Rotation
 from talaria_basilisk import BASILISK_COMMIT, Scene, Totals
 from talaria_contracts import NS_PER_S, TARGET_START_INERTIAL, RigidNavigation, RigidTruth
@@ -43,12 +43,26 @@ class _Model(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+class Visual(_Model):
+    """The body as drawn: a cylinder along x, about the centre of mass. The dynamics ignore it."""
+
+    body_radius_m: Positive
+    body_length_m: Positive
+
+
 class Craft(_Model):
     """Its long axis is x, and its docking port is on that axis."""
 
     mass_kg: Positive
     inertia_kg_m2: tuple[Positive, Positive, Positive]  # about the centre of mass
     port_m: Positive  # from the centre of mass to the docking plane
+    visual: Visual
+
+    @model_validator(mode="after")
+    def _port_is_outside(self) -> Self:
+        if self.visual.body_length_m / 2 > self.port_m:
+            raise ValueError("the body is drawn reaching past its docking port")
+        return self
 
 
 class Chaser(Craft):

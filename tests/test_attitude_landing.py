@@ -248,3 +248,18 @@ def test_a_given_attitude_is_the_one_flown():
 def test_nonsense_is_refused(changes):
     with pytest.raises((ValidationError, ValueError)):
         solve(document(**changes))
+
+
+@pytest.mark.parametrize("name", ["szmuk2018_in_plane", "szmuk2018_out_of_plane"])
+def test_the_lander_is_drawn_at_a_size_that_fits_its_inertia(name):
+    d = document(name)
+    lander = d["lander"]
+    mass = lander["dry_mass_kg"] + lander["propellant_kg"]
+    r, height = lander["visual"]["body_radius_m"], lander["visual"]["body_height_m"]
+    across = mass * (3 * r**2 + height**2) / 12
+    np.testing.assert_allclose(
+        [mass * r**2 / 2, across, across], lander["inertia_kg_m2"], rtol=0.05
+    )
+    del lander["visual"]
+    with pytest.raises(ValidationError, match="visual"):
+        solve(d)
