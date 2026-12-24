@@ -279,3 +279,18 @@ fn wrong_names_and_models_are_refused() {
     s.advance(MS).unwrap();
     assert!(s.set_velocity("a", [0.0; 3], [0.0; 3]).is_err()); // too late
 }
+
+#[test]
+fn a_latch_keeps_its_grip_while_a_body_burns() {
+    let mut s = Scene::new(BALLS, [0.0; 3], MS, &[]).unwrap();
+    s.set_velocity("a", [-0.1, 0.0, 0.0], [0.0; 3]).unwrap();
+    s.advance(5 * S).unwrap(); // away from where the model was drawn
+    let apart = |s: &Scene| {
+        s.body("b").unwrap().position_m[0] - s.body("a").unwrap().position_m[0]
+    };
+    s.latch("latch", true).unwrap();
+    let held = apart(&s);
+    s.burn("b", 0.05).unwrap();
+    s.advance(10 * S).unwrap();
+    assert!((apart(&s) - held).abs() < 1e-3, "{held} {}", apart(&s));
+}

@@ -36,6 +36,18 @@ struct Orbit {
     NBodyGravity gravity;
 };
 
+// Whenever a mass changes, MuJoCo works out its constants again, and with them how each weld holds: as the
+// bodies were drawn, not as they were when it closed. This puts that right before the welds are used.
+struct Grips : SysModel {
+    MJScene* scene = nullptr;
+    std::map<int, std::vector<mjtNum>> held;
+    void Reset(uint64_t) override {}
+    void UpdateState(uint64_t) override {
+        for (const auto& [id, data] : held)
+            mju_copy(scene->getMujocoModel()->eq_data + mjNEQDATA * id, data.data(), mjNEQDATA);
+    }
+};
+
 struct Scene {
     std::vector<std::unique_ptr<Thruster>> thrusters;  // the scene reads these messages
     std::vector<std::unique_ptr<Motor>> motors;
@@ -44,6 +56,7 @@ struct Scene {
     std::map<std::string, Message<SCMassPropsMsgPayload>> flows;
     Tanks tanks;
     Pipes pipes;
+    Grips grips;
     std::unique_ptr<MJScene> basilisk;
     double gravity[3];
     bool stale = true;  // MuJoCo's data does not match Basilisk's states yet
@@ -118,6 +131,11 @@ void* scene_new(const char* xml, const double gravity[3], double mu, const char*
             o.origin.write(&where, 2, 0);
             where.PositionVector[2] = -1e7;  // anywhere: scene_planet speaks before anything moves
             o.planet.write(&where, 2, 0);
+        }
+        if (s->model()->neq > 0) {
+            s->grips.ModelTag = "grips";
+            s->grips.scene = s->basilisk.get();
+            s->basilisk->AddModelToDynamicsTask(&s->grips, MJScene::FWD_KINEMATICS_PRIORITY + 1);
         }
         s->basilisk->SelfInit();
         s->basilisk->Reset(0);
@@ -337,6 +355,7 @@ int scene_latch(void* self, const char* name, int closed) {
             mju_zero3(data + 3);                          // and in the first
             mju_negQuat(back, d->xquat + 4 * a);
             mju_mulQuat(data + 6, back, d->xquat + 4 * b);
+            s.grips.held[id].assign(data, data + mjNEQDATA);
         }
         latch.setActive(closed != 0);
         return 0;
