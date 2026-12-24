@@ -30,6 +30,8 @@ export function events(r: RunRecord): TimelineEvent[] {
   if (latched >= 0) out.push(at(latched, { label: 'Latched', detail: 'The first row recorded as latched' }))
   const hooked = r.telemetry.hooked?.findIndex(Boolean) ?? -1
   if (hooked >= 0) out.push(at(hooked, { label: 'Hooks Closed', detail: 'The first row recorded with the hooks closed' }))
+  const locked = r.telemetry.locked?.findIndex(Boolean) ?? -1
+  if (locked >= 0) out.push(at(locked, { label: 'Locked', detail: 'The first row recorded with the ships locked together' }))
   vectors(r.telemetry, 'delta_v_m_s')?.flatMap((v, row) => (v.some((x) => x !== 0) ? [row] : []))
     .forEach((row, i) => out.push(at(row, { label: `Burn ${i + 1}`, detail: 'A recorded change of velocity' })))
   const speed = signals(r).find((s) => s.key === 'speed')?.values[0]

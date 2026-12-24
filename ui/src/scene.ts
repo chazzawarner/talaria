@@ -20,7 +20,12 @@ export type Shape =
   | { kind: 'model'; model: 'iss'; port: P }
   /** `low` is how far the bottom of its skirt is below the centre of mass. Flaps turn about `hinges` as they fold away from the belly; each engine swivels about x, then y. */
   | { kind: 'model'; model: 'starship'; low: number; hinges: P[]; folds: number[][]; pivots: P[]; swivel: number[][]; throttle: number[][] }
+  /** Starship as it docks: x out of the side that docks, z out of the nose, about a point `low` above its skirt. Liquids and `tanks`
+   *  are in heights over the skirt. A tanker has `gear`: probes, and lines that reach across once `locked`. */
+  | { kind: 'model'; model: 'starship_in_orbit'; low: number; port: number; connection: number; jets: Jet[]; firing: number[][]; tanks: Tank[]; kg: number[][]; middle: number[][]; flow: number[][]; gear?: { probes: number[][]; tilt: number[][]; latched: number[]; locked: number[] } }
   | { kind: 'point' }
+/** An upright tank, and how much a metre of its liquid's depth weighs. */
+export type Tank = { bottom: number; top: number; radius: number; kgPerM: number }
 /** A thruster in body axes, and the way its exhaust goes. */
 export type Jet = { position_m: P; exhaust: P }
 /** One of the modelled shapes. */
@@ -43,6 +48,8 @@ export type Craft = {
   /** How far from that line still counts, as a share of its length. */
   girth?: number
   tall: number
+  /** How far off the camera starts in orbit, in lengths of the craft. 2.3 if none. */
+  away?: number
   /** What the camera follows, in body axes. The centre of mass if none. */
   eye?: P
 }
@@ -72,6 +79,8 @@ export type Scene = {
   burns: { k: number; at: P; dir: P; share: number }[]
   pushLabel?: string
   pushNote?: string
+  /** What is drawn over the hull to show the propellant inside. */
+  liquidNote?: string
   /** Where a craft is drawn with a mark once it has latched. */
   latchNote?: string
   glideHalfAngleDeg?: number
@@ -98,7 +107,7 @@ const opposite = (f: number[], most: number): Push | undefined => {
 const EXHAUST = { pushLabel: 'Exhaust', pushNote: 'Leaves the nozzle opposite to the recorded force. Its length is the throttle' }
 const touches = (r: RunRecord) => { const f = vectors(r.telemetry, 'contact_force_n'); return (k: number) => !!f?.[k]?.some((v) => v !== 0) }
 
-type Look = Pick<Craft, 'shape' | 'spine' | 'girth' | 'tall' | 'tag' | 'tagNote' | 'eye'>
+type Look = Pick<Craft, 'shape' | 'spine' | 'girth' | 'tall' | 'tag' | 'tagNote' | 'eye' | 'away'>
 const POINT: Look = { shape: { kind: 'point' }, spine: [[0, 0, 0], [0, 0, 0]], tall: 0 }
 /** A size is recorded or there is none. It is never guessed. */
 const UNSIZED: Look = { ...POINT, tag: 'Size Not Recorded', tagNote: 'The run does not say how big it is, so only its position is marked' }
@@ -212,6 +221,39 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
       up: -1,
       site: Math.abs(orbit.mu_m3_s2 / 3.986e14 - 1) < 0.001 ? { name: 'earth_orbit', radius: 6371000, orbit: orbit.radius_m, round: r.time.map((t) => (t - met) * turning) } : undefined,
       ...(modelled ? { latchNote: 'A mark round the ring from soft capture, and a second round the port once the hooks have closed. Neither is part of the craft', pushLabel: 'Exhaust', pushNote: 'Drawn from each thruster for the share of time it fired since the row before. Its look is invented: in a vacuum it can hardly be seen' } : {}),
+    }
+  },
+  orbital_refuelling(r) {
+    const { ship, orbit, mechanism } = r.scenario
+    const path = vectors(r.telemetry, 'chaser_position_m') as P[] | undefined
+    if (!path || !ship || !orbit || !mechanism) return
+    const rows = <T,>(key: string) => (r.telemetry[key] as T[] | undefined) ?? []
+    const low = ship.centre_of_mass_m
+    const modelled = ship.visual === 'starship'
+    const tanks: Tank[] = [ship.oxygen, ship.methane].map((t) => ({ bottom: t.bottom_m, top: t.top_m, radius: t.radius_m, kgPerM: t.density_kg_m3 * Math.PI * t.radius_m ** 2 }))
+    const look = (key: 'chaser' | 'target'): Look => modelled ? {
+      shape: {
+        kind: 'model', model: 'starship_in_orbit', low, port: ship.port_m, connection: ship.connection_m, jets: ship.thrusters.layout, firing: rows(`${key}_thruster_share`),
+        tanks, kg: rows(`${key}_propellant_kg`), middle: rows(`${key}_liquid_m`), flow: rows('flow_kg_s'),
+        gear: key === 'chaser' ? { probes: rows('probes_m'), tilt: rows('probes_tilt_deg'), latched: rows('latched'), locked: rows('locked') } : undefined,
+      },
+      spine: [[0, 0, -low], [0, 0, 52.1 - low]], girth: 0.09, tall: 52.1, eye: [ship.port_m, 0, 0], away: 3,
+    } : UNSIZED
+    const turning = Math.sqrt(orbit.mu_m3_s2 / orbit.radius_m ** 3)
+    const met = r.results.contact_time_s ?? r.time.at(-1)!
+    const planned = modelled ? { tag: 'Planned, Not Flown', tagNote: 'No ship has filled another in orbit yet. The ships are drawn from photographs. The probes and lines follow an animation by SpaceX, and their sizes are guesses. Where the thrusters are, and how strong, is chosen' } : {}
+    return {
+      craft: [
+        { key: 'chaser', label: modelled ? 'Tanker' : 'Chaser', path, turn: facing(r, 'chaser_quaternion'), ...look('chaser'), ...planned },
+        { key: 'target', label: modelled ? 'Starship' : 'Target', path: path.map((): P => [0, 0, 0]), turn: facing(r, 'target_quaternion'), ...look('target') },
+      ],
+      up: -1,
+      site: Math.abs(orbit.mu_m3_s2 / 3.986e14 - 1) < 0.001 ? { name: 'earth_orbit', radius: 6371000, orbit: orbit.radius_m, round: r.time.map((t) => (t - met) * turning) } : undefined,
+      ...(modelled ? {
+        liquidNote: 'Drawn over the hull at the recorded height and depth, with a line where it flows from ship to ship. The tanks have flat ends here, where the real ones are domed',
+        latchNote: 'A mark round each probe from capture, and round the two propellant lines once the ships are locked together. None is part of the craft',
+        pushLabel: 'Exhaust', pushNote: 'Drawn from each thruster for the share of time it fired since the row before. Its look is invented, and larger than life: in a vacuum it can hardly be seen',
+      } : {}),
     }
   },
   tower_catch(r, path) {

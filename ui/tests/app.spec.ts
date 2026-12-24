@@ -493,6 +493,8 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
   ['crew_dragon_off_centre', 'Failed', ['Range', 'Closing Speed', 'Lateral Offset', 'Misalignment', 'Thrusters Firing', 'Ring Stroke']],
   ['starship_flight15', 'Passed', ['Height Above Arms', 'Velocity', 'Pitch', 'Throttle', 'Flap Fold', 'Arm Travel']],
   ['starship_engine_out', 'Failed', ['Height Above Arms', 'Velocity', 'Pitch', 'Throttle', 'Flap Fold', 'Arm Travel']],
+  ['starship_refuelling', 'Passed', ['Range', 'Closing Speed', 'Chaser Propellant', 'Target Propellant', 'Flow', 'Attitude Error']],
+  ['starship_refuelling_unsettled', 'Failed', ['Range', 'Closing Speed', 'Chaser Propellant', 'Target Propellant', 'Flow', 'Attitude Error']],
   ['carter1991_case3', 'Passed', ['Position', 'Velocity', 'Burns', 'Error Of Linear Plan']],
 ]
 for (const [name, verdict, plots] of PROBLEMS)

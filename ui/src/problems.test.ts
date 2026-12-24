@@ -11,14 +11,14 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { AUTO, speedFor } = await import('./store')
 
 const raw = (f: string) => JSON.parse(readFileSync(`tests/fixtures/${f}.json`, 'utf8'))
-const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743', dragon: 'crew_dragon_demo2-76cdcc81', missed: 'crew_dragon_off_centre-0cd1371c', ship: 'starship_flight15-1dc758c1', lost: 'starship_engine_out-fa13879c' }
+const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743', dragon: 'crew_dragon_demo2-76cdcc81', missed: 'crew_dragon_off_centre-0cd1371c', ship: 'starship_flight15-1dc758c1', lost: 'starship_engine_out-fa13879c', filled: 'starship_refuelling-be68752c', gassy: 'starship_refuelling_unsettled-028d9558' }
 const open = (f: keyof typeof FILES) => { const d = raw(FILES[f]); const r = parseRecord(JSON.stringify(d)); return { d, r, scene: sceneOf(r)!, by: (key: string) => signals(r).find((s) => s.key === key)! } }
 const world = (f: keyof typeof FILES, craft: number, k: number, body: [number, number, number]) => { const c = open(f).scene.craft[craft]!; return new Vector3(...body).applyQuaternion(c.turn(k)).add(new Vector3(...c.path[k]!)) }
 
 describe('every problem', () => {
   it('keeps the verdict the library gave', () => {
     const got = Object.fromEntries(Object.keys(FILES).map((f) => { const { verdict } = open(f as 'docked').r; return [f, [verdict.passed, verdict.reason]] }))
-    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'], moon: [true, 'landed'], dragon: [true, 'docked'], missed: [false, 'not captured'], ship: [true, 'caught'], lost: [false, 'missed the arms'] })
+    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'], moon: [true, 'landed'], dragon: [true, 'docked'], missed: [false, 'not captured'], ship: [true, 'caught'], lost: [false, 'missed the arms'], filled: [true, 'refuelled'], gassy: [false, 'drew gas'] })
   })
   it('names every signal, draws a scene, and starts with a readable number of plots', () => {
     for (const f of Object.keys(FILES)) {
@@ -278,5 +278,63 @@ describe('a catch by a tower', () => {
   it('marks the flip, each engine phase and the first touch, and no touch where it missed', () => {
     expect(events(open('ship').r).map((e) => e.label)).toEqual(expect.arrayContaining(['Caught', 'Flip', 'Three Engines', 'Two Engines', 'Capture', 'First Contact']))
     expect(events(open('lost').r).map((e) => e.label)).not.toContain('First Contact')
+  })
+})
+
+describe('refuelling in orbit', () => {
+  type Ship = Model<'starship_in_orbit'>
+  const filled = (f: 'filled' | 'gassy' = 'filled') => { const o = open(f); return { ...o, ships: o.scene.craft.map((c) => c.shape as Ship), last: o.r.time.length - 1, first: o.d.telemetry.latched.findIndex(Boolean) as number } }
+  const pushed = (s: Ship, k: number) => s.jets.reduce((sum, j, i) => sum.addScaledVector(new Vector3(...j.exhaust), -s.firing[k]![i]!), new Vector3())
+  it('draws two Starships over the Earth, one with probes, and says that none has done this', () => {
+    const { scene, ships, d } = filled()
+    expect(scene.craft.map((c) => [c.label, c.tag])).toEqual([['Tanker', 'Planned, Not Flown'], ['Starship', undefined]])
+    expect(scene.craft[0]!.tagNote).toMatch(/No ship has filled another in orbit yet.*guesses.*chosen/)
+    expect(ships.map((s) => !!s.gear)).toEqual([true, false])
+    expect(ships.map((s) => s.firing)).toEqual([d.telemetry.chaser_thruster_share, d.telemetry.target_thruster_share])
+    expect([scene.up, scene.site?.name]).toEqual([-1, 'earth_orbit'])
+    delete d.scenario.ship.visual
+    const plain = sceneOf(parseRecord(JSON.stringify(d)))!
+    expect(plain.craft.map((c) => c.tag)).toEqual(['Size Not Recorded', 'Size Not Recorded'])
+    expect([plain.liquidNote, plain.latchNote]).toEqual([undefined, undefined])
+  })
+  it('puts the ships back to back, noses the same way, as far apart as the recorded range', () => {
+    for (const f of ['filled', 'gassy'] as const) {
+      const { d, scene, last, first } = filled(f)
+      const { port_m: port } = d.scenario.ship
+      for (const k of [0, 40, first, last]) {
+        const tip = world(f, 0, k, d.telemetry.probes_m[k])
+        const target = scene.craft[1]!
+        const seen = tip.sub(new Vector3(...target.path[k]!)).applyQuaternion(target.turn(k).invert())
+        expect(seen.x - port).toBeCloseTo(d.telemetry.range_m[k], 2)
+        const [out, nose] = [new Vector3(1, 0, 0), new Vector3(0, 0, 1)].map((v) => v.clone().applyQuaternion(scene.craft[0]!.turn(k)).dot(v.clone().applyQuaternion(target.turn(k))))
+        expect(out).toBeLessThan(-0.9999)
+        expect(nose).toBeGreaterThan(0.9999)
+      }
+    }
+  })
+  it('shows as much liquid as there is, over the outlet while it is pushed there, and moving from one ship to the other', () => {
+    const { ships, d, r, last } = filled()
+    const k = r.time.findIndex((t) => t >= 1800)
+    const deep = (s: Ship, k: number) => s.tanks.map((t, i) => s.kg[k]![i]! / t.kgPerM)
+    for (const s of ships) deep(s, k).forEach((h, i) => expect(s.middle[k]![i]! - h / 2).toBeCloseTo(s.tanks[i]!.bottom, 2))
+    // By hand: 1,141 kg/m3 in a tank 9 m across is 72.6 t for each metre.
+    expect(ships[0]!.tanks[0]!.kgPerM).toBeCloseTo(72588, -1)
+    const moved = ships.map((s) => s.kg[last]![0]! + s.kg[last]![1]! - s.kg[0]![0]! - s.kg[0]![1]!)
+    expect(-moved[0]! - moved[1]!).toBeCloseTo(d.results.propellant_used_kg, 1)
+    expect(moved[1]).toBeGreaterThan(90_000)
+    // A line is drawn only while something flows, which is only while locked.
+    ships[0]!.flow.forEach((f, k) => { if (Math.max(...f) > 0) expect(ships[0]!.gear!.locked[k]).toBe(1) })
+    expect(ships[0]!.flow.some((f) => f[0]! > 0)).toBe(true)
+  })
+  it('pushes the way the exhaust does not go: towards the other ship first, and nose first to settle', () => {
+    const { ships, scene, d, r } = filled()
+    const k = ships[0]!.firing.findIndex((f) => Math.max(...f) > 0.05)
+    const [a, b] = [d.telemetry.chaser_velocity_m_s[k - 1], d.telemetry.chaser_velocity_m_s[k + 1]]
+    expect(pushed(ships[0]!, k).applyQuaternion(scene.craft[0]!.turn(k)).normalize().dot(new Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize())).toBeGreaterThan(0.9)
+    const settling = r.time.findIndex((t) => t > d.results.settling_starts_s + 60)
+    for (const s of ships) expect(pushed(s, settling).normalize().z).toBeGreaterThan(0.95)
+  })
+  it('marks each stage, contact, the latch and the lock', () => {
+    for (const f of ['filled', 'gassy'] as const) expect(events(open(f).r).map((e) => e.label)).toEqual(expect.arrayContaining([f === 'filled' ? 'Refuelled' : 'Drew Gas', 'First Contact', 'Latched', 'Locked', 'Settling', 'Transferring', 'Finishing']))
   })
 })

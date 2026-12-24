@@ -30,14 +30,16 @@ export type Setting = { path: string; group: string; was: Value } & (Plain | { k
 const GROUPS: Record<string, string> = {
   initial: 'Start', final_time: 'Flight Time', vehicle: 'Vehicle', truth: 'Actual Conditions', constraints: 'Flight Limits',
   final: 'Finish', duration_orbits: 'Flight Time', limits: 'Flight Limits', lander: 'Lander', chaser: 'Chaser', target: 'Target', mechanism: 'Docking Ring', capture_limits: 'Capture Limits',
-  ship: 'Ship', tower: 'Tower', air: 'Air', ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', control: 'Control', gates: 'Pass Limits',
+  ship: 'Ship', stack: 'Joined Flight', tower: 'Tower', air: 'Air', ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', control: 'Control', gates: 'Pass Limits',
 }
-const LABELS: Record<string, string> = { 'scenario.guidance.gravity_m_s2': 'Assumed Gravity', 'vehicle.engine.isp_s': 'Specific Impulse' }
+const LABELS: Record<string, string> = { 'scenario.guidance.gravity_m_s2': 'Assumed Gravity', 'vehicle.engine.isp_s': 'Specific Impulse',
+  'scenario.stack.rest_s': 'Time At Rest', 'scenario.stack.settling_m_s2': 'Settling Push', 'scenario.stack.settle_s': 'Time To Settle', 'scenario.stack.moved_kg': 'Propellant To Move',
+  'scenario.stack.ramp_s': 'Time To Open Or Close Valves', 'scenario.stack.after_s': 'Time Afterwards', 'scenario.chaser.afloat': 'Liquid Starts At, 0 Bottom To 1 Top', 'scenario.target.afloat': 'Liquid Starts At, 0 Bottom To 1 Top' }
 /** Drawing hints, which nothing in a run reads, and measurements of a real flight, which are not settings. */
 const HIDDEN = /\.visual$|^scenario\.reference$/
 
 /** Parts of a craft or a flight whose settings would otherwise share a name. */
-const PARTS: Record<string, string> = { forward: 'Fore Flap', aft: 'Aft Flap', engines: 'Engine', pins: 'Pin', fall: 'Fall', flip: 'Flip', capture: 'Capture' }
+const PARTS: Record<string, string> = { forward: 'Fore Flap', aft: 'Aft Flap', engines: 'Engine', pins: 'Pin', fall: 'Fall', flip: 'Flip', capture: 'Capture', oxygen: 'Oxygen Tank', methane: 'Methane Tank' }
 
 const numeric = (s: Schema) => s.type === 'number' || s.type === 'integer'
 const limits = (s: Schema, optional = false): Limits =>
@@ -47,7 +49,7 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
   const out: Setting[] = []
   const frame = files.scenario.frame
   const [ENU, BODY] = [axes(frame), axes('')]
-  const PAIRS: Record<string, string[]> = { lateral_m: BODY.slice(1), aim_error_m: BODY.slice(1), target_m: ENU.slice(0, 2), positions_m: BODY.slice(0, 2), strut_top_m: ['Out', 'Up'] }
+  const PAIRS: Record<string, string[]> = { lateral_m: BODY.slice(1), aim_error_m: BODY.slice(1), target_m: ENU.slice(0, 2), positions_m: BODY.slice(0, 2), strut_top_m: ['Out', 'Up'], tips_m: ['y', 'Up'] }
   /** Only these run along the frame's axes. The rest turn about them, or belong to a body. Two numbers
    *  are a range, except those in PAIRS. */
   const parts = (key: string, n: number, path: string) =>
@@ -75,7 +77,7 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
         const at = `${path}.${key}`
         if (HIDDEN.test(at)) continue
         const here = resolve(raw)
-        const where = group ?? GROUPS[key] ?? label(key)
+        const where = group ?? (key === 'mechanism' && files.scenario.stack ? 'Docking Probes' : GROUPS[key]) ?? label(key)
         const was = value[key] as Value
         const one = plain(key, here, at)
         if (one) { out.push({ ...one, label: item + (LABELS[at] ?? one.label), path: at, group: where, was }); continue }
@@ -105,7 +107,7 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
     }
     walk(from, top, root, root === 'vehicle' ? GROUPS['vehicle'] : undefined)
   }
-  const order = Object.values(GROUPS)
+  const order = Object.values(GROUPS).flatMap((g) => (g === GROUPS.mechanism ? [g, 'Docking Probes'] : [g]))
   const rank = (s: Setting) => (order.indexOf(s.group) + 1) || order.length + 1
   return out.sort((a, b) => rank(a) - rank(b))
 }

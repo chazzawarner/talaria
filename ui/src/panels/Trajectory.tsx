@@ -80,12 +80,13 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
           {scene.plan.length > 0 && row('plan', 'Plan', 6)}
           {scene.planDots.length > 0 && <li title="The plan's own points. Nothing is drawn between them"><DotsIcon />Plan</li>}
           {scene.pushLabel && <li title={scene.pushNote}><i className="key" style={{ background: 'var(--force)', height: 3 }} />{scene.pushLabel}</li>}
-          {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : c.shape.kind === 'model' && c.shape.model === 'starship' ? <ShipIcon /> : c.shape.kind === 'model' && c.shape.model !== 'blue_ghost' ? <PortIcon turned={c.shape.model === 'crew_dragon'} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
+          {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : c.shape.kind === 'model' && c.shape.model.startsWith('starship') ? <ShipIcon /> : c.shape.kind === 'model' && c.shape.model !== 'blue_ghost' ? <PortIcon turned={c.shape.model === 'crew_dragon'} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
         </>}
         {scene.glideHalfAngleDeg !== undefined && <li><MeshIcon color="limit" />Glide Slope</li>}
+        {scene.liquidNote && ['Oxygen', 'Methane'].map((name, i) => <li key={name} title={scene.liquidNote}><i className="key" style={{ background: `var(--axis-${i + 1})`, height: 6 }} />{name}</li>)}
         {scene.latchNote && <li title={scene.latchNote}><i className="key" style={{ background: 'var(--limit)', height: 3 }} />Latched</li>}
         {site?.name === 'blue_ghost_m1' && <li title="NASA's Lunar Reconnaissance Orbiter Camera images and heights of the real place. Stones and pits under a metre are too small for them and are invented, and so is the dust. Images: NASA/GSFC/Arizona State University"><MeshIcon color="text-dim" />Mare Crisium <Tag>Fine Detail Invented</Tag></li>}
-        {site?.name === 'earth_orbit' && <li title="The ground is NASA's Blue Marble image. The clouds, where the sun is and which way the craft pass over the ground are invented. So is how the station's solar arrays and radiators are turned"><MeshIcon color="text-dim" />Earth <Tag>Light And Clouds Invented</Tag></li>}
+        {site?.name === 'earth_orbit' && <li title={`The ground is NASA's Blue Marble image. The clouds, where the sun is and which way the craft pass over the ground are invented${scene.craft.some((c) => c.shape.kind === 'model' && c.shape.model === 'iss') ? ". So is how the station's solar arrays and radiators are turned" : ''}`}><MeshIcon color="text-dim" />Earth <Tag>Light And Clouds Invented</Tag></li>}
         {site?.name === 'starbase' && <li title="The ground is an aerial photograph of Starbase from October 2024 (USDA) and a satellite image (USGS). The tower's outline and height are from a map and pictures of it; its details, the launch mount and the haze are invented. The sun is where it was for the photograph. On the day it was cloudy"><MeshIcon color="text-dim" />Starbase <Tag>Light And Detail Invented</Tag></li>}
         {scene.orbitPlane && <li><MeshIcon color="text-faint" />Orbit Plane</li>}
       </ul>
@@ -198,7 +199,7 @@ function Camera({ rig, follow, scene }: { rig: RefObject<Rig | null>; follow: bo
     // Up is away from the middle of the Moon, which is not the site's up from hundreds of kilometres off.
     if (site?.name === 'blue_ghost_m1') camera.up.set(now[0], now[1], now[2] + site.radius).normalize()
     // On the Moon, from the south and a little above, where the sun is to one side. In orbit, from beside the path on the sunny side. At Starbase, from beside the arms.
-    place(at, !entered ? offset() : site?.name === 'earth_orbit' ? new Vector3(0.3, -1, -0.3).setLength(tall * 2.3) : site?.name === 'starbase' ? new Vector3(-0.75, -1, 0.12).setLength(tall * 2.9) : site ? new Vector3(-0.42, -1, 0.16).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), camera.up)).setLength(tall * 3.4) : offset().clampLength(0, tall * 11))
+    place(at, !entered ? offset() : site?.name === 'earth_orbit' ? new Vector3(0.3, -1, -0.3).setLength(tall * (scene.craft[0]!.away ?? 2.3)) : site?.name === 'starbase' ? new Vector3(-0.75, -1, 0.12).setLength(tall * 2.9) : site ? new Vector3(-0.42, -1, 0.16).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), camera.up)).setLength(tall * 3.4) : offset().clampLength(0, tall * 11))
   }, [follow, now, scene])
   // Near the ground, stay above it.
   const low = site?.name === 'starbase' && now && now[2] < 400 ? 1.62 : site?.name === 'blue_ghost_m1' && (site.altitude[k] ?? 0) < 300 ? 1.5 : Math.PI
