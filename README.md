@@ -32,6 +32,11 @@ independent simulation, checks every limit and records the result. The physics i
 - **Guidance is a plugin.** Bring your own algorithm and judge it on the same problems.
 - **No window needed.** A desktop app shows recorded runs; everything works without it.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/one-run-dark.svg">
+  <img src="docs/images/one-run-light.svg" alt="One run: a scenario becomes a problem, guidance plans it, checks pass the plan, the tracker flies it in Basilisk with only navigation feeding back, and the checked flight is recorded">
+</picture>
+
 > [!NOTE]
 > This is research code, mostly on made-up vehicles, with perfect navigation and no atmosphere. It says nothing
 > about whether anything is ready to fly.
@@ -122,7 +127,6 @@ Guidance packages never import the lab or a simulator. They plug in through entr
 
 - **Start here:** [Problems](docs/problems.md), [Architecture](docs/architecture.md), [Frames](docs/frames.md)
 - **Evidence:** [Results](docs/test-results.md), [How it is verified](docs/verification.md), [Mathematics](docs/math/pdg.md)
-- **Direction:** [Plan](docs/plan.md), [Decisions](docs/decision-log.md), [Open questions](docs/open-questions.md)
 
 ## Development
 
