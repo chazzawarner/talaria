@@ -39,11 +39,11 @@ Three rules hold it together:
 
 | Part | Now | Next |
 |---|---|---|
-| Problem | Landing; touchdown, docking, landing with attitude, rendezvous, a Moon landing and docking in orbit, found by their scenario's `schema` in `talaria_lab.problems` | |
+| Problem | Landing; touchdown, docking, landing with attitude, rendezvous, a Moon landing, docking and catching in orbit, found by their scenario's `schema` in `talaria_lab.problems` | |
 | Guidance | G-FOLD, polynomial; `scvx` for position and attitude together; `hcw` for burns in orbit; `dsouza` in closed form, for the Moon; Python plugins | Rust, checked against Python; Python plugins stay |
-| Tracker, navigation | Point mass, ideal. Landing with attitude and rendezvous fly open loop. Docking in orbit holds position and attitude through pulsed thrusters | Seeded noise |
+| Tracker, navigation | Point mass, ideal. Landing with attitude and rendezvous fly open loop. Docking and catching in orbit hold position and attitude through pulsed thrusters | Seeded noise |
 | Physics | Basilisk's C++ in Rust, point mass; our analytic plant as its cross-check. Rotation and orbits too, from Rust or Python | |
-| Contact | Basilisk's MuJoCo layer: sprung and driven joints, contact, latches, in orbit too | |
+| Contact | Basilisk's MuJoCo layer: sprung and driven joints, contact, latches, friction that holds, in orbit too | |
 | Checks | Built for landing | Common checks plus each problem's own: see [verification](verification.md) |
 | Record | `run.json` and export zip. Landing has its own format; the rest share `talaria.record/1` | |
 | UI | [Tauri and React](adr/0008-workstation-frontend.md), reading records only | |
