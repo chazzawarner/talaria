@@ -389,6 +389,22 @@ def test_a_blocker_presses_as_hard_as_its_motor_can(flown, log, box):
         )
 
 
+def test_a_hook_pulls_as_hard_as_its_elbow_can(flown, log, box):
+    """The elbow's torque, over how far out the hook's end lies. Friction there acts along it."""
+    s, (middle, turn) = flown.s, box
+    k = len(middle) - 1
+    joints = elbows(s, log["arm_deg"][k], middle[k], turn[k])
+    for i, bend in ((0, 1), (1, 4)):
+        link = each_arm(s)[i][0].links[1]
+        torque = link.stiffness_n_m_rad * math.radians(log["arm_deg"][k][bend] - link.closed_deg)
+        assert torque > link.torque_n_m  # so its motor gives all it can
+        reach = joints[i][3] - joints[i][1]
+        out, along = math.hypot(*reach[1:]), abs(reach[0]) + link.thick_m / 2
+        rubs = s.chaser.friction * along
+        load = log["arm_load_n"][k][i]
+        assert link.torque_n_m / (out + rubs) < load < link.torque_n_m / (out - rubs)
+
+
 def test_the_deck_bears_what_the_hooks_pull(flown, log):
     """Nothing speeds up at the end: what presses in must press out. Friction may lend a share."""
     k = log["time_s"] > flown.stopper.starts["steadying"] + 5
@@ -421,6 +437,22 @@ def test_peaks_and_slips_are_those_of_the_rows(caught, flown, log):
     assert r["pair_impulse_n_s"] == pytest.approx(after, rel=1e-4) and after > 1
     assert r["worst_pair_error_deg"] == pytest.approx(log["pair_error_deg"].max(), abs=0.05)
     assert r["propellant_used_kg"] == pytest.approx(log["propellant_used_kg"][-1], abs=1e-6)
+
+
+def test_what_is_left_between_the_two_is_taken_when_they_are_held(flown, log):
+    sideways = np.hypot(log["closing_m_s"], log["lateral_m_s"])
+    for key, value in ((sideways, flown.held_speed_m_s),
+                       (log["mismatch_deg_s"], flown.held_rate_deg_s)):  # fmt: skip
+        assert value == pytest.approx(np.interp(flown.held_s, log["time_s"], key), rel=0.05)
+        assert value > 0
+
+
+def test_a_tip_beside_the_target_is_not_behind_it(flown):
+    """The box is set further out, so that the hooks close on its sides."""
+    out = turned(flown.target.quaternion).apply([-0.3, 0, 0])
+    beside = dataclasses.replace(flown.target, position_m=flown.target.position_m + out)
+    assert flown.unhooked() == 0
+    assert twin(flown, target=beside).unhooked() == 2
 
 
 def test_the_pair_slows_evenly_about_one_line(flown, log):
@@ -700,6 +732,26 @@ def test_a_way_there_that_leads_through_the_client_is_refused():
     t = np.linspace(0, through.end_s, 500)
     assert min(np.linalg.norm(through.at(x).position) for x in t) < 1.3
     assert none is None
+
+
+def test_the_pair_is_told_to_turn_as_its_attitude_is_told_to_change(flown):
+    """The LVLH axes turn once an orbit, and what it is told has to turn with them."""
+    own, stopper, orbit = flown.chaser, flown.stopper, flown.s.orbit
+    rate = math.sqrt(orbit.mu_m3_s2 / orbit.radius_m**3)
+    middle, dt = stopper.starts["stopping"] + stopper.lasts_s / 2, 0.01
+
+    def wanted(since):
+        way = Rotation.from_euler("z", rate * since)
+        r = way.apply([orbit.radius_m, 0, 0])
+        there = dataclasses.replace(own, position_m=r, velocity_m_s=np.cross([0, 0, rate], r))
+        return stopper.wanted(middle + since, oc.ideal_rigid_navigation(there))
+
+    before, now, after = (wanted(x) for x in (-dt, 0.0, dt))
+    turns = Rotation.from_matrix(after.turn @ before.turn.T).as_rotvec() / (2 * dt)
+    np.testing.assert_allclose(now.rate, turns, atol=1e-3 * rate)
+    # But for the turning of the axes, which is a hundred times slower.
+    slows = (after.rate - before.rate) / (2 * dt)
+    np.testing.assert_allclose(now.gathers, slows, atol=0.02 * np.linalg.norm(slows))
 
 
 def test_the_pair_is_pushed_as_hard_as_the_inertia_of_both_needs(flown):
