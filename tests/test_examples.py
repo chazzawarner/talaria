@@ -25,6 +25,7 @@ MEANT_TO_FAIL = {
     "starship_engine_out": "missed_the_arms",
     "starship_refuelling_unsettled": "drew_gas",
     "artemis_iii_orion_not_told": "lost_attitude",
+    "clearspace_1_too_fast": "held_askew",
 }
 NAMES = sorted(p.stem for p in SCENARIOS.glob("*.yaml"))
 

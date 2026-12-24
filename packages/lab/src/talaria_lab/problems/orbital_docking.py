@@ -11,7 +11,7 @@ from __future__ import annotations
 import math
 from collections import defaultdict
 from pathlib import Path
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal, Protocol, Self
 
 import numpy as np
 from numpy.typing import NDArray
@@ -308,6 +308,16 @@ class _Grip:
         self.slip_deg = max(self.slip_deg, twist)
 
 
+class _Falls(Protocol):
+    """A flight that a set of books can be kept on."""
+
+    scene: Scene
+
+    def outside(self) -> tuple[Vector, Vector]:
+        """The force from outside on all that flies, and its torque about the origin."""
+        ...
+
+
 class _Books:
     """What momentum the two should have, from where they were and what pulled on them.
 
@@ -315,7 +325,7 @@ class _Books:
     less its pull on the origin. This adds up that and the target's own torque without the scene.
     """
 
-    def __init__(self, flown: _Flown):
+    def __init__(self, flown: _Falls):
         self._f, self._before = flown, flown.outside()
         t = flown.scene.totals()
         self._p, self._l = np.array(t.momentum_n_s), np.array(t.angular_momentum_n_m_s)
