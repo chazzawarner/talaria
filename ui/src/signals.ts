@@ -33,6 +33,7 @@ export type Signal = {
 type Known = Pick<Signal, 'underLabel' | 'held' | 'note' | 'aside'> & { /** Shown as this many times the recorded number, in `unit`. */ times?: number; label: string; unit?: string; under?: string; parts?: string[]; limits?: (r: RunRecord) => Limit[] }
 const BODY = axes('')
 const [MAX, MIN] = ['Max', 'Min'].map((label) => (value?: number | null): Limit[] => (value == null ? [] : [{ label, value }])) as [(v?: number | null) => Limit[], (v?: number | null) => Limit[]]
+const ARMS = ['Capture 1 Shoulder', 'Capture 1 Elbow', 'Capture 1 Finger', 'Capture 2 Shoulder', 'Capture 2 Elbow', 'Capture 2 Finger', 'Blocker 1', 'Blocker 2']
 const thrustLimits = (r: RunRecord) => [...MIN(engine(r)?.min_thrust_n), ...MAX(engine(r)?.max_thrust_n)]
 export const engine = (r: RunRecord) => (r.vehicle ?? r.scenario.lander)?.engine as { min_thrust_n: number; max_thrust_n: number; max_gimbal_deg?: number } | undefined
 
@@ -105,6 +106,19 @@ const KNOWN: Record<string, Known> = {
   ring_tilt_deg: { label: 'Ring Tilt', parts: BODY, aside: true, note: "About the chaser's body axes" },
   target_torque_n_m: { label: 'Target Torque', parts: BODY, held: true, note: 'What the target turns itself with to hold its attitude' },
   propellant_used_kg: { label: 'Propellant Used' },
+  gap_m: { label: 'Gap', note: "From the servicer's deck to the near face of the target" },
+  'orbital_capture.lateral_m': { label: 'Lateral Offset', note: "Of the middle of the target, from the line straight out of the servicer's deck" },
+  'orbital_capture.closing_m_s': { label: 'Closing Speed' },
+  lateral_m_s: { label: 'Lateral Speed', note: "Of the middle of the target, across the line straight out of the servicer's deck, as seen from there" },
+  'orbital_capture.misaligned_deg': { label: 'Misalignment', note: 'Between the servicer and the target as it should meet it, turned any way' },
+  mismatch_deg_s: { label: 'Turning Mismatch', note: 'Between the turn rates of the two craft' },
+  turning_deg_s: { label: 'Turn Rate', note: 'Of the servicer, against axes that go round with the orbit. Once it holds the target, of both' },
+  arm_deg: { label: 'Arm Joints', parts: ARMS, note: 'Of each joint from straight on, outwards', aside: true },
+  arm_load_n: { label: 'Arm Load', parts: ['Capture 1', 'Capture 2', 'Blocker 1', 'Blocker 2'], note: 'The size of the push of each arm on the target. Average since the row before', limits: (r) => MAX(r.scenario.gates?.peak_load_n) },
+  deck_load_n: { label: 'Deck Load', note: "The size of the push of the servicer's deck on the target. Average since the row before" },
+  grip_force_n: { label: 'Grip Force', parts: BODY, note: "The whole force on the target from the servicer, along the target's body axes. Average since the row before" },
+  caged: { label: 'Caged', unit: 'yes = 1' },
+  held: { label: 'Held', unit: 'yes = 1' },
   hooked: { label: 'Hooks Closed', unit: 'yes = 1' },
   latched: { label: 'Latched', unit: 'yes = 1' },
   momentum_n_s: { label: 'Momentum', aside: true },
@@ -127,6 +141,7 @@ const FIRST: Record<string, string[]> = {
   /** Where the two then fly as one. */
   'orbital_docking.pair': ['range_m', 'closing_m_s', 'lateral_m', 'thruster_share', 'target_thruster_share', 'pair_error_deg'],
   orbital_refuelling: ['range_m', 'closing_m_s', 'chaser_propellant_kg', 'target_propellant_kg', 'flow_kg_s', 'attitude_error_deg'],
+  orbital_capture: ['gap_m', 'turning_deg_s', 'lateral_m', 'arm_deg', 'arm_load_n', 'thruster_share'],
   tower_catch: ['above_arms_m', 'velocity_m_s', 'pitch_deg', 'throttle', 'flap_deg', 'arm_travel_m'],
   rendezvous: ['position_m', 'velocity_m_s', 'delta_v_m_s', 'minus_linear_m'],
 }

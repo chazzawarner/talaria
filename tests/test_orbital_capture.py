@@ -79,7 +79,7 @@ def box(flown, log):
 
 def test_it_is_caught_and_every_check_passes(caught, flown):
     assert caught.outcome == "captured" and caught.passed, failed(caught)
-    assert len(caught.checks) == 19
+    assert len(caught.checks) == 20
     log = caught.telemetry
     t, phase = np.array(log["time_s"]), np.array(log["phase"])
     names = caught.backend["phases"]
@@ -742,6 +742,9 @@ def test_a_hook_that_never_moves_leaves_the_target_uncaged():
     assert record.outcome == "held_askew" and not record.passed
     assert "cage: touched too soon by" in failed(record)
     assert "caged_s" not in record.results
+    # The other one is behind it.
+    hooks = next(c for c in record.checks if c.name == "cage: hooks not behind the target")
+    assert hooks.value == 1 and not hooks.passed
 
 
 def test_it_can_go_on_steering_until_it_touches(flown):
@@ -784,6 +787,7 @@ def test_each_limit_is_held_against_its_own_value(gate, check, flown, caught):
     "changes, check, outcome",
     [
         ({"caged_s": 1e3}, "cage: touched too soon by", "captured"),
+        ({"unhooked_at_end": 1}, "cage: hooks not behind the target", "captured"),
         ({"held_speed_m_s": 2e-3}, "held: speed left between the two", "not_held"),
         ({"held_rate_deg_s": 0.2}, "held: turning left between the two", "not_held"),
         ({"pair_rate_deg_s": lambda: 0.06}, "pair: turning at the end", "lost_attitude"),

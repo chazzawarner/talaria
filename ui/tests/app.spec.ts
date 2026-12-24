@@ -493,6 +493,8 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
   ['crew_dragon_off_centre', 'Failed', ['Range', 'Closing Speed', 'Lateral Offset', 'Misalignment', 'Thrusters Firing', 'Ring Stroke']],
   ['artemis_iii_docking', 'Passed', ['Range', 'Closing Speed', 'Lateral Offset', 'Thrusters Firing', 'Target Thrusters Firing', 'Pair Attitude Error']],
   ['artemis_iii_orion_not_told', 'Failed', ['Range', 'Closing Speed', 'Lateral Offset', 'Thrusters Firing', 'Target Thrusters Firing', 'Pair Attitude Error']],
+  ['clearspace_1_proba_1', 'Passed', ['Gap', 'Turn Rate', 'Lateral Offset', 'Arm Joints', 'Arm Load', 'Thrusters Firing']],
+  ['clearspace_1_too_fast', 'Failed', ['Gap', 'Turn Rate', 'Lateral Offset', 'Arm Joints', 'Arm Load', 'Thrusters Firing']],
   ['starship_flight15', 'Passed', ['Height Above Arms', 'Velocity', 'Pitch', 'Throttle', 'Flap Fold', 'Arm Travel']],
   ['starship_engine_out', 'Failed', ['Height Above Arms', 'Velocity', 'Pitch', 'Throttle', 'Flap Fold', 'Arm Travel']],
   ['starship_refuelling', 'Passed', ['Range', 'Closing Speed', 'Chaser Propellant', 'Target Propellant', 'Flow', 'Attitude Error']],
@@ -503,7 +505,7 @@ for (const [name, verdict, plots] of PROBLEMS)
   test(`${name} opens, draws and plays`, async ({ page, browserName }) => {
     // Without a graphics card each frame of a real place and a modelled craft takes seconds. Chromium spends most of its
     // time on them. WebKit draws them on Linux too, and is what the app uses.
-    if (/^(blue_ghost|crew_dragon|starship|artemis)/.test(name) && process.platform === 'linux') {
+    if (/^(blue_ghost|crew_dragon|starship|artemis|clearspace)/.test(name) && process.platform === 'linux') {
       test.skip(browserName === 'chromium', 'too slow without a graphics card')
       test.setTimeout(180_000)
     }

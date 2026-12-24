@@ -80,7 +80,7 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
           {scene.plan.length > 0 && row('plan', 'Plan', 6)}
           {scene.planDots.length > 0 && <li title="The plan's own points. Nothing is drawn between them"><DotsIcon />Plan</li>}
           {scene.pushLabel && <li title={scene.pushNote}><i className="key" style={{ background: 'var(--force)', height: 3 }} />{scene.pushLabel}</li>}
-          {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : c.shape.kind === 'model' && c.shape.model.startsWith('starship') ? <ShipIcon /> : c.shape.kind === 'model' && c.shape.model !== 'blue_ghost' ? <PortIcon turned={c.shape.model !== 'iss'} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
+          {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : c.shape.kind === 'model' && c.shape.model.startsWith('starship') ? <ShipIcon /> : c.shape.kind === 'model' && c.shape.model === 'clearspace_1' ? <ClawIcon /> : c.shape.kind === 'model' && c.shape.model === 'proba_1' ? <BoxIcon /> : c.shape.kind === 'model' && c.shape.model !== 'blue_ghost' ? <PortIcon turned={c.shape.model !== 'iss'} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
         </>}
         {scene.glideHalfAngleDeg !== undefined && <li><MeshIcon color="limit" />Glide Slope</li>}
         {scene.liquidNote && ['Oxygen', 'Methane'].map((name, i) => <li key={name} title={scene.liquidNote}><i className="key" style={{ background: `var(--axis-${i + 1})`, height: 6 }} />{name}</li>)}
@@ -130,6 +130,8 @@ const DotsIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden>{
 const LanderIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M5 2h6l1 5H4z" fill="var(--craft)" /><path d="M4.5 6 2 11M11.5 6 14 11" stroke="var(--craft)" strokeWidth="1.4" /></svg>
 
 const ShipIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M8 0c1.4 1 2 2.4 2 4v7H6V4c0-1.6.6-3 2-4z" fill="var(--craft)" /><path d="M6 7 4 9v2h2zM10 7l2 2v2h-2z" fill="var(--craft-dark)" /></svg>
+const ClawIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M1 2h5v8H1z" fill="var(--craft)" /><path d="M6 3l3-2h4l1.5 2M6 9l3 2h4l1.5-2" fill="none" stroke="var(--craft)" strokeWidth="1.4" /></svg>
+const BoxIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M3 2h10v8H3z" fill="var(--craft)" /><path d="M6.3 2v8M9.7 2v8" stroke="var(--craft-dark)" strokeWidth="1.2" /></svg>
 const PortIcon = ({ turned }: { turned: boolean }) => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><g transform={turned ? 'matrix(-1 0 0 1 16 0)' : undefined}><path d="M1 2h10v8H1z" fill="var(--craft)" /><path d="M11 4h3v4h-3z" fill="var(--craft-dark)" /></g></svg>
 
 /** Finds what is under the pointer: a craft first, then the nearest recorded row on the first one's path. */

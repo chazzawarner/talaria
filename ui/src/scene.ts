@@ -21,6 +21,10 @@ export type Shape =
   /** Starship with a docking port on its nose: x out of it, z out of its belly. */
   | { kind: 'model'; model: 'starship_with_port'; port: P; jets: Jet[]; firing: number[][] }
   | { kind: 'model'; model: 'iss'; port: P }
+  /** Arms round its x axis, and how each of their joints is bent, one arm after another. */
+  | { kind: 'model'; model: 'clearspace_1'; jets: Jet[]; firing: number[][]; arms: Arm[]; bends: number[][] }
+  /** `middle` is that of its box from its centre of mass. */
+  | { kind: 'model'; model: 'proba_1'; middle: P }
   /** `low` is how far the bottom of its skirt is below the centre of mass. Flaps turn about `hinges` as they fold away from the belly; each engine swivels about x, then y. */
   | { kind: 'model'; model: 'starship'; low: number; hinges: P[]; folds: number[][]; pivots: P[]; swivel: number[][]; throttle: number[][] }
   /** Starship as it docks: x out of the side that docks, z out of the nose, about a point `low` above its skirt. Liquids and `tanks`
@@ -29,6 +33,8 @@ export type Shape =
   | { kind: 'point' }
 /** What carries the soft capture ring: x out of its port. */
 export type Ringed = { port: number; jets: Jet[]; firing: number[][]; ring: number[][]; tilt: number[][]; latched: number[]; hooked: number[] }
+/** An arm in the plane `around` degrees from y towards z. Its links run on from its root, each turned outwards by its joint. */
+export type Arm = { name: string; around: number; forward: number; outward: number; links: number[] }
 /** An upright tank, and how much a metre of its liquid's depth weighs. */
 export type Tank = { bottom: number; top: number; radius: number; kgPerM: number }
 /** A thruster in body axes, and the way its exhaust goes. */
@@ -267,6 +273,37 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
         latchNote: 'A mark round each probe from capture, and round the two propellant lines once the ships are locked together. None is part of the craft',
         pushLabel: 'Exhaust', pushNote: 'Drawn from each thruster for the share of time it fired since the row before. Its look is invented, and larger than life: in a vacuum it can hardly be seen',
       } : {}),
+    }
+  },
+  orbital_capture(r) {
+    const { chaser, target, orbit } = r.scenario
+    const path = vectors(r.telemetry, 'chaser_position_m') as P[] | undefined
+    if (!path || !chaser || !target || !orbit) return
+    const rows = <T,>(key: string) => (r.telemetry[key] as T[] | undefined) ?? []
+    const [servicer, proba] = [chaser.visual === 'clearspace_1', target.visual === 'proba_1']
+    const arms: Arm[] = chaser.arms.flatMap((a: { name: string; around_deg: number[]; forward_m: number; outward_m: number; links: { length_m: number }[] }) =>
+      a.around_deg.map((around) => ({ name: a.name, around, forward: a.forward_m, outward: a.outward_m, links: a.links.map((l) => l.length_m) })))
+    const middle = target.centre_of_mass_m.map((v: number) => -v) as P
+    const half = target.size_m[0] / 2
+    const comer: Look = servicer ? {
+      shape: { kind: 'model', model: 'clearspace_1', jets: chaser.thrusters.layout, firing: rows('thruster_share'), arms, bends: rows('arm_deg') },
+      spine: [[-0.9, 0, 0], [chaser.deck_m, 0, 0]], girth: 0.7, tall: 3.9, eye: [chaser.deck_m + half, 0, 0], away: 1.9,
+      tag: 'Planned, Not Flown', tagNote: "ClearSpace-1 is to fly in 2030 and is not built yet. It is drawn from ESA's pictures. The lengths and joints of its arms, and where its thrusters are and how strong, are chosen",
+    } : UNSIZED
+    const goal: Look = proba ? {
+      shape: { kind: 'model', model: 'proba_1', middle }, spine: [[middle[0] - half, middle[1], middle[2]], [middle[0] + half, middle[1], middle[2]]], girth: 0.5, tall: target.size_m[0],
+      tag: 'Tumble Invented', tagNote: "How PROBA-1 turns is not published. The rate is the most that the mission is designed for, and the line it turns about is chosen. The craft is drawn from ESA's pictures, and the size of its launch ring is a guess",
+    } : UNSIZED
+    const turning = Math.sqrt(orbit.mu_m3_s2 / orbit.radius_m ** 3)
+    const met = r.results.touched_s ?? r.time.at(-1)!
+    return {
+      craft: [
+        { key: 'chaser', label: servicer ? 'ClearSpace-1' : 'Chaser', path, turn: facing(r, 'chaser_quaternion'), ...comer },
+        { key: 'target', label: proba ? 'PROBA-1' : 'Target', path: path.map((): P => [0, 0, 0]), turn: facing(r, 'target_quaternion'), ...goal },
+      ],
+      up: -1,
+      site: Math.abs(orbit.mu_m3_s2 / 3.986e14 - 1) < 0.001 ? { name: 'earth_orbit', radius: 6371000, orbit: orbit.radius_m, round: r.time.map((t) => (t - met) * turning) } : undefined,
+      ...(servicer ? { pushLabel: 'Exhaust', pushNote: 'Drawn from each thruster for the share of time it fired since the row before. Its look is invented: in a vacuum it can hardly be seen' } : {}),
     }
   },
   tower_catch(r, path) {

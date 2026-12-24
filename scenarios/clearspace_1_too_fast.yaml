@@ -4,7 +4,8 @@ description: >-
   The same catch with PROBA-1 tumbling at 5 deg/s, beyond the 3 that the mission is designed for.
   Meant to fail. The controls are let go before the arms close, and in those seconds the target
   drifts sideways out of the middle. One arm meets it early and it jams askew.
-  Set steers_while_enclosing to true and it is held, though pressed harder than is allowed here.
+  Set steers_while_enclosing to true and it is held, with the arms pressed
+  almost as hard as is allowed here.
 frame: LVLH_ROTATING
 orbit: {mu_m3_s2: 3.986004418e+14, radius_m: 6912490} # ESA's middle prediction, taken as a circle
 chaser:

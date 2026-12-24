@@ -281,6 +281,7 @@ class _Flown:
         self.triggered_s = self.held_s = 0.0
         self.touched_s = self.caged_s = math.inf
         self.lost = self.askew = False
+        self.unhooked_at_end = 0  # when it was settled whether the target is held
         self.peak_load_n = 0.0
         self.held: _Grip | None = None
         self.held_speed_m_s = self.held_rate_deg_s = 0.0
@@ -380,19 +381,23 @@ class _Flown:
         return np.array([self.scene.joint(name) for name in self.grip.names])
 
     def caged(self) -> bool:
-        """Whether every arm that hooks has its tip behind the target, within the box's outline."""
+        return self.unhooked() == 0
+
+    def unhooked(self) -> int:
+        """How many of the arms that hook do not have their tip behind the target, within the
+        box's outline. A craft without such arms can cage nothing, and counts as one."""
         box, own = self.middle(), self.chaser
         to_box = matrix(box.quaternion).T
-        hooks = 0
+        hooks = missed = 0
         for (arm, around), bends in zip(self.grip.arms, self.grip.split(self.bends()), strict=True):
             if not arm.hooks:
                 continue
             tip = _around(around) @ [*arm.joints(bends)[-1], 0.0]
             at = to_box @ (own.position_m + matrix(own.quaternion) @ tip - box.position_m)
             if at[0] > -self._half[0] or np.any(np.abs(at[1:]) > self._half[1:]):
-                return False
+                missed += 1
             hooks += 1
-        return hooks > 0
+        return missed if hooks else 1
 
     def _tide(self, at: Vector) -> Vector:
         """The planet's pull on a kilogram at this distance from the origin, less that on it."""
@@ -605,6 +610,7 @@ class _Flown:
         done = self.scene.time_ns / NS_PER_S >= self.grip.done_s - 1e-6
         if gone or (done and self.held is None and not self.caged()):
             self.lost, self.askew = gone, not gone
+            self.unhooked_at_end = self.unhooked()
             self._end_ns = self.scene.time_ns + round(self.s.truth.parted_s * NS_PER_S)
         elif done and self.held is None:
             seen = self.seen()
@@ -739,6 +745,7 @@ def _report(s: Scenario, f: _Flown, half: _Flown | None) -> Record:
         Check("trigger: sideways speed", met["lateral_m_s"], gates.lateral_m_s, "m/s"),
         Check("trigger: turning unmatched", met["mismatch_deg_s"], gates.mismatch_deg_s, "deg/s"),
         Check("cage: touched too soon by", max(0.0, early), 0.0, "s"),
+        Check("cage: hooks not behind the target", float(f.unhooked_at_end), 0.0, ""),
         Check("arms: peak load", f.peak_load_n, gates.peak_load_n, "N"),
         Check("free: momentum against the tide", f.books.linear, MOMENTUM_TOL * exchanged, "N s"),
         Check("free: angular momentum against the tide", f.books.angular,
