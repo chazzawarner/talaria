@@ -479,6 +479,8 @@ within 15%; the sum leaves out the swing of the arms. The tumble matches Euler's
 0.5 ms for the books to close, and one held at 4°/s needs 1 ms. The scenario's 2 ms is enough at 3°/s.
 
 **Planted bugs caught:** about 40 in all, four of them in the new C++. Each recorded signal was set to zero in turn.
+A review planted 23 more. Five got past, and each now has a test: a hook's load 30% too small, a hook beside the target counted as
+behind it, the speed and the turning left between the two never read, and an order to turn that forgot the orbit.
 
 **The everyday tests** take 41.9 s, and 37.2 s without the new ones, on one Mac.
 
