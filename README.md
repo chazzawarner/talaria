@@ -73,3 +73,9 @@ vehicle file names a guidance package.
 [Verification](docs/verification.md) · [Design review](docs/design-review.md) · [Mathematics](docs/math/pdg.md) ·
 [Decisions](docs/decision-log.md) · [Plan](docs/plan.md) · [Results](docs/test-results.md) ·
 [Open questions](docs/open-questions.md) · [Original handoff](docs/handoff/README.md)
+
+## Licence
+
+[MIT](LICENSE). The code in `packages/basilisk/vendor/` is not ours and keeps its own licences:
+[ISC](packages/basilisk/vendor/basilisk/LICENSE) for Basilisk and mostly
+[MPL 2.0](packages/basilisk/vendor/eigen/COPYING.README) for Eigen.

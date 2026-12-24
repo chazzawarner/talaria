@@ -1,6 +1,7 @@
 [project]
 name = "talaria-scvx"
 version = "0.1.0"
+license = "MIT"
 description = "Minimum-time landing with attitude, by successive convexification. Standalone."
 requires-python = ">=3.13"
 dependencies = ["talaria-contracts", "numpy>=2", "cvxpy==1.10.0", "clarabel==0.11.1"]

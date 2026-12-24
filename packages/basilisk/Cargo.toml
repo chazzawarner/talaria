@@ -1,6 +1,7 @@
 [package]
 name = "talaria-basilisk"
 version = "0.1.0"
+license = "MIT AND ISC AND MPL-2.0"
 edition = "2024"
 publish = false
 description = "Basilisk's spacecraft and contact dynamics, linked directly, without Python."

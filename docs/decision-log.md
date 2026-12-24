@@ -42,6 +42,7 @@ Smaller decisions, all 2026-12-23:
 | Tipping is judged on the worst lean from square to the ground | One lander rolled down its slope and ended upright |
 | Work done by the engine is taken out of the energy check | Otherwise the check could only start once thrust had died away, after the impact it is about |
 | Docking craft and the attitude lander record the size they are drawn at, with no default | A viewer had to guess. Neither source gives a size, so each is the even cylinder that has about the recorded mass and inertia |
+| Talaria is under the MIT licence (2026-12-24) | A library should be easy to build on. The vendored Basilisk (ISC) and Eigen (mostly MPL 2.0) allow it and keep their own licences |
 | A latch grips the two craft as they lie | Pulling them into line at once would be a jolt no mechanism gives. MuJoCo's weld can do it without a recompile |
 | How two craft met is read one step before contact | The first step of contact has already slowed them |
 | `contracts` is several files, one per subject | Attitude guidance needed its own problem and trajectory types; imports are unchanged |

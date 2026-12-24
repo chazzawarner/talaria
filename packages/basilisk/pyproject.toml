@@ -1,6 +1,7 @@
 [project]
 name = "talaria-basilisk"
 version = "0.1.0"
+license = "MIT AND ISC AND MPL-2.0"
 description = "Basilisk's spacecraft dynamics as a Talaria simulation backend."
 requires-python = ">=3.13"
 dependencies = ["talaria-contracts", "numpy>=2", "mujoco==3.17.0"]
