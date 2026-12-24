@@ -18,6 +18,12 @@ On GitHub one test still took 130 s of about 235 s: Ipopt, our outside check on 
 needed 677 iterations there against 64 on a Mac, for the same flight time to 1e-10 s. With 5 integration
 steps in place of 10 it needs 68 on both, and the time moves by 1e-7 s against a tolerance of 2e-3 s.
 
+**Shorter CI, 2026-12-24.** The app's checks and its browser tests ran one after another in one job of 5 min
+14 s. They now run in three jobs side by side, and compiled C++ is kept between runs. The slowest job of
+any took 1 min 51 s with the cache and 3 min 39 s without, with every test still run. Half of Chromium's
+time is one test, the Moon drawn without a graphics card. A smaller window did not help, nor did plainer
+shadows, so it is left alone.
+
 **Planted bugs.** 27 deliberate bugs, one at a time, across the plant, tracker, checks, run logic and
 schemas. A suite of 92 tests, covering about 94% of the code, caught 16. It now catches all 27. The
 bugs were chosen by hand, so this shows those gaps are closed, not that none remain.
