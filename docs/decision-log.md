@@ -8,7 +8,7 @@ Records: [1 Python first](adr/0001-python-first.md) · [2 Contracts](adr/0002-co
 [8 Workstation frontend](adr/0008-workstation-frontend.md) ·
 [9 Rust host, Basilisk worker](adr/0009-rust-host-basilisk-worker.md) ·
 [10 Library first](adr/0010-library-first.md) ·
-[11 What Basilisk does](adr/0011-basilisk-boundary.md) (proposed)
+[11 What Basilisk does](adr/0011-basilisk-boundary.md)
 
 Superseded: 1 by 9, 6 by 8, 9 by 10. ADR 8 is narrowed by 10 to showing recorded runs.
 
