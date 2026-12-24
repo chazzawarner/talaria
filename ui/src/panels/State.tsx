@@ -1,0 +1,57 @@
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
+import { reading } from '../format'
+import type { RunRecord } from '../record'
+import { valueAt, type Signal } from '../signals'
+import { hover } from '../store'
+
+const shown = (s: Signal, part: number, k: number) => {
+  const v = valueAt(s, part, k)
+  return v === undefined ? 'Ended' : s.unit === 'yes = 1' ? (v ? 'Yes' : 'No') : reading(v)
+}
+
+/** What a panel's tooltip shows. It belongs to one run and one arrangement of the panel: when either
+ *  changes under a pointer that stays still, what it described is no longer there. */
+export function useTip<T extends object>(record: RunRecord, panel: RefObject<HTMLElement | null>) {
+  const [tip, setTip] = useState<{ record: RunRecord; of: T }>()
+  useEffect(() => {
+    if (!panel.current) return
+    const ro = new ResizeObserver(() => { hover(undefined); setTip(undefined) })
+    ro.observe(panel.current)
+    return () => ro.disconnect()
+  }, [panel, record])
+  return [tip?.record === record ? tip.of : undefined, (of?: T) => setTip(of && { record, of })] as const
+}
+
+/** What the given signals read at one row, beside the pointer. */
+export function State({ all, time, k, x, y }: { all: Signal[]; time: number[]; k: number; x: number; y: number }) {
+  const card = useRef<HTMLDivElement>(null)
+  // Beside the pointer on whichever side has room, and never past the panel's edge.
+  useLayoutEffect(() => {
+    const el = card.current!
+    const panel = el.offsetParent
+    if (!panel) return // Another tab has just covered this panel.
+    const right = x + 18
+    const left = right + el.offsetWidth + 8 <= panel.clientWidth ? right : x - 18 - el.offsetWidth
+    el.style.left = `${Math.max(8, left)}px`
+    el.style.top = `${Math.max(8, Math.min(y + 14, panel.clientHeight - el.offsetHeight - 8))}px`
+  })
+  const parts = Math.max(...all.map((s) => s.parts.length))
+  const names = all.find((s) => s.parts.length === parts)!.parts
+  return (
+    <div className="state" role="status" aria-label="State" ref={card}>
+      <strong className="num">{time[k]!.toFixed(2)} s</strong>
+      <table>
+        {parts > 1 && <thead><tr><th />{names.map((n, i) => <th key={n}><i className="key" style={{ background: `var(--axis-${(i % 3) + 1})` }} />{n}</th>)}<th /></tr></thead>}
+        <tbody>
+          {all.map((s) => (
+            <tr key={s.key}>
+              <th>{s.label}</th>
+              {s.parts.length === parts ? s.parts.map((p, i) => <td className="num" key={p}>{shown(s, i, k)}</td>) : <td className="num" colSpan={parts}>{shown(s, 0, k)}</td>}
+              <td className="dim">{s.unit !== 'yes = 1' && s.unit}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}

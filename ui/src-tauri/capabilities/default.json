@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "The interface may call this app's own commands and move its window.",
+  "windows": ["main"],
+  "permissions": ["core:default", "core:window:allow-start-dragging"]
+}
