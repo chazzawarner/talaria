@@ -21,7 +21,7 @@ from talaria_contracts import NS_PER_S, TARGET_START_INERTIAL, RigidNavigation, 
 
 from ..config import Finite, NonNegative, Positive, Vec3
 from ..control import ideal_rigid_navigation
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Problem, Record, ScenarioBase, Symbol
 from ..verification import Check
 
 Vector = NDArray[np.float64]
@@ -559,4 +559,31 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("docking", Scenario, execute, plot)
+ABOUT = About(
+    goal="Fly a free craft down another's docking axis and touch it gently and straight "
+    "enough for a ring to latch and hold them together.",
+    equations=(
+        ("Ring", r"F = -k\,s - c\,\dot s"),
+        (
+            "Captured if, at contact",
+            r"v_{\min} \le v_x \le v_{\max}, \quad \lVert r_{yz} \rVert \le r_{\max}, \quad "
+            r"\text{and turned, turning and sliding little}",
+        ),
+        ("Conserved", r"\sum m v, \quad \sum \left(r \times m v + J\omega\right)"),
+    ),
+    symbols=(
+        Symbol("k", "Ring stiffness", "scenario.mechanism.stiffness_n_m"),
+        Symbol("c", "Ring damping", "scenario.mechanism.damping_n_s_m"),
+        Symbol(r"v_{\min}, v_{\max}", "Closing speed", "scenario.capture_limits.closing_m_s"),
+        Symbol(r"r_{\max}", "Most sideways offset", "scenario.capture_limits.lateral_m"),
+        Symbol("v_x", "Closing speed aimed for", "scenario.control.contact_speed_m_s"),
+    ),
+    evidence=(
+        "Linear and angular momentum, conserved through contact and latching",
+        "Impacts worked out by hand",
+        "The same flight at half the time step",
+    ),
+    craft=("chaser", "target", "mechanism"),
+)
+
+PROBLEM = Problem("docking", Scenario, execute, plot, ABOUT)

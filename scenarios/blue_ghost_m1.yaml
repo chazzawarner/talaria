@@ -42,6 +42,27 @@ lander:
     travel_m: 0.11 # what shows between pad and strut
     piston_mass_kg: 1.5
     pad_mass_kg: 2.0
+sources: # docs/blue-ghost.md says more
+  place.latitude_deg: "published: NASA Lunar Reconnaissance Orbiter Camera"
+  place.longitude_deg: "published: NASA Lunar Reconnaissance Orbiter Camera"
+  place.radius_m: "measured: from orbiter heights"
+  ground.rises_east: "measured: plane fitted to 15 m of orbiter heights"
+  ground.rises_north: "measured: plane fitted to 15 m of orbiter heights"
+  lander.dry_mass_kg: "published: Firefly"
+  lander.inertia_kg_m2: chosen
+  lander.centre_of_mass_height_m: chosen
+  lander.main.thrust_n: "published: Firefly"
+  lander.main.isp_s: chosen
+  lander.rcs.thrust_n: "published: Firefly"
+  lander.rcs.isp_s: chosen
+  lander.rcs.window_ms: "published: pulses at 4 Hz, as filmed"
+  lander.rcs.positions_m: "measured: scaled from Firefly's drawings"
+  lander.legs.pad_offset_m: "measured: scaled from Firefly's drawings"
+  lander.legs.crush_force_n: chosen
+  lander.legs.travel_m: "measured: what shows between pad and strut"
+  initial.altitude_m: "published: Firefly"
+  initial.speed_m_s: "published: Firefly"
+  initial.mass_kg: chosen
 initial: {downrange_m: 505000, altitude_m: 20000, speed_m_s: 1695, mass_kg: 1060}
 flight:
   phases:

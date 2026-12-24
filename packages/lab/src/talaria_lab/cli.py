@@ -9,7 +9,7 @@ import numpy as np
 import yaml
 from pydantic import ValidationError
 
-from . import campaign, formal
+from . import campaign, describe, formal
 from .config import Scenario, Vehicle, load, load_yaml
 from .experiment import Run, artefact, execute, guidance_names, make_guidance, save
 from .export import export
@@ -117,6 +117,12 @@ def _campaign(args: argparse.Namespace) -> int:
     return 0 if document["enough"] else 1
 
 
+def _describe(args: argparse.Namespace) -> int:
+    described = describe.describe(describe.read(args.target))
+    print(json.dumps(described) if args.json else describe.markdown(described), end="")
+    return 0
+
+
 def _verify(args: argparse.Namespace) -> int:
     if args.setup:
         formal.setup()
@@ -221,6 +227,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--jobs", type=int, help="how many at once; half the processors by default")
     p.add_argument("--out", type=Path, default=Path("runs"))
     p.set_defaults(handler=_campaign)
+
+    p = commands.add_parser("describe", help="say what a scenario asks, and of what craft")
+    p.add_argument("target", type=Path, help="a scenario file or a recorded run")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(handler=_describe)
 
     p = commands.add_parser("verify", help="gather evidence on a scenario or a recorded run")
     p.add_argument("target", type=Path, nargs="?")

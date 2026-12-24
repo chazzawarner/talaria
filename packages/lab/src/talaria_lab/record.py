@@ -12,14 +12,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
+from .sources import Sourced, unsourced
 from .verification import Check
 
 RECORD_SCHEMA = "talaria.record/1"
 
 
-class ScenarioBase(BaseModel):
+class ScenarioBase(Sourced):
     """One file describes the whole experiment."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -66,8 +67,27 @@ class Record:
 
     @property
     def directory_name(self) -> str:
-        inputs = json.dumps(self.document["scenario"], sort_keys=True)
+        inputs = json.dumps(unsourced(self.document["scenario"]), sort_keys=True)
         return f"{self.scenario.name}-{hashlib.sha256(inputs.encode()).hexdigest()[:8]}"
+
+
+@dataclass(frozen=True)
+class Symbol:
+    latex: str
+    meaning: str
+    path: str  # to its value, such as scenario.initial.position_m
+
+
+@dataclass(frozen=True)
+class About:
+    """What a problem says of itself to people. Equations are LaTeX."""
+
+    goal: str
+    equations: tuple[tuple[str, str], ...] = ()
+    symbols: tuple[Symbol, ...] = ()
+    evidence: tuple[str, ...] = ()  # what its answers are compared with
+    craft: tuple[str, ...] = ()  # the parts of the scenario that describe one
+    sums: Callable[[dict[str, Any]], dict[str, float]] | None = None  # units in the names
 
 
 @dataclass(frozen=True)
@@ -78,6 +98,7 @@ class Problem:
     scenario: type[ScenarioBase]
     execute: Callable[[Any], Record]
     plot: Callable[[Record, Path], None]
+    about: About | None = None
 
     @property
     def schema(self) -> str:

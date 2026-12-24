@@ -29,7 +29,7 @@ from talaria_contracts import (
 from .. import plugins
 from ..config import Positive, Vec3
 from ..control import ideal_relative_navigation
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Problem, Record, ScenarioBase, Symbol
 from ..verification import LENGTH_TOL_M, Check
 
 Array = NDArray[np.float64]
@@ -405,4 +405,26 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("rendezvous", Scenario, execute, plot)
+ABOUT = About(
+    goal="Bring one craft to another in circular orbit with a few burns, on the least change of "
+    "velocity, in a given time.",
+    equations=(
+        ("Least fuel", r"\min \sum_k \lVert \Delta v_k \rVert_1"),
+        (
+            "Motion beside the target, as planned",
+            r"\ddot x = 2n\dot z, \quad \ddot y = -n^2 y, \quad \ddot z = 3n^2 z - 2n\dot x",
+        ),
+        ("Motion, as flown", r"\ddot r = -\frac{\mu\, r}{\lVert r \rVert^3}"),
+        ("Mean motion", r"n = \sqrt{\mu / a^3}"),
+    ),
+    symbols=(
+        Symbol(r"\mu", "The planet's pull", "scenario.orbit.mu_m3_s2"),
+        Symbol("a", "Radius of the orbit", "scenario.orbit.radius_m"),
+        Symbol("x, y, z", "Start, from the target", "scenario.initial.position_m"),
+        Symbol(r"\dot x, \dot y, \dot z", "Starting velocity", "scenario.initial.velocity_m_s"),
+        Symbol("t_f", "Orbits allowed", "scenario.duration_orbits"),
+    ),
+    evidence=("Carter 1991: the published fuel of two cases",),
+)
+
+PROBLEM = Problem("rendezvous", Scenario, execute, plot, ABOUT)

@@ -31,7 +31,7 @@ from talaria_contracts import (
 from .. import plugins
 from ..config import Gravity, Positive, Vec3
 from ..control import ideal_rigid_navigation
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Problem, Record, ScenarioBase, Symbol
 from ..verification import LENGTH_TOL_M, MASS_TOL_KG, THRUST_TOL_FRACTION, TILT_TOL_DEG, Check
 
 Array = NDArray[np.float64]
@@ -510,4 +510,65 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("attitude_landing", Scenario, execute, plot)
+def _sums(d: dict[str, Any]) -> dict[str, float]:
+    lander, engine = d["scenario"]["lander"], d["scenario"]["lander"]["engine"]
+    dry, wet = lander["dry_mass_kg"], lander["dry_mass_kg"] + lander["propellant_kg"]
+    weight = wet * math.hypot(*d["scenario"]["guidance"]["gravity_m_s2"])
+    return dict(
+        starting_mass_kg=wet,
+        delta_v_m_s=engine["isp_s"] * STANDARD_GRAVITY_M_S2 * math.log(wet / dry),
+        most_thrust_over_starting_weight=engine["max_thrust_n"] / weight,
+        least_thrust_over_starting_weight=engine["min_thrust_n"] / weight,
+    )
+
+
+ABOUT = About(
+    goal="Land in the least time with a lander that must turn to steer: its engine swivels a "
+    "little, and pushes from below the centre of mass.",
+    equations=(
+        ("Least time", r"\min_{T(t)}\; t_f"),
+        (
+            "Motion",
+            r"\dot r = v, \quad \dot v = g + \frac{R(q)\, T}{m}, \quad "
+            r"\dot m = -\frac{\lVert T \rVert}{I_{sp}\, g_0}",
+        ),
+        (
+            "Turning",
+            r"\dot q = \tfrac{1}{2}\, q \otimes (0, \omega), \quad "
+            r"J\dot\omega = \ell \times T - \omega \times J\omega",
+        ),
+        (
+            "Engine",
+            r"T_{\min} \le \lVert T \rVert \le T_{\max}, \quad "
+            r"\lVert T \rVert \cos\delta_{\max} \le T_z",
+        ),
+        (
+            "Path",
+            r"\lVert r_{xy} \rVert \le r_z \tan\theta, \quad \text{tilt} \le \phi, \quad "
+            r"\lVert \omega \rVert \le \omega_{\max}",
+        ),
+    ),
+    symbols=(
+        Symbol("r(0)", "Start", "scenario.initial.position_m"),
+        Symbol("v(0)", "Starting velocity", "scenario.initial.velocity_m_s"),
+        Symbol("g", "Gravity, as guidance believes", "scenario.guidance.gravity_m_s2"),
+        Symbol("J", "Inertia", "scenario.lander.inertia_kg_m2"),
+        Symbol(r"\ell", "Engine below centre of mass", "scenario.lander.engine.below_centre_m"),
+        Symbol(r"T_{\min}", "Least thrust", "scenario.lander.engine.min_thrust_n"),
+        Symbol(r"T_{\max}", "Most thrust", "scenario.lander.engine.max_thrust_n"),
+        Symbol(r"\delta_{\max}", "Most swivel", "scenario.lander.engine.max_gimbal_deg"),
+        Symbol(
+            r"\theta", "Glide slope, from vertical", "scenario.limits.glide_slope_half_angle_deg"
+        ),
+        Symbol(r"\phi", "Most tilt", "scenario.limits.max_tilt_deg"),
+        Symbol(r"\omega_{\max}", "Fastest turn", "scenario.limits.max_rate_deg_s"),
+    ),
+    evidence=(
+        "Szmuk and Açıkmeşe 2018 (arXiv:1802.03827): the same time from ten starting guesses",
+        "The plan flown open loop in Basilisk",
+    ),
+    craft=("lander",),
+    sums=_sums,
+)
+
+PROBLEM = Problem("attitude_landing", Scenario, execute, plot, ABOUT)

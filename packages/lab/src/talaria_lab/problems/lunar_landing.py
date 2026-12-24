@@ -23,7 +23,7 @@ from ..config import Positive
 from ..control import ideal_rigid_navigation
 from ..lunar_flight import LANDING, SHUT_DOWN, Computer, Engine, Flight, Orders, Pulsed
 from ..moon import Site
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Problem, Record, ScenarioBase, Symbol
 from ..verification import Check
 
 LEGS = 4
@@ -706,4 +706,51 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("lunar_landing", Scenario, execute, plot)
+def _sums(d: dict[str, Any]) -> dict[str, float]:
+    s = d["scenario"]
+    lander, pull = s["lander"], s["place"]["mu_m3_s2"] / s["place"]["radius_m"] ** 2
+    wet, rcs = s["initial"]["mass_kg"], lander["rcs"]
+    return dict(
+        surface_gravity_m_s2=pull,
+        starting_propellant_kg=wet - lander["dry_mass_kg"],
+        main_thrust_over_starting_weight=lander["main"]["thrust_n"] / (wet * pull),
+        thrusters_over_dry_weight=len(rcs["positions_m"])
+        * rcs["thrust_n"]
+        / (lander["dry_mass_kg"] * pull),
+    )
+
+
+ABOUT = About(
+    goal="Take a lander from orbital speed to standing on the Moon, as Blue Ghost did on 2 March "
+    "2025: brake, pitch over, move away from hazards, and set down on legs that crush.",
+    equations=(
+        (
+            "Guidance, for each phase",
+            r"\min \int_0^{t_{go}} \left(\Gamma + \tfrac{1}{2}\lVert a - g \rVert^2\right) dt",
+        ),
+        (
+            "Its answer, at every pulse",
+            r"a = \frac{6\,(r_f - r)}{t_{go}^2} - \frac{4v + 2v_f}{t_{go}}",
+        ),
+        ("Motion", r"\ddot r = -\frac{\mu\, r}{\lVert r \rVert^3} + \frac{T}{m}"),
+        ("Each engine", r"T_i \in \{0,\, T_{\text{main}}\} \text{ or } \{0,\, T_{\text{small}}\}"),
+        ("Each leg", r"F = F_{\text{crush}} \text{ while it shortens, and it stays short}"),
+    ),
+    symbols=(
+        Symbol(r"\mu", "The Moon's pull", "scenario.place.mu_m3_s2"),
+        Symbol("r(0)", "Starting height", "scenario.initial.altitude_m"),
+        Symbol("v(0)", "Starting speed", "scenario.initial.speed_m_s"),
+        Symbol("m(0)", "Starting mass", "scenario.initial.mass_kg"),
+        Symbol(r"T_{\text{main}}", "Main engine", "scenario.lander.main.thrust_n"),
+        Symbol(r"T_{\text{small}}", "Each thruster", "scenario.lander.rcs.thrust_n"),
+        Symbol(r"F_{\text{crush}}", "Crush force", "scenario.lander.legs.crush_force_n"),
+    ),
+    evidence=(
+        "The real lander's altimeter over its last 49 m, from NASA's cameras",
+        "Firefly's published times and heights",
+    ),
+    craft=("lander",),
+    sums=_sums,
+)
+
+PROBLEM = Problem("lunar_landing", Scenario, execute, plot, ABOUT)

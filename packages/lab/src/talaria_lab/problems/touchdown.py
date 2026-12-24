@@ -19,7 +19,7 @@ from talaria_contracts import MARS_LOCAL_ENU, NS_PER_S, RigidNavigation, RigidTr
 
 from ..config import Finite, Gravity, NonNegative, Positive, Vec3
 from ..control import ideal_rigid_navigation
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Problem, Record, ScenarioBase, Symbol
 from ..verification import Check
 
 LEGS = 4
@@ -442,4 +442,33 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("touchdown", Scenario, execute, plot)
+ABOUT = About(
+    goal="Bring a rigid lander down the last metres on four sprung legs. The engine stops when a "
+    "foot touches. Does it come to rest upright, within the travel of its legs?",
+    equations=(
+        ("Descent", r"T = m\left(g + k_v\,(-v_d - v_z)\right)"),
+        ("Engine", r"\dot T_{\text{real}} = \frac{T - T_{\text{real}}}{\tau}"),
+        ("Each leg", r"F = -k\,s - c\,\dot s, \quad 0 \le s \le s_{\max}"),
+        ("A rigid one would tip if", r"\tan\beta > \frac{\text{reach of its lower feet}}{h}"),
+    ),
+    symbols=(
+        Symbol("m", "Mass", "scenario.lander.mass_kg"),
+        Symbol("v_d", "Descent speed", "scenario.control.descent_speed_m_s"),
+        Symbol("k_v", "Speed gain", "scenario.control.speed_gain_per_s"),
+        Symbol(r"\tau", "Engine lag", "scenario.lander.engine_lag_s"),
+        Symbol("k", "Leg stiffness", "scenario.lander.legs.stiffness_n_m"),
+        Symbol("c", "Leg damping", "scenario.lander.legs.damping_n_s_m"),
+        Symbol(r"s_{\max}", "Leg travel", "scenario.lander.legs.travel_m"),
+        Symbol("h", "Centre of mass above soles", "scenario.lander.centre_of_mass_height_m"),
+        Symbol(r"\beta", "Slope of the ground", "scenario.ground.slope_deg"),
+    ),
+    evidence=(
+        "At rest, the ground pushes back with exactly the lander's weight",
+        "The ground never adds energy",
+        "The slope and speed at which a rigid lander tips, worked out by hand",
+        "The same flight at half the time step",
+    ),
+    craft=("lander",),
+)
+
+PROBLEM = Problem("touchdown", Scenario, execute, plot, ABOUT)

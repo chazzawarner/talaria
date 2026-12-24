@@ -18,6 +18,8 @@ from talaria_contracts import (
     TruthState,
 )
 
+from .sources import Sourced, absent
+
 Positive = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 NonNegative = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 Finite = Annotated[float, Field(allow_inf_nan=False)]
@@ -59,7 +61,7 @@ class Visual(_Model):
     body_height_m: Positive = 2.0
 
 
-class Vehicle(_Model):
+class Vehicle(_Model, Sourced):
     schema_: Literal["talaria.vehicle/1"] = Field(alias="schema")
     id: str
     fidelity: Literal["point_mass"]
@@ -158,11 +160,7 @@ class FinalDescent(_Model):
     speed_m_s: Positive
 
 
-def _absent(value: object) -> bool:
-    return value is None
-
-
-class Scenario(_Model):
+class Scenario(_Model, Sourced):
     schema_: Literal["talaria.scenario/1"] = Field(alias="schema")
     name: str = Field(pattern=r"^[a-z0-9_]+$")
     description: str = ""
@@ -177,9 +175,9 @@ class Scenario(_Model):
     truth: Truth
     gates: Gates = Gates()
     # Each is left out of records that do not use it.
-    navigation: Navigation | None = Field(default=None, exclude_if=_absent)
-    replanning: Replanning | None = Field(default=None, exclude_if=_absent)
-    final_descent: FinalDescent | None = Field(default=None, exclude_if=_absent)
+    navigation: Navigation | None = Field(default=None, exclude_if=absent)
+    replanning: Replanning | None = Field(default=None, exclude_if=absent)
+    final_descent: FinalDescent | None = Field(default=None, exclude_if=absent)
 
     @model_validator(mode="after")
     def _answered_in_ticks(self) -> Self:

@@ -32,6 +32,7 @@ from .control import Navigator, Tracker, ideal_navigation
 from .executive import Executive
 from .plant import PointMassPlant
 from .record import Record
+from .sources import unsourced
 from .verification import (
     Check,
     constraint_checks,
@@ -401,7 +402,9 @@ def save(run: Run | Record, root: Path) -> Path:
         document, out = run.document, root / run.directory_name
     else:
         document = artefact(run)
-        inputs = json.dumps([document["scenario"], document["vehicle"]], sort_keys=True)
+        inputs = json.dumps(
+            [unsourced(document["scenario"]), unsourced(document["vehicle"])], sort_keys=True
+        )
         key = hashlib.sha256(inputs.encode()).hexdigest()[:8]
         out = root / f"{run.scenario.name}-{run.scenario.guidance.algorithm}-{key}"
     out.mkdir(parents=True, exist_ok=True)
