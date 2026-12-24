@@ -129,13 +129,16 @@ def turn_between(one: Vector, other: Vector) -> Vector:
 def foresee(turn: Vector, spin: Vector, inertia: Vector, span_s: float) -> tuple[Vector, Vector]:
     """How a body that nothing pushes is turned, and turns, after a time."""
     steps = max(1, math.ceil(span_s / PLAN_STEP_S))
-    dt = span_s / steps
+    dt, back = span_s / steps, np.linalg.inv(inertia)
+
+    def slope(w: Vector) -> Vector:
+        return np.asarray(back @ -cross(w, inertia @ w))
+
     for _ in range(steps):
-        a = gathers(spin, inertia)
-        middle = spin + dt / 2 * a
-        b = gathers(middle, inertia)
-        c = gathers(spin + dt / 2 * b, inertia)
-        d = gathers(spin + dt * c, inertia)
+        a = slope(spin)
+        b = slope(spin + dt / 2 * a)
+        c = slope(spin + dt / 2 * b)
+        d = slope(spin + dt * c)
         end = spin + dt / 6 * (a + 2 * b + 2 * c + d)
         halfway = (spin + end) / 2 + dt / 8 * (a - d)
         # Magnus: the mean rate, and what the change in its direction adds.

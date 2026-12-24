@@ -67,5 +67,5 @@ flight:
   bandwidth_rad_s: 0.25
   attitude_bandwidth_rad_s: 0.4
 closing: {enclosing_s: 3, gripping_s: 4, settle_s: 4}
-stop: {rest_s: 1, slowing_deg_s2: 0.2, bandwidth_rad_s: 0.2, steady_s: 26}
+stop: {rest_s: 1, slowing_deg_s2: 0.35, bandwidth_rad_s: 0.3, steady_s: 16}
 truth: {give_up_s: 110, step_ms: 10, contact_step_us: 2500}
