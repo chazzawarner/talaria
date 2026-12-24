@@ -70,6 +70,10 @@ class PointMassPlant:
         magnitude = float(np.linalg.norm(command))
         if magnitude == 0 or mass <= self._vehicle.dry_mass_kg:
             return np.zeros(3)
+        if magnitude < 1e-100:  # its squares have run out of digits
+            command = command / np.abs(command).max()
+            magnitude = float(np.linalg.norm(command))
+            return np.asarray(command / magnitude * self._vehicle.engine.min_thrust_n)
         engine = self._vehicle.engine
         allowed = float(np.clip(magnitude, engine.min_thrust_n, engine.max_thrust_n))
         return command / magnitude * allowed
