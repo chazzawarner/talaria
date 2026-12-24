@@ -75,6 +75,23 @@ impl Craft {
             Gravity::Uniform(g) => (g, 0.0),
             Gravity::Planet(mu) => ([0.0; 3], mu),
         };
+        let positive = |x: f64| x.is_finite() && x > 0.0;
+        let values = [
+            start.position_m,
+            start.velocity_m_s,
+            start.sigma,
+            start.omega_rad_s,
+            g,
+        ];
+        let physical = values.as_flattened().iter().all(|x| x.is_finite())
+            && positive(dry_mass_kg)
+            && start.mass_kg.is_finite()
+            && start.mass_kg >= dry_mass_kg
+            && (positive(mu) || (mu == 0.0 && g != [0.0; 3]))
+            && (0..3).all(|i| positive(inertia_kg_m2[i][i]));
+        if !physical {
+            return Err(Error::Invalid("the craft or its state is not physical"));
+        }
         let _guard = LIFECYCLE.lock().unwrap_or_else(|e| e.into_inner());
         // SAFETY: each array holds the doubles the shim reads, only during the call.
         let raw = unsafe {

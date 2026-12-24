@@ -22,6 +22,29 @@ class Lander:
         self, force_n: Sequence[float], until_ns: int
     ) -> tuple[int, list[float], list[float], float, list[float], bool, str]: ...
 
+class Craft:
+    def __init__(
+        self,
+        *,
+        dry_mass_kg: float,
+        inertia_kg_m2: Sequence[float],
+        gravity_m_s2: Sequence[float] | None,
+        planet_mu_m3_s2: float | None,
+        time_ns: int,
+        position_m: Sequence[float],
+        velocity_m_s: Sequence[float],
+        mass_kg: float,
+        sigma: Sequence[float],
+        omega_rad_s: Sequence[float],
+    ) -> None: ...
+    def step(
+        self,
+        force_body_n: Sequence[float],
+        torque_body_n_m: Sequence[float],
+        flow_kg_s: float,
+        until_ns: int,
+    ) -> tuple[int, list[float], list[float], float, list[float], list[float]]: ...
+
 class Body:
     position_m: list[float]
     quaternion: list[float]

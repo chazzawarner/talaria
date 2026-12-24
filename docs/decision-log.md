@@ -43,6 +43,13 @@ Smaller decisions, all 2026-12-23:
 | Work done by the engine is taken out of the energy check | Otherwise the check could only start once thrust had died away, after the impact it is about |
 | A latch grips the two craft as they lie | Pulling them into line at once would be a jolt no mechanism gives. MuJoCo's weld can do it without a recompile |
 | How two craft met is read one step before contact | The first step of contact has already slowed them |
+| `contracts` is several files, one per subject | Attitude guidance needed its own problem and trajectory types; imports are unchanged |
+| Attitude guidance has its own entry-point group | It answers a different question from point-mass guidance; one protocol for both would be mostly optional fields |
+| Successive passes are held closer together when two settle nothing | Not in the paper. Without it some starts alternate between two answers for ever. It moves the path taken, not the test for being finished |
+| Attitude plans keep 2% inside every limit | The limits are imposed at nodes only. Without it the turn-rate limit is passed between them and the plan is refused |
+| Szmuk's minimum thrust is 1.0, not the 0.30 of the paper's table | Its own figure plots 1.0 |
+| Szmuk's mass-flow constant is 0.05 and its second case starts at speed 4, to the north-west | Neither is printed. Inferred from the flight times and peaks the figures show |
+| Landing with attitude is flown open loop | Any miss is then the plan's or the model's |
 | MuJoCo's solver runs to 1e-14, not its default 1e-8 | At the default, an uncaught bounce changed angular momentum by 2 parts in a million |
 
 ## Mistakes worth remembering

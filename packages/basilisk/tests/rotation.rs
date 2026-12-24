@@ -106,3 +106,17 @@ fn a_circular_orbit_closes() {
     close(end.position_m, start.position_m, 1e-3);
     close(end.velocity_m_s, start.velocity_m_s, 1e-6);
 }
+
+#[test]
+fn nonsense_is_refused() {
+    let down = Gravity::Uniform([0.0, 0.0, -3.0]);
+    assert!(Craft::new(1300.0, INERTIA, down, STILL).is_err()); // heavier dry than wet
+    assert!(Craft::new(1000.0, [[0.0; 3]; 3], down, STILL).is_err());
+    assert!(Craft::new(1000.0, INERTIA, Gravity::Uniform([0.0; 3]), STILL).is_err());
+    assert!(Craft::new(1000.0, INERTIA, Gravity::Planet(-1.0), STILL).is_err());
+    let lost = CraftState {
+        position_m: [f64::NAN, 0.0, 0.0],
+        ..STILL
+    };
+    assert!(Craft::new(1000.0, INERTIA, down, lost).is_err());
+}

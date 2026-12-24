@@ -37,3 +37,11 @@
 16. Uniform gravity is set on MuJoCo's compiled model before every step, since a recompile discards
     it. Basilisk's own gravity module is the supported way; worth moving to if bodies ever need
     different gravity.
+
+**Landing with attitude**
+
+17. Nothing corrects the flight: there is no attitude tracker, so an engine 3% weak would miss. What
+    should track a plan whose thrust and attitude are both at their limits?
+18. The method takes two to five times the passes the paper reports. The paper marks its trust-region
+    weight as changing from pass to pass, but prints one value. Is that the difference?
+19. The 2% margin was chosen, not derived. It would be better to impose the limits between nodes.

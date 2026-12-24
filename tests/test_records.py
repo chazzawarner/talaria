@@ -13,7 +13,11 @@ from talaria_lab.problems import PROBLEMS, solve
 from talaria_lab.record import Record, ScenarioBase
 from talaria_lab.verification import Check
 
-SCENARIOS = {"touchdown": "mars_touchdown", "docking": "docking"}
+SCENARIOS = {
+    "touchdown": "mars_touchdown",
+    "docking": "docking",
+    "attitude_landing": "szmuk2018_in_plane",
+}
 
 
 def test_every_problem_has_a_scenario_here():
@@ -39,13 +43,17 @@ def test_run_replay_tamper_and_export(name, tmp_path, capsys):
     rows = list(csv.DictReader(io.StringIO(files["telemetry.csv"].decode())))
     assert len(rows) == len(document["telemetry"]["time_s"])
     assert float(rows[-1]["time_s"]) == document["telemetry"]["time_s"][-1]
+    (summary,) = csv.DictReader(io.StringIO(files["summary.csv"].decode()))
     for name, axes in (("position", "xyz"), ("quaternion", "wxyz")):
         unit = "_m" if name == "position" else ""
         values = document["telemetry"].get(name + unit)
         if values:
             assert [float(rows[5][f"{name}_{a}{unit}"]) for a in axes] == values[5]
+    if document["guidance"]:
+        plan = list(csv.DictReader(io.StringIO(files["plan.csv"].decode())))
+        assert len(plan) == len(document["guidance"]["reference"]["time_s"])
+        assert summary["guidance"] == document["guidance"]["algorithm"]
     assert "all checks passed" in files["report.md"].decode()
-    (summary,) = csv.DictReader(io.StringIO(files["summary.csv"].decode()))
     assert (summary["outcome"], summary["passed"]) == (document["outcome"], "1")
 
     document["telemetry"]["time_s"][3] += 0.01

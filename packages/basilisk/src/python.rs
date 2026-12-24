@@ -3,7 +3,8 @@
 use pyo3::{exceptions::PyValueError, prelude::*};
 
 use crate::{
-    BASILISK_COMMIT, Body, Error, Event, MAX_STEP_NS, PointMass, Scene, State, Totals, Vehicle,
+    BASILISK_COMMIT, Body, Craft, CraftState, Error, Event, Gravity, MAX_STEP_NS, PointMass, Push,
+    Scene, State, Totals, Vehicle,
 };
 
 impl From<Error> for PyErr {
@@ -74,6 +75,73 @@ impl Lander {
     }
 }
 
+type Flown = (u64, [f64; 3], [f64; 3], f64, [f64; 3], [f64; 3]);
+
+#[pyclass(unsendable, name = "Craft")]
+struct PyCraft(Craft);
+
+#[pymethods]
+impl PyCraft {
+    #[new]
+    #[pyo3(signature = (*, dry_mass_kg, inertia_kg_m2, gravity_m_s2, planet_mu_m3_s2, time_ns,
+        position_m, velocity_m_s, mass_kg, sigma, omega_rad_s))]
+    #[allow(clippy::too_many_arguments)] // all named on the Python side
+    fn new(
+        dry_mass_kg: f64,
+        inertia_kg_m2: [f64; 3],
+        gravity_m_s2: Option<[f64; 3]>,
+        planet_mu_m3_s2: Option<f64>,
+        time_ns: u64,
+        position_m: [f64; 3],
+        velocity_m_s: [f64; 3],
+        mass_kg: f64,
+        sigma: [f64; 3],
+        omega_rad_s: [f64; 3],
+    ) -> PyResult<Self> {
+        let gravity = match (gravity_m_s2, planet_mu_m3_s2) {
+            (Some(g), None) => Gravity::Uniform(g),
+            (None, Some(mu)) => Gravity::Planet(mu),
+            _ => return Err(PyValueError::new_err("give uniform gravity or a planet")),
+        };
+        let [x, y, z] = inertia_kg_m2;
+        let inertia = [[x, 0.0, 0.0], [0.0, y, 0.0], [0.0, 0.0, z]];
+        let start = CraftState {
+            time_ns,
+            position_m,
+            velocity_m_s,
+            mass_kg,
+            sigma,
+            omega_rad_s,
+        };
+        Ok(Self(Craft::new(dry_mass_kg, inertia, gravity, start)?))
+    }
+
+    /// One integration step.
+    fn step(
+        &mut self,
+        force_body_n: [f64; 3],
+        torque_body_n_m: [f64; 3],
+        flow_kg_s: f64,
+        until_ns: u64,
+    ) -> PyResult<Flown> {
+        let push = Push {
+            force_body_n,
+            torque_body_n_m,
+            flow_kg_s,
+            ..Push::default()
+        };
+        let s = self.0.step(&push, until_ns)?;
+        Ok((
+            s.time_ns,
+            s.position_m,
+            s.velocity_m_s,
+            s.mass_kg,
+            s.sigma,
+            s.omega_rad_s,
+        ))
+    }
+}
+
 #[pyclass(unsendable, name = "Scene")]
 struct PyScene(Scene);
 
@@ -133,6 +201,7 @@ impl PyScene {
 #[pymodule]
 fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<Lander>()?;
+    m.add_class::<PyCraft>()?;
     m.add_class::<PyScene>()?;
     m.add_class::<Body>()?;
     m.add_class::<Totals>()?;

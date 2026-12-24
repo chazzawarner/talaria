@@ -13,6 +13,7 @@ from talaria_contracts import (
     AdvanceResult,
     CommandRejected,
     PlantEvent,
+    RigidTruth,
     ThrustCommand,
     TruthState,
 )
@@ -33,12 +34,13 @@ from ._native import (  # noqa: E402
     BASILISK_COMMIT,
     MAX_STEP_NS,
     Body,
+    Craft,
     Lander,
     Scene,
     Totals,
 )
 
-__all__ = ["BASILISK_COMMIT", "BasiliskPlant", "Body", "Scene", "Totals"]
+__all__ = ["BASILISK_COMMIT", "BasiliskPlant", "Body", "RigidCraft", "Scene", "Totals"]
 
 
 class BasiliskPlant:
@@ -108,3 +110,58 @@ class BasiliskPlant:
         )
         self._state = TruthState(time_ns, np.array(r), np.array(v), mass, self._state.frame)
         return AdvanceResult(self._state, np.array(applied), saturated, PlantEvent(event))
+
+
+class RigidCraft:
+    """One spacecraft that turns, in uniform gravity or around a planet at the origin.
+
+    Its inertia stays constant as propellant burns. It has no engine of its own: the caller says
+    what pushes it, and how fast propellant leaves.
+    """
+
+    def __init__(
+        self,
+        start: RigidTruth,
+        *,
+        dry_mass_kg: float,
+        inertia_kg_m2: Sequence[float],
+        gravity_m_s2: Sequence[float] | None = None,
+        planet_mu_m3_s2: float | None = None,
+    ):
+        w, *v = start.quaternion.tolist()
+        if w < 0:  # the same attitude, without the singularity at a full turn
+            w, v = -w, [-x for x in v]
+        self.state = start
+        self._craft = Craft(
+            dry_mass_kg=dry_mass_kg,
+            inertia_kg_m2=[float(x) for x in inertia_kg_m2],
+            gravity_m_s2=None if gravity_m_s2 is None else [float(x) for x in gravity_m_s2],
+            planet_mu_m3_s2=planet_mu_m3_s2,
+            time_ns=start.time_ns,
+            position_m=start.position_m.tolist(),
+            velocity_m_s=start.velocity_m_s.tolist(),
+            mass_kg=start.mass_kg,
+            sigma=[x / (1 + w) for x in v],
+            omega_rad_s=start.omega_rad_s.tolist(),
+        )
+
+    def step(
+        self,
+        until_ns: int,
+        force_body_n: Sequence[float] = (0.0, 0.0, 0.0),
+        torque_body_n_m: Sequence[float] = (0.0, 0.0, 0.0),
+        flow_kg_s: float = 0.0,
+    ) -> RigidTruth:
+        """One fourth-order Runge-Kutta step under a steady push."""
+        time_ns, r, v, mass, sigma, omega = self._craft.step(
+            [float(x) for x in force_body_n],
+            [float(x) for x in torque_body_n_m],
+            flow_kg_s,
+            until_ns,
+        )
+        s = np.array(sigma)
+        q = np.array([1 - s @ s, *(2 * s)]) / (1 + s @ s)
+        self.state = RigidTruth(
+            time_ns, np.array(r), np.array(v), q, np.array(omega), mass, self.state.frame
+        )
+        return self.state

@@ -2,7 +2,7 @@
 name = "talaria-workspace"
 version = "0.1.0"
 requires-python = ">=3.13,<3.14"
-dependencies = ["talaria-basilisk", "talaria-contracts", "talaria-gfold", "talaria-lab"]
+dependencies = ["talaria-basilisk", "talaria-contracts", "talaria-gfold", "talaria-lab", "talaria-scvx"]
 
 [tool.uv]
 package = false
@@ -15,6 +15,7 @@ talaria-basilisk = { workspace = true }
 talaria-contracts = { workspace = true }
 talaria-gfold = { workspace = true }
 talaria-lab = { workspace = true }
+talaria-scvx = { workspace = true }
 
 [dependency-groups]
 dev = [

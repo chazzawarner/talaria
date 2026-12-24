@@ -170,6 +170,54 @@ two points make a small torque. It does not shrink with the step. Without the la
 
 Of 27 bugs planted in the Python, the first tests missed 9. Of 4 in the latch, 1. All are now caught.
 
+## Landing with attitude
+
+`talaria-scvx`, after [Szmuk and Açıkmeşe 2018](https://arxiv.org/abs/1802.03827), whose problem is in
+units of its own. Three of its numbers had to be settled first: the table's minimum thrust (0.30)
+contradicts its figure (1.0, used here); the mass-flow constant (0.05) and the second case's starting
+velocity are not printed and were inferred from the figures. **So a matching flight time is partly by
+construction.** The rest of the figures were not used to choose them:
+
+| | Ours | Read from the paper |
+|---|---|---|
+| First case, flight time | 3.191 | 3.19, used to infer the mass flow |
+| Second case, flight time | 3.972 | 3.98, used to infer the speed |
+| Second case, furthest north | 1.56 | about 1.58 |
+| Second case, starting tilt | 85.1° | about 86° |
+
+| Ten starting guesses, flight time 1 to 10 | First case | Second case |
+|---|---|---|
+| Spread of the answers | 0.0004 | none seen |
+| Spread in the paper | 0.01 | 0.01 |
+| Passes needed | 14 to 28 | 17 to 37 |
+| Passes in the paper | 6 | 9 |
+
+The answers agree; the speed does not. We take two to five times the paper's passes, past its limit of 15 for most guesses.
+
+**Independent solver.** IPOPT, given the dynamics written separately and no convexification, finds the
+same flight times within 2e-3.
+
+**Flown.** Scaled to 2000 kg and 40 m on Mars, 2% inside every limit, thrust replayed open loop in
+Basilisk at 1 ms:
+
+| | `szmuk2018_in_plane` | `szmuk2018_out_of_plane` | Limit |
+|---|---|---|---|
+| Flight time | 5.358 s | 6.655 s | |
+| Propellant | 624.5 kg | 757.9 kg | |
+| Misses the target by | 0.025 mm | 0.15 mm | 100 mm |
+| Final tilt | 0.0001° | 0.0001° | 0.5° |
+| Closest to the turn-rate limit | 0.52°/s inside | 0.70°/s inside | |
+| Outside the glide slope | 0.07 mm | 0.05 mm | 1 mm |
+
+Every limit was checked at each millisecond. The glide slope is a cone with its point on the target,
+so a landing a hair to one side is a hair outside it; the 1 mm tolerance is the one landing uses.
+
+**Without the 2% margin** the turn rate passes its limit between nodes, the plan fails its check and
+is not flown.
+
+Of 16 bugs planted in the problem, the first tests missed 4; of 20 in the guidance, 7. All are now
+caught.
+
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 
 | Intervals | 50 | 100 | 200 | 400 | 800 |

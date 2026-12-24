@@ -1,0 +1,20 @@
+schema: talaria.attitude_landing/1
+name: szmuk2018_in_plane
+description: Szmuk and Acikmese 2018, first case. Least-time landing with attitude, in one plane.
+frame: mars_local_enu
+# The paper's problem has no units. Here one of its lengths is 10 m, one of its masses 1000 kg, and
+# gravity is that of Mars. Its minimum thrust and mass flow are as its figures show, not its tables:
+# see docs/test-results.md.
+lander:
+  dry_mass_kg: 1000
+  propellant_kg: 1000
+  inertia_kg_m2: [1000, 1000, 1000]
+  engine: {min_thrust_n: 3711, max_thrust_n: 18555, isp_s: 12.42380989, max_gimbal_deg: 20, below_centre_m: 0.1}
+limits: {glide_slope_half_angle_deg: 70, max_tilt_deg: 90, max_rate_deg_s: 36.55078659}
+initial: {position_m: [40, 0, 40], velocity_m_s: [-24.36719106, 0, 0]}
+target: {velocity_m_s: [0, 0, -0.6091797764]}
+guidance:
+  algorithm: scvx
+  config: {margin: 0.02}
+  gravity_m_s2: [0, 0, -3.711]
+truth: {gravity_m_s2: [0, 0, -3.711]}

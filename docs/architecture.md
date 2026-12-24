@@ -30,10 +30,10 @@ Three rules hold it together:
 
 | Part | Now | Next |
 |---|---|---|
-| Problem | Landing; touchdown and docking, found by their scenario's `schema` in `talaria_lab.problems` | Landing with attitude |
-| Guidance | G-FOLD, polynomial; Python plugins | Rust, checked against Python; Python plugins stay |
-| Tracker, navigation | Point mass and rigid body, ideal | Seeded noise |
-| Physics | Basilisk's C++ in Rust, point mass; our analytic plant as its cross-check. Rotation and orbits in Rust | Rotation from Python |
+| Problem | Landing; touchdown, docking and landing with attitude, found by their scenario's `schema` in `talaria_lab.problems` | Rendezvous |
+| Guidance | G-FOLD, polynomial; `scvx` for position and attitude together; Python plugins | Rust, checked against Python; Python plugins stay |
+| Tracker, navigation | Point mass, ideal. Landing with attitude flies open loop | A tracker for attitude; seeded noise |
+| Physics | Basilisk's C++ in Rust, point mass; our analytic plant as its cross-check. Rotation and orbits too, from Rust or Python | |
 | Contact | Basilisk's MuJoCo layer: sprung joints, contact, latches | |
 | Checks | Built for landing | Common checks plus each problem's own: see [verification](verification.md) |
 | Record | `run.json` and export zip. Landing has its own format; the rest share `talaria.record/1` | |
