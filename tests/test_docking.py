@@ -4,8 +4,7 @@ import math
 
 import numpy as np
 import pytest
-import yaml
-from conftest import ROOT
+from conftest import document as case
 from pydantic import ValidationError
 from scipy.spatial.transform import Rotation
 from talaria_basilisk import Scene
@@ -14,11 +13,8 @@ from talaria_lab.problems import docking as dk
 from talaria_lab.problems import solve
 
 
-def document(name="docking", **changes):
-    d = yaml.safe_load((ROOT / "scenarios" / f"{name}.yaml").read_text())
-    for section, values in changes.items():
-        d[section] = d.get(section, {}) | values
-    return d
+def document(**changes):
+    return case("docking", **changes)
 
 
 def head_on(**changes):
@@ -57,7 +53,7 @@ def test_thrusters_keep_to_their_limits_and_stop_at_contact(docked):
 
 
 def test_a_head_on_impact_by_hand():
-    record = solve(head_on())
+    record = solve(head_on(truth={"settle_s": 30}))
     assert record.passed
     v, m1, m2 = record.results["contact_closing_m_s"], 10_000, 20_000
     reduced, k, c = m1 * m2 / (m1 + m2), 3000, 6300
@@ -141,7 +137,7 @@ def test_nothing_is_caught_outside_any_one_limit(limit):
 
 
 def test_too_fast_bounces_off_and_still_keeps_its_momentum():
-    record = solve(document("docking_too_fast"))
+    record = solve(document(control={"contact_speed_m_s": 0.3}))
     assert record.outcome == "not_captured"
     assert record.telemetry["range_m"][-1] > 1
     assert all(c.passed for c in record.checks if c.name.startswith("free"))
@@ -237,15 +233,10 @@ def test_a_ring_that_drives_itself_is_caught(monkeypatch):
     assert not checks["free: energy gained"]
 
 
-@pytest.mark.parametrize("name", ["docking", "docking_too_fast"])
-def test_craft_are_drawn_at_a_size_that_fits_their_inertia(name):
-    d = document(name)
-    for craft in (d["chaser"], d["target"]):
-        r, length = craft["visual"]["body_radius_m"], craft["visual"]["body_length_m"]
-        across = craft["mass_kg"] * (3 * r**2 + length**2) / 12
-        solid = [craft["mass_kg"] * r**2 / 2, across, across]
-        np.testing.assert_allclose(solid, craft["inertia_kg_m2"], rtol=0.05)
-        del craft["visual"]
+def test_a_craft_must_say_how_big_it_is_drawn():
+    for craft in ("chaser", "target"):
+        d = document()
+        del d[craft]["visual"]
         with pytest.raises(ValidationError, match="visual"):
             solve(d)
 

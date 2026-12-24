@@ -66,7 +66,7 @@ def test_not_a_number_never_passes():
 
 
 def test_a_run_passes_only_if_every_check_does(scenario):
-    run = execute(*scenario("mars_descent"))
+    run = execute(*scenario())
     assert run.passed
     run.checks.append(Check("made up", 2.0, 1.0, "m"))
     assert run.outcome == "target_reached" and not run.passed

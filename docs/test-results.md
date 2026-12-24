@@ -10,6 +10,10 @@ Measured 2026-12-23. Apple M5 Pro, macOS 27.2 arm64, Python 3.13.13, CVXPY 1.10.
 On Linux, 2026-12-24, GitHub's Ubuntu 24.04 x64: 309 Python, 33 Rust, 43 app unit and 60 browser tests
 passed with no change to the code or to any tolerance. The browser tests drew 3D in software.
 
+**Lighter tests, 2026-12-24.** Moving whole scenarios to the nightly run cut the tests from 256 s of
+processor time to 94 s. Coverage stayed at 99%, and all of 14 newly planted bugs were caught: in docking,
+touchdown, landing with attitude, polynomial and attitude guidance, and replay.
+
 **Planted bugs.** 27 deliberate bugs, one at a time, across the plant, tracker, checks, run logic and
 schemas. A suite of 92 tests, covering about 94% of the code, caught 16. It now catches all 27. The
 bugs were chosen by hand, so this shows those gaps are closed, not that none remain.
@@ -269,14 +273,19 @@ caught.
 The height match is partly by construction: [Blue Ghost](blue-ghost.md#the-guidance-inferred).
 
 **Independent checks.** The guidance law's cost and first acceleration agree with a quadratic program solved
-by Clarabel, and its best time with a search over such programs. A hundred seconds of free fall agrees to 1 mm with
-SciPy integrating the turning frame's own equations.
+by Clarabel, and its best time with a search over such programs. Thirty seconds of free fall, begun at the real flight's height
+and speed, agrees to 1 mm with SciPy integrating the turning frame's own equations.
 
 **Energy after the engines stop** rises by 0.05 J. Halving the time step does not remove it. It follows the
 square of the time MuJoCo's ground settles over (0.008, 0.059 and 0.20 J at 5, 10 and 20 ms), so it is energy
 the springy ground gives back. The check allows what the ground holds under the resting craft, 0.07 J.
 
-**Planted bugs caught:** a law 3% weak, no slowing before touchdown, one dead thruster, a last phase 12 s short, and a law 20% weak.
+**Planted bugs caught:** a law 3% weak, no slowing before touchdown, one dead thruster, a last phase 12 s
+short, and a law 20% weak.
+
+**The short case.** Every push flies 29 s of landing (`tests/cases/lunar_landing.yaml`) in place of this one; the
+comparisons with the real flight run each night. Of 12 more bugs planted in the lunar code, the short tests caught
+11 and missed engines that stop on one foot, not three. A test of the computer alone now catches it.
 
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 

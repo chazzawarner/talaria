@@ -1,0 +1,9 @@
+schema: talaria.rendezvous/1
+name: rendezvous
+description: From 1 km ahead to the target in one orbit, in long steps.
+frame: LVLH_ROTATING
+orbit: {center_name: EARTH, mu_m3_s2: 3.986004418e+14, radius_m: 6778137}
+initial: {position_m: [1000, 0, 0]}
+duration_orbits: 1
+gates: {position_m: 10, speed_m_s: 0.01}
+truth: {step_ms: 5000}

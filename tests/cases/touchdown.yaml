@@ -1,0 +1,18 @@
+schema: talaria.touchdown/1
+name: touchdown
+description: Down to a 5 degree slope, and watched only until it is still.
+frame: mars_local_enu
+lander:
+  mass_kg: 1550
+  inertia_kg_m2: [1500, 1500, 2000]
+  centre_of_mass_height_m: 1.8
+  body_radius_m: 1.2
+  body_height_m: 1.8
+  legs: {footprint_radius_m: 2.0, stiffness_n_m: 40000, damping_n_s_m: 4000, travel_m: 0.4}
+  max_thrust_n: 13000
+  engine_lag_s: 0.1
+  max_torque_n_m: 500
+ground: {slope_deg: 5, friction: 0.8}
+initial: {clearance_m: 5, velocity_m_s: [0.2, 0, -3], tilt_deg: 2}
+control: {descent_speed_m_s: 1.5}
+truth: {gravity_m_s2: [0, 0, -3.711], settle_s: 4}

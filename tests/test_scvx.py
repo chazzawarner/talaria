@@ -94,9 +94,18 @@ def test_a_steps_derivatives_against_finite_differences():
         np.testing.assert_allclose(slopes[..., i], (end(z + e) - end(z - e)) / (2 * h), atol=2e-6)
 
 
-@pytest.mark.parametrize("guess", range(1, 11))
+def rest(*values):
+    """More of the same, kept for the nightly run."""
+    return [pytest.param(*v, marks=pytest.mark.example) for v in values]
+
+
+FIRST, SECOND = (IN_PLANE, 3.191, 3.19), (OUT_OF_PLANE, 3.972, 3.98)
+
+
 @pytest.mark.parametrize(
-    "velocity, ours, plotted", [(IN_PLANE, 3.191, 3.19), (OUT_OF_PLANE, 3.972, 3.98)]
+    "velocity, ours, plotted, guess",
+    [(*FIRST, 1), (*FIRST, 10), (*SECOND, 10)]
+    + rest(*((*FIRST, g) for g in range(2, 10)), *((*SECOND, g) for g in range(1, 10))),
 )
 def test_ten_guesses_reach_the_papers_flight_time(velocity, ours, plotted, guess):
     """The paper's claim is that ten guesses end within 0.01 of each other, so each is held to half
@@ -189,7 +198,7 @@ def flight_time_by_ipopt(p, nodes, substeps):
     return float(opti.solve().value(total))
 
 
-@pytest.mark.parametrize("velocity", [IN_PLANE, OUT_OF_PLANE])
+@pytest.mark.parametrize("velocity", [OUT_OF_PLANE, *rest((IN_PLANE,))])
 def test_against_a_general_nonlinear_solver(velocity):
     ours = ScvxGuidance(nodes=30).solve(paper(velocity)).trajectory.duration_s
     assert ours == pytest.approx(flight_time_by_ipopt(paper(velocity), 30, 10), abs=2e-3)
@@ -222,20 +231,20 @@ def test_margin_keeps_the_limits_inside_themselves():
 
 
 def test_the_target_can_be_anywhere():
-    plain = ScvxGuidance().solve(paper()).trajectory
+    plain = ScvxGuidance(nodes=20).solve(paper()).trajectory
     target = np.array([30.0, -20.0, 5.0])
     start = replace(paper().initial, position_m=target + (4, 0, 4))
-    moved = ScvxGuidance().solve(paper(initial=start, target_position_m=target)).trajectory
+    moved = ScvxGuidance(nodes=20).solve(paper(initial=start, target_position_m=target)).trajectory
     np.testing.assert_allclose(moved.position_m - target, plain.position_m, atol=1e-6)
 
 
 def test_glide_slope_and_dry_mass_bind_when_they_are_tight():
-    free = ScvxGuidance().solve(paper()).trajectory
+    free = ScvxGuidance(nodes=20).solve(paper()).trajectory
     assert free.mass_kg[-1] < 1.38
     slope = replace(paper().constraints, glide_slope_half_angle_deg=21)
     start = replace(paper().initial, position_m=(1, 0, 4), velocity_m_s=(1.5, 0, 0))
-    wide = ScvxGuidance().solve(paper(initial=start)).trajectory
-    narrow = ScvxGuidance().solve(paper(initial=start, constraints=slope)).trajectory
+    wide = ScvxGuidance(nodes=20).solve(paper(initial=start)).trajectory
+    narrow = ScvxGuidance(nodes=20).solve(paper(initial=start, constraints=slope)).trajectory
 
     def furthest_out(t):
         reach = np.hypot(t.position_m[:, 0], t.position_m[:, 1])
@@ -243,7 +252,7 @@ def test_glide_slope_and_dry_mass_bind_when_they_are_tight():
 
     assert furthest_out(wide) > 0.01 and furthest_out(narrow) < 1e-6
     heavy = replace(paper().capability, dry_mass_kg=1.39)
-    frugal = ScvxGuidance().solve(paper(capability=heavy)).trajectory
+    frugal = ScvxGuidance(nodes=20).solve(paper(capability=heavy)).trajectory
     assert frugal.mass_kg[-1] == pytest.approx(1.39, abs=1e-3)
     assert frugal.duration_s > free.duration_s
 
@@ -271,7 +280,7 @@ def test_each_test_of_convergence_can_refuse_alone(waived):
 def test_no_plan_when_there_is_none():
     p = paper()
     feeble = replace(p.capability, max_thrust_n=1.2, min_thrust_n=0.3)
-    solution = ScvxGuidance().solve(replace(p, capability=feeble))
+    solution = ScvxGuidance(max_passes=15).solve(replace(p, capability=feeble))
     assert solution.trajectory is None
     assert solution.status is GuidanceStatus.CONSTRAINT_VIOLATION
     assert "converge" in solution.diagnostics.message

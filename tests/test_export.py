@@ -5,15 +5,15 @@ import zipfile
 
 import numpy as np
 import pytest
-from conftest import ROOT
+from conftest import descent_case
 from talaria_lab import cli, execute, export, load, save
 
 
 @pytest.fixture(scope="module")
 def bundle(tmp_path_factory):
     tmp = tmp_path_factory.mktemp("export")
-    names = ("mars_descent_min_fuel", "mars_descent_infeasible")
-    runs = [save(execute(*load(ROOT / f"scenarios/{n}.yaml")), tmp / "runs") for n in names]
+    names = ("least_fuel", "infeasible")
+    runs = [save(execute(*descent_case(n)), tmp / "runs") for n in names]
     export(runs, tmp / "out.zip")
     with zipfile.ZipFile(tmp / "out.zip") as z:
         z.extractall(tmp / "unpacked")
