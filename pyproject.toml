@@ -36,6 +36,16 @@ oracles = ["gfold==0.3.2", "casadi==3.8.2"]
 testpaths = ["tests"]
 addopts = "-q -n 6"
 
+[tool.coverage.run]
+source_pkgs = [
+    "talaria_basilisk",
+    "talaria_contracts",
+    "talaria_gfold",
+    "talaria_hcw",
+    "talaria_lab",
+    "talaria_scvx",
+]
+
 [tool.ruff]
 line-length = 100
 [tool.ruff.lint]
