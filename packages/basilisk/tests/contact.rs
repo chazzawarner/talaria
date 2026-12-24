@@ -212,6 +212,19 @@ fn a_closed_latch_holds_and_an_open_one_does_not() {
 }
 
 #[test]
+fn a_latch_reports_the_force_it_passes_on() {
+    let mut s = Scene::new(BALLS, [0.0; 3], MS, &["a_site"]).unwrap();
+    // The site's z is the world's x. The twist passes through the latch too, and is not a force.
+    s.push("a_site", [0.0, 0.0, 4.0], [0.0, 0.0, 0.04]).unwrap();
+    s.advance(S).unwrap();
+    close(&s.totals().unwrap().latch_force_n, &[0.0; 3], 0.0);
+    s.latch("latch", true).unwrap();
+    s.advance(20 * S).unwrap();
+    // 4 N on two equal balls: the latch holds a back with half, and pulls b along with it.
+    close(&s.totals().unwrap().latch_force_n, &[-2.0, 0.0, 0.0], 1e-3);
+}
+
+#[test]
 fn a_latch_grips_the_bodies_where_it_finds_them() {
     let mut s = Scene::new(BALLS, [0.0; 3], MS, &[]).unwrap();
     s.set_velocity("a", [0.0, 0.2, 0.0], [0.0, 0.0, 0.1])

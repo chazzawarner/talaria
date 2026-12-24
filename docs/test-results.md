@@ -189,6 +189,11 @@ inelastic impact and a damped spring worked by hand, the last within 1% (it igno
 `docking_too_fast` arrives at 0.30 m/s, is not caught, and drifts off with its momentum intact. Moving
 any one limit just inside what was measured also prevents capture.
 
+The force recorded between the craft is that of contact and latch together, and matches the rate at
+which the target gains momentum within 0.1 N of 390 while the ring gives. Contact alone, recorded at
+first, read 867 N there and 491 N at rest: the latch grips two crooked faces that go on pressing, and
+cancels it. At rest 0.23 N is left, from the two turning together.
+
 The angular drift is the latch's own: it holds two points up to 0.35 mm apart, and equal forces at
 two points make a small torque. It does not shrink with the step. Without the latch it is 9e-8.
 

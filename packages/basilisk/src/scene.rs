@@ -63,6 +63,9 @@ pub struct Totals {
     pub contact_force_n: [f64; 3],
     /// Sum of the forces pressing surfaces together.
     pub normal_force_n: f64,
+    /// Net force of the closed latches in world axes, on the first body of each. Two latched bodies
+    /// may also touch, and then only this and the contact force together pass between them.
+    pub latch_force_n: [f64; 3],
 }
 
 pub struct Scene {
@@ -229,8 +232,8 @@ impl Scene {
     }
 
     pub fn totals(&self) -> Result<Totals, Error> {
-        let mut o = [0.0; 17];
-        // SAFETY: as above, and `o` holds the 17 doubles written.
+        let mut o = [0.0; 20];
+        // SAFETY: as above, and `o` holds the 20 doubles written.
         Self::check(
             unsafe { scene_totals(self.raw.as_ptr(), o.as_mut_ptr()) },
             "",
@@ -247,6 +250,7 @@ impl Scene {
             contacts: o[12] as usize,
             contact_force_n: three(13),
             normal_force_n: o[16],
+            latch_force_n: three(17),
         })
     }
 }

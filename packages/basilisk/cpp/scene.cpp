@@ -155,8 +155,8 @@ int scene_joint(void* self, const char* name, double* out) {
 
 // Mass, centre of mass (3), momentum (3), angular momentum about the world origin (3), kinetic
 // energy, potential energy (gravity and springs), contacts, total contact force on the upper of each
-// pair (3), sum of normal forces.
-int scene_totals(void* self, double out[17]) {
+// pair (3), sum of normal forces, total force of closed latches on the first body of each (3).
+int scene_totals(void* self, double out[20]) {
     return guarded(self, "totals", [&](Scene& s) {
         s.refresh();
         mjModel* m = s.model();
@@ -175,6 +175,7 @@ int scene_totals(void* self, double out[17]) {
             out[4 + i] = p[i];
             out[7 + i] = d->subtree_angmom[i] + orbital[i];
             out[13 + i] = 0;
+            out[17 + i] = 0;
         }
         out[10] = d->energy[1];
         out[11] = d->energy[0];
@@ -186,6 +187,13 @@ int scene_totals(void* self, double out[17]) {
             mju_mulMatTVec3(world, d->contact[i].frame, f);
             for (int k = 0; k < 3; ++k) out[13 + k] += world[k];
             out[16] += f[0];
+        }
+        // A weld has six rows: its first three are the force, in world axes.
+        for (int row = 0; row < d->nefc; ++row) {
+            const int id = d->efc_id[row];
+            if (d->efc_type[row] != mjCNSTR_EQUALITY || m->eq_type[id] != mjEQ_WELD) continue;
+            for (int k = 0; k < 3; ++k) out[17 + k] += d->efc_force[row + k];
+            row += 5;
         }
         return 0;
     });

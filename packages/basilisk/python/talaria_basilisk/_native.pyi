@@ -61,6 +61,7 @@ class Totals:
     contacts: int
     contact_force_n: list[float]
     normal_force_n: float
+    latch_force_n: list[float]
 
 class Scene:
     def __init__(

@@ -392,7 +392,9 @@ class _Meeting:
             latched=self.captured,
             force_n=force.tolist(),
             torque_n_m=torque.tolist(),
-            contact_force_n=list(t.contact_force_n),
+            # What passes from the target to the ring. The latch grips two crooked faces that still
+            # press on each other, so contact alone would count a force the latch cancels.
+            contact_force_n=(np.array(t.contact_force_n) + t.latch_force_n).tolist(),
             momentum_n_s=list(t.momentum_n_s),
             angular_momentum_n_m_s=list(t.angular_momentum_n_m_s),
             energy_j=t.kinetic_j + t.potential_j,

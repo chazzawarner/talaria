@@ -82,3 +82,5 @@ Smaller decisions, all 2026-12-23:
   residual with no explanation is worth an hour.
 - One planted bug in contact was written off as having no measurable effect. It made impact forces 6%
   wrong. We had only looked at bodies at rest. "No effect" needs a reason, not a failed search.
+- Docking recorded a contact force of 491 N between two craft at rest. No test read that signal; it was
+  seen in the app. Every recorded signal needs a test against something else, even one no check uses.

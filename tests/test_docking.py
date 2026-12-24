@@ -193,6 +193,22 @@ def test_the_ring_stays_on_the_target_while_it_gives(docked):
     assert np.abs(log["range_m"][after]).max() < 0.02
 
 
+def test_the_recorded_force_is_what_moves_the_craft(docked):
+    """Contact and latch pull against each other; only their sum passes between the craft."""
+    log = {k: np.array(v) for k, v in docked.telemetry.items()}
+    held = log["time_s"] > docked.results["contact_time_s"] + 0.2  # past the knock of the ring
+    t, force = log["time_s"][held], log["contact_force_n"][held]
+    momentum = 20_000 * log["target_velocity_m_s"][held]
+    gained = np.diff(momentum, axis=0) / np.diff(t)[:, None]
+    # Where the ring knocks on its stop, the force jumps between rows and their average is wrong.
+    clear = log["stroke_m"][held] > 1e-3
+    clear = clear[1:] & clear[:-1]
+    assert clear.sum() > 50
+    np.testing.assert_allclose(-(force[1:] + force[:-1])[clear] / 2, gained[clear], atol=0.1)
+    assert np.linalg.norm(gained, axis=1).max() > 100
+    assert np.linalg.norm(force[-1]) < 0.5  # at rest but for turning together
+
+
 def test_the_half_step_run_is_another_run(docked):
     assert {c.name: c.value for c in docked.checks}["half step: the join moves"] > 0
 
