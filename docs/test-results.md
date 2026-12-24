@@ -482,7 +482,8 @@ within 15%; the sum leaves out the swing of the arms. The tumble matches Euler's
 
 **The everyday tests** take 41.9 s, and 37.2 s without the new ones, on one Mac.
 
-**Earlier runs** give the same telemetry to the last bit: five small cases of docking, refuelling and the tower.
+**Earlier runs** of the station, Artemis III, refuelling and Blue Ghost give the telemetry of the app's stored records to the last bit. Starship's catch and
+`szmuk2018_out_of_plane` give that of the branch this one started from.
 
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 
