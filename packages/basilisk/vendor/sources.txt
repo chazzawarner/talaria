@@ -37,3 +37,4 @@ simulation/mujocoDynamics/_GeneralModuleFiles/MJScene.cpp
 simulation/mujocoDynamics/_GeneralModuleFiles/MJSite.cpp
 simulation/mujocoDynamics/_GeneralModuleFiles/MJSpec.cpp
 simulation/mujocoDynamics/_GeneralModuleFiles/MJUtils.cpp
+simulation/mujocoDynamics/NBodyGravity/NBodyGravity.cpp

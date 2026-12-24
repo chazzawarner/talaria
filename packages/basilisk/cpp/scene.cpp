@@ -1,6 +1,9 @@
 // C interface over Basilisk's MuJoCo scene: bodies that touch, joints and latches.
 // No exception crosses it. The caller must not overlap creating and freeing (see craft.cpp).
+#include "simulation/mujocoDynamics/NBodyGravity/NBodyGravity.h"
 #include "simulation/mujocoDynamics/_GeneralModuleFiles/MJScene.h"
+#include "simulation/dynamics/_GeneralModuleFiles/gravityEffector.h"
+#include "simulation/dynamics/_GeneralModuleFiles/pointMassGravityModel.h"
 
 #include <cstdio>
 #include <memory>
@@ -12,8 +15,23 @@ struct Thruster {
     Message<TorqueAtSiteMsgPayload> torque;
 };
 
+// A falling origin pulls on nothing. Basilisk calls it a central body, and takes the planet's pull on
+// it away from the pull on everything else.
+struct Weightless : GravityModel {
+    std::optional<std::string> initializeParameters() override { return {}; }
+    std::optional<std::string> initializeParameters(const GravBodyData&) override { return {}; }
+    Eigen::Vector3d computeField(const Eigen::Vector3d&) const override { return Eigen::Vector3d::Zero(); }
+    double computePotentialEnergy(const Eigen::Vector3d&) const override { return 0; }
+};
+
+struct Orbit {
+    Message<SpicePlanetStateMsgPayload> planet, origin;
+    NBodyGravity gravity;
+};
+
 struct Scene {
     std::vector<std::unique_ptr<Thruster>> thrusters;  // the scene reads these messages
+    std::unique_ptr<Orbit> orbit;                      // and these, when it falls round a planet
     std::unique_ptr<MJScene> basilisk;
     double gravity[3];
     bool stale = true;  // MuJoCo's data does not match Basilisk's states yet
@@ -42,8 +60,9 @@ int guarded(void* self, const char* what, F&& body) {
 }  // namespace
 
 extern "C" {
-// `sites` are where a force and torque can be applied, in each site's own axes.
-void* scene_new(const char* xml, const double gravity[3], const char* const* sites, size_t count) {
+// `sites` are where a force and torque can be applied, in each site's own axes. With `mu` above zero the
+// origin is falling round a planet of that strength, and scene_planet says where the planet is.
+void* scene_new(const char* xml, const double gravity[3], double mu, const char* const* sites, size_t count) {
     try {
         auto s = std::make_unique<Scene>();
         s->basilisk = std::make_unique<MJScene>(xml);
@@ -58,8 +77,30 @@ void* scene_new(const char* xml, const double gravity[3], const char* const* sit
             t.force.write(&f, 1, 0);
             t.torque.write(&q, 1, 0);
         }
+        if (mu > 0) {
+            auto& o = *(s->orbit = std::make_unique<Orbit>());
+            o.gravity.ModelTag = "orbit";
+            auto point = std::make_shared<PointMassGravityModel>();
+            point->muBody = mu;
+            o.gravity.addGravitySource("planet", point, false).stateInMsg.subscribeTo(&o.planet);
+            o.gravity.addGravitySource("origin", std::make_shared<Weightless>(), true).stateInMsg.subscribeTo(&o.origin);
+            std::vector<std::string> bodies;
+            const mjModel* m = s->model();
+            for (int i = 1; i < m->nbody; ++i) {
+                const char* name = mj_id2name(m, mjOBJ_BODY, i);
+                if (!name || !*name) throw std::invalid_argument("every body in orbit needs a name");
+                bodies.emplace_back(name);
+            }
+            for (const auto& name : bodies) o.gravity.addGravityTarget(name, s->basilisk->getBody(name));
+            s->basilisk->AddModelToDynamicsTask(&o.gravity);
+            SpicePlanetStateMsgPayload where{};
+            o.origin.write(&where, 2, 0);
+            where.PositionVector[2] = -1e7;  // anywhere: scene_planet speaks before anything moves
+            o.planet.write(&where, 2, 0);
+        }
         s->basilisk->SelfInit();
         s->basilisk->Reset(0);
+        if (s->orbit) s->orbit->gravity.Reset(0);
         for (int i = 0; i < 3; ++i) s->gravity[i] = gravity[i];
         return s.release();
     } catch (const std::exception& e) {
@@ -87,6 +128,19 @@ int scene_push(void* self, size_t thruster, const double force[3], const double 
         for (int i = 0; i < 3; ++i) { f.force_S[i] = force[i]; q.torque_S[i] = torque[i]; }
         t.force.write(&f, 1, now);
         t.torque.write(&q, 1, now);
+        return 0;
+    });
+}
+
+// Where the planet is, and how it moves, as seen from the falling origin.
+int scene_planet(void* self, const double r[3], const double v[3], uint64_t now) {
+    return guarded(self, "planet", [&](Scene& s) {
+        if (!s.orbit) return 1;
+        SpicePlanetStateMsgPayload where{};
+        s.orbit->origin.write(&where, 2, now);
+        for (int i = 0; i < 3; ++i) { where.PositionVector[i] = r[i]; where.VelocityVector[i] = v[i]; }
+        s.orbit->planet.write(&where, 2, now);
+        s.stale = true;
         return 0;
     });
 }

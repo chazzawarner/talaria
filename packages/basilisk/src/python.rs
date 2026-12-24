@@ -3,8 +3,8 @@
 use pyo3::{exceptions::PyValueError, prelude::*};
 
 use crate::{
-    BASILISK_COMMIT, Body, Craft, CraftState, Error, Event, Gravity, MAX_STEP_NS, PointMass, Push,
-    Scene, State, Totals, Vehicle,
+    BASILISK_COMMIT, Body, Craft, CraftState, Error, Event, Gravity, MAX_STEP_NS, Orbit, PointMass,
+    Push, Scene, State, Totals, Vehicle,
 };
 
 impl From<Error> for PyErr {
@@ -157,6 +157,31 @@ impl PyScene {
     ) -> PyResult<Self> {
         let sites: Vec<_> = sites.iter().map(String::as_str).collect();
         Ok(Self(Scene::new(model, gravity_m_s2, step_ns, &sites)?))
+    }
+
+    /// `orbit` is the planet's gravitational parameter, then the origin's position and velocity.
+    #[staticmethod]
+    #[pyo3(signature = (model, *, orbit, step_ns, sites))]
+    fn in_orbit(
+        model: &str,
+        orbit: (f64, [f64; 3], [f64; 3]),
+        step_ns: u64,
+        sites: Vec<String>,
+    ) -> PyResult<Self> {
+        let sites: Vec<_> = sites.iter().map(String::as_str).collect();
+        let (mu_m3_s2, position_m, velocity_m_s) = orbit;
+        let orbit = Orbit {
+            mu_m3_s2,
+            position_m,
+            velocity_m_s,
+        };
+        Ok(Self(Scene::in_orbit(model, orbit, step_ns, &sites)?))
+    }
+
+    /// Position and velocity of a falling origin.
+    #[getter]
+    fn origin(&self) -> Option<([f64; 3], [f64; 3])> {
+        self.0.origin().map(|o| (o.position_m, o.velocity_m_s))
     }
 
     #[getter]

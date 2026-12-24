@@ -5,12 +5,13 @@ use std::{
     ptr::NonNull,
 };
 
-use crate::{Error, LIFECYCLE};
+use crate::{Craft, CraftState, Error, Gravity, LIFECYCLE, MAX_STEP_NS, Push};
 
 unsafe extern "C" {
     fn scene_new(
         xml: *const c_char,
         gravity: *const f64,
+        mu: f64,
         sites: *const *const c_char,
         count: usize,
     ) -> *mut c_void;
@@ -27,6 +28,7 @@ unsafe extern "C" {
         torque: *const f64,
         now: u64,
     ) -> i32;
+    fn scene_planet(this: *mut c_void, r: *const f64, v: *const f64, now: u64) -> i32;
     fn scene_latch(this: *mut c_void, name: *const c_char, closed: i32) -> i32;
     fn scene_step(this: *mut c_void, until: u64) -> i32;
     fn scene_body(this: *mut c_void, name: *const c_char, out: *mut f64) -> i32;
@@ -68,8 +70,19 @@ pub struct Totals {
     pub latch_force_n: [f64; 3],
 }
 
+/// A point falling round a planet, in axes that do not turn, centred on the planet.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Orbit {
+    /// The planet's gravitational parameter.
+    pub mu_m3_s2: f64,
+    pub position_m: [f64; 3],
+    pub velocity_m_s: [f64; 3],
+}
+
 pub struct Scene {
     raw: NonNull<c_void>,
+    /// The scene's origin, where that falls round a planet. Basilisk flies it as a craft of its own.
+    origin: Option<(Craft, Orbit)>,
     sites: Vec<String>,
     step_ns: u64,
     time_ns: u64,
@@ -98,6 +111,44 @@ impl Scene {
         sites: &[&str],
     ) -> Result<Self, Error> {
         finite(&gravity_m_s2)?;
+        Self::build(model, gravity_m_s2, None, step_ns, sites)
+    }
+
+    /// The same, in orbit. The scene's origin falls round the planet from where `orbit` puts it, and
+    /// its axes stay parallel to the planet's. What is left of gravity is how it differs from the
+    /// origin's, worked out for each body at its own centre of mass. Positions stay small, so contact
+    /// keeps its precision. Every body needs a name.
+    pub fn in_orbit(
+        model: &str,
+        orbit: Orbit,
+        step_ns: u64,
+        sites: &[&str],
+    ) -> Result<Self, Error> {
+        if step_ns > MAX_STEP_NS {
+            return Err(Error::Invalid("the step is too long for an orbit"));
+        }
+        let start = CraftState {
+            time_ns: 0,
+            position_m: orbit.position_m,
+            velocity_m_s: orbit.velocity_m_s,
+            mass_kg: 1.0,
+            sigma: [0.0; 3],
+            omega_rad_s: [0.0; 3],
+        };
+        let round = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+        let craft = Craft::new(1.0, round, Gravity::Planet(orbit.mu_m3_s2), start)?;
+        let mut scene = Self::build(model, [0.0; 3], Some((craft, orbit)), step_ns, sites)?;
+        scene.place_planet()?;
+        Ok(scene)
+    }
+
+    fn build(
+        model: &str,
+        gravity_m_s2: [f64; 3],
+        origin: Option<(Craft, Orbit)>,
+        step_ns: u64,
+        sites: &[&str],
+    ) -> Result<Self, Error> {
         if step_ns == 0 {
             return Err(Error::Invalid("the step must be longer than zero"));
         }
@@ -110,16 +161,34 @@ impl Scene {
             scene_new(
                 model.as_ptr(),
                 gravity_m_s2.as_ptr(),
+                origin.as_ref().map_or(0.0, |(_, o)| o.mu_m3_s2),
                 pointers.as_ptr(),
                 pointers.len(),
             )
         };
         Ok(Self {
             raw: NonNull::new(raw).ok_or(Error::Basilisk)?,
+            origin,
             sites: sites.iter().map(|s| s.to_string()).collect(),
             step_ns,
             time_ns: 0,
         })
+    }
+
+    /// Where the scene's origin has fallen to, if it is in orbit.
+    pub fn origin(&self) -> Option<Orbit> {
+        self.origin.as_ref().map(|(_, o)| *o)
+    }
+
+    fn place_planet(&mut self) -> Result<(), Error> {
+        let Some((_, o)) = &self.origin else {
+            return Ok(());
+        };
+        let (r, v) = (o.position_m.map(|x| -x), o.velocity_m_s.map(|x| -x));
+        // SAFETY: `raw` is live until drop; the arrays outlive the call.
+        let status =
+            unsafe { scene_planet(self.raw.as_ptr(), r.as_ptr(), v.as_ptr(), self.time_ns) };
+        Self::check(status, "")
     }
 
     fn check(status: i32, name: &str) -> Result<(), Error> {
@@ -202,6 +271,12 @@ impl Scene {
             self.time_ns = until_ns.min(self.time_ns + self.step_ns);
             // SAFETY: `raw` is live until drop.
             Self::check(unsafe { scene_step(self.raw.as_ptr(), self.time_ns) }, "")?;
+            if let Some((craft, orbit)) = &mut self.origin {
+                let at = craft.step(&Push::default(), self.time_ns)?;
+                orbit.position_m = at.position_m;
+                orbit.velocity_m_s = at.velocity_m_s;
+                self.place_planet()?;
+            }
         }
         Ok(())
     }

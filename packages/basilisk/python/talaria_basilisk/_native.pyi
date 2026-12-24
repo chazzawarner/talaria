@@ -67,6 +67,16 @@ class Scene:
     def __init__(
         self, model: str, *, gravity_m_s2: Sequence[float], step_ns: int, sites: Sequence[str]
     ) -> None: ...
+    @staticmethod
+    def in_orbit(
+        model: str,
+        *,
+        orbit: tuple[float, Sequence[float], Sequence[float]],
+        step_ns: int,
+        sites: Sequence[str],
+    ) -> Scene: ...
+    @property
+    def origin(self) -> tuple[list[float], list[float]] | None: ...
     @property
     def time_ns(self) -> int: ...
     def set_velocity(

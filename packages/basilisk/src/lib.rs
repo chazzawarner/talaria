@@ -3,7 +3,8 @@
 //! - [`PointMass`]: a lander with engine limits, which finds the exact nanosecond of ground contact
 //!   or an empty tank. Basilisk on its own would step over both.
 //! - [`Craft`]: one rigid spacecraft that can turn.
-//! - [`Scene`]: bodies that touch, with joints and latches, on Basilisk's MuJoCo layer.
+//! - [`Scene`]: bodies that touch, with joints and latches, on Basilisk's MuJoCo layer. On the ground
+//!   or in orbit.
 //!
 //! Basilisk integrates the motion in all of them.
 
@@ -15,7 +16,7 @@ mod python;
 mod scene;
 
 pub use craft::{Craft, CraftState, Gravity, Push};
-pub use scene::{Body, Scene, Totals};
+pub use scene::{Body, Orbit, Scene, Totals};
 
 pub const STANDARD_GRAVITY_M_S2: f64 = 9.80665;
 /// Longest single integration step (Basilisk's fourth-order Runge-Kutta).
