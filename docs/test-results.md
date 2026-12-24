@@ -324,6 +324,42 @@ the ring's inertia counted twice, a latch that lets go, and a load without its l
 **A bug found on the way,** older than this work: asked for next to nothing, a powered lander could be told to thrust
 at less than its engine's least. A generated input found it; there is now a test.
 
+## Caught by a tower
+
+`starship_flight15`, Basilisk over MuJoCo with air. 19 of 19 checks pass.
+
+| | Flown | Limit or real value |
+|---|---|---|
+| Speed of the steady fall | 98.6 m/s | 97 to 99 m/s |
+| Altitude against the webcast's, rms | 13.3 m, worst 22 m | 20 m |
+| First engine lit to last out | 18.96 s | 18.56 s, within 1 s |
+| Fastest turn in the flip | 43.8°/s | 60°/s |
+| Sink rate at the touch | 1.26 m/s | 1.5 m/s |
+| Drift at the touch | 0.35 m/s | 0.5 m/s |
+| Off the middle, along and across the arms | 0.77 m, 0.04 m | 2 m, 0.2 m |
+| Lean at the touch | 3.3° | 5° |
+| Peak load on the arms | 1.82 weights | 3 |
+| Arms pushed down | 0.38 m | 0.5 m |
+| First touch moves at half the step | 0.4 mm | 5 cm |
+| Speed not accounted for | 0.03 mm/s | 0.1 m/s |
+| Propellant used | 15.2 t of 21 t | |
+
+The match is partly by construction. [Starship](starship.md) says where, and lists what defeats it: any crosswind, any
+engine lost, and air more than about 5% from what it expects.
+
+**Meant to fail:** `starship_engine_out` never lights its second engine, and misses the arms.
+
+**Independent checks.** The air is summed by two programs, which agree to 2e-9 of the ship's weight. Near broadside it is within 12% of
+a published flow solution, with nothing fitted. Both plans match solvers that do not know their formulas. What the
+arms gave equals what weight, engines and motion need.
+
+**Planted bugs caught:** each check has one that fails it, kept as a test. Among them: a push from nowhere, different air
+in Basilisk, an answer that depends on the step, a ship held up by something other than the arms, one pin off,
+a tower that is not where it is believed to be, and arms too soft or too stiff.
+
+**Found on the way.** The planted twist passed at first: the check took the arms' direction from the flight software's
+belief, not from the tower.
+
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 
 | Intervals | 50 | 100 | 200 | 400 | 800 |

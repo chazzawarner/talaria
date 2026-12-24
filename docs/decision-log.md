@@ -74,6 +74,13 @@ Smaller decisions, all 2026-12-23:
 | Thruster choice is least squares with the remainder carried over | Works for any layout that can push and turn every way. A layout that cannot is refused |
 | The real docking's clock starts at contact seen in the picture, not at the call | They differ by 3.2 s, or 25 cm of range |
 | Hooks close once the ring is in and still | Closing on a creeping craft gave 4.3 kN, above the standard's limit |
+| The air is Jorgensen's method in slices, with plates for flaps | It can be checked against a published flow solution, and nothing in it is fitted. It is weak in mid-flip, and a test shows the catch does not hang on that |
+| The ship's mass is inferred from its engines' least throttle | None is published. The fall speed is then a prediction, and came out right |
+| Each phase of the landing is planned once and then tracked | Asked again every tick, D'Souza's law and a slow-turning ship chased each other and diverged |
+| Along the ground the plan has least jerk, not least acceleration | A 50 m ship cannot change its lean at once, and least acceleration asks it to |
+| The ship steers by the point that a push at its engines does not move at first | Steering by the centre of mass starts every correction the wrong way |
+| Tower arms wait, with springs and no controller | The brief's choice. The real ones close at the end |
+| Starbase's light is that of the aerial photograph | The tower's shadow is in the image. Any other sun would give it two |
 | The app draws an Earth, with invented light | Under the real sun, which was low, little could be seen |
 
 ## Mistakes worth remembering
@@ -116,3 +123,9 @@ Smaller decisions, all 2026-12-23:
   jump. The limit was left alone, and the error is now forty times below it.
 - The real flight's last 10 m failed its check by 2%. The easy answer was a looser limit; the right one was that the
   clock was wrong. See [Crew Dragon](crew-dragon.md#contact-and-a-check-that-failed).
+- A ship planted askew to the tower passed its twist check. The check used the flight software's idea of where the
+  arms point. Judge the truth against the truth.
+- The first arms had 20 t riding on the springs, and touching them gave a spike of load that belonged to the model. Only the
+  pad rides on the springs, not the arm.
+- A test that a late Starship fails the altitude check passed for the wrong reason: the late one ran out of propellant,
+  so the check never ran, and the test allowed for that. It hid how blunt the check is. A test for a failing check must see it fail.

@@ -12,13 +12,14 @@ not produce.
 | 5 | **Orbital rendezvous.** Meet a target in circular orbit on least fuel | An orbital frame | Carter 1991, two cases | Done |
 | 6 | **Landing on the Moon.** Blue Ghost Mission 1, from 20 km to rest on crushed legs | Real flight, pulsed engines, phases, a turning Moon | NASA's altimeter curve and Firefly's published times | Done |
 | 7 | **Docking with the station.** Crew Dragon Demo-2, from 400 m below to hooks closed | Contact in orbit, control through pulsed thrusters in any layout, a ring that is drawn in | Ranges read from NASA's video, the docking standard's limits | Done |
+| 8 | **Caught by a tower.** Starship flight 15, from a belly-first fall to rest on the arms | Air on a body with flaps, engines that swivel and go out in turn, a flip | Altitudes and engine changes read from SpaceX's webcast, a published flow solution | Done |
 
 **Why this order.** Touchdown brings in contact, which docking reuses. Both make the simulator trusted
 before new guidance is judged in it. Rendezvous comes last because it adds least. The owner
 doubted it; it was built because by then it needed only one new solver and one new problem file, and it
 tests the design on something that is not a landing.
 
-**Left out for now.** Booster recovery needs an aerodynamic model we cannot yet check.
+**Left out for now.** Booster recovery: its grid fins and supersonic air need a model we cannot yet check.
 
 ## Done means
 
@@ -43,3 +44,6 @@ records do not change.
 7. **Docking with the station:** captures inside the docking standard's limits and stays joined; range within 5 m
    rms of the real one beyond 10 m and 0.5 m inside it. **Met**, mostly by construction; see
    [Crew Dragon](crew-dragon.md).
+8. **Caught by a tower:** comes to rest on the arms inside every gate; altitude within 20 m rms of the webcast's and
+   the burn within 1 s; the air near broadside within 12% of a flow solver's. **Met**, partly by construction, and
+   only in still air; see [Starship](starship.md).
