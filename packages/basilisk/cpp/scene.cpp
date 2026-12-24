@@ -1,11 +1,13 @@
 // C interface over Basilisk's MuJoCo scene: bodies that touch, joints and latches.
 // No exception crosses it. The caller must not overlap creating and freeing (see craft.cpp).
+#include "air.h"
 #include "simulation/mujocoDynamics/NBodyGravity/NBodyGravity.h"
 #include "simulation/mujocoDynamics/_GeneralModuleFiles/MJScene.h"
 #include "simulation/dynamics/_GeneralModuleFiles/gravityEffector.h"
 #include "simulation/dynamics/_GeneralModuleFiles/pointMassGravityModel.h"
 
 #include <cstdio>
+#include <map>
 #include <memory>
 #include <vector>
 
@@ -37,6 +39,8 @@ struct Scene {
     std::vector<std::unique_ptr<Thruster>> thrusters;  // the scene reads these messages
     std::vector<std::unique_ptr<Motor>> motors;
     std::unique_ptr<Orbit> orbit;                      // and these, when it falls round a planet
+    std::unique_ptr<Air> air;
+    std::map<std::string, Message<SCMassPropsMsgPayload>> flows;
     std::unique_ptr<MJScene> basilisk;
     double gravity[3];
     bool stale = true;  // MuJoCo's data does not match Basilisk's states yet
@@ -130,6 +134,72 @@ int scene_set_velocity(void* self, const char* body, const double v[3], const do
         b.setVelocity(Eigen::Vector3d(v[0], v[1], v[2]));
         b.setAttitudeRate(Eigen::Vector3d(w[0], w[1], w[2]));
         s.stale = true;
+        return 0;
+    });
+}
+
+// Air round the body that holds `site`, which must be a place at rest in that body. `air` is density at the
+// world's z = 0, scale height, wind (3), and the drag areas for flow at the nose and at the tail. Each slice
+// is 3 numbers and each plate 13, in the order Air declares them. Before the first step only.
+int scene_air(void* self, const char* site, const double air[7], const double* slices, size_t n_slices,
+              const double* plates, size_t n_plates) {
+    return guarded(self, "air", [&](Scene& s) {
+        if (s.air) return 1;
+        const auto three = [](const double* x) { return Eigen::Vector3d(x[0], x[1], x[2]); };
+        auto a = std::make_unique<Air>();
+        a->ModelTag = "air";
+        a->density = air[0];
+        a->scale_height = air[1];
+        a->wind = three(air + 2);
+        a->nose_drag_area = air[5];
+        a->tail_drag_area = air[6];
+        for (size_t i = 0; i < n_slices; ++i, slices += 3) a->slices.push_back({slices[0], slices[1], slices[2]});
+        for (size_t i = 0; i < n_plates; ++i, plates += 13)
+            a->plates.push_back({three(plates), three(plates + 3), three(plates + 6), three(plates + 9), plates[12]});
+        a->site.subscribeTo(&s.basilisk->getSite(site).stateOutMsg);
+        ForceAtSiteMsgPayload f{};
+        TorqueAtSiteMsgPayload q{};
+        a->force.write(&f, 1, 0);
+        a->torque.write(&q, 1, 0);
+        auto& push = s.basilisk->addForceTorqueActuator("air", std::string(site));
+        push.forceInMsg.subscribeTo(&a->force);
+        push.torqueInMsg.subscribeTo(&a->torque);
+        s.basilisk->AddModelToDynamicsTask(a.get());
+        s.air = std::move(a);
+        s.stale = true;
+        return 0;
+    });
+}
+
+// Turns a plate about its hinge.
+int scene_plate(void* self, size_t plate, double angle) {
+    return guarded(self, "plate", [&](Scene& s) {
+        if (!s.air || plate >= s.air->plates.size()) return 1;
+        s.air->plates[plate].angle = angle;
+        s.stale = true;
+        return 0;
+    });
+}
+
+// The air's force and torque at its site as things stand, in the site's axes.
+int scene_air_load(void* self, double out[6]) {
+    return guarded(self, "air load", [&](Scene& s) {
+        if (!s.air) return 1;
+        s.refresh();
+        for (int i = 0; i < 3; ++i) { out[i] = s.air->last_force[i]; out[3 + i] = s.air->last_torque[i]; }
+        return 0;
+    });
+}
+
+// How fast a body loses mass, until the next call. Its shape does not change: inertia falls in step with mass.
+int scene_burn(void* self, const char* name, double flow, uint64_t now) {
+    return guarded(self, "burn", [&](Scene& s) {
+        auto& body = s.basilisk->getBody(name);
+        auto& message = s.flows[name];
+        SCMassPropsMsgPayload rate{};
+        rate.massSC = -flow;
+        message.write(&rate, 1, now);
+        if (!body.derivativeMassPropertiesInMsg.isLinked()) body.derivativeMassPropertiesInMsg.subscribeTo(&message);
         return 0;
     });
 }

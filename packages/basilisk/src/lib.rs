@@ -16,7 +16,7 @@ mod python;
 mod scene;
 
 pub use craft::{Craft, CraftState, Gravity, Push};
-pub use scene::{Body, Orbit, Scene, Totals};
+pub use scene::{Air, Body, Orbit, Plate, Scene, Slice, Totals};
 
 pub const STANDARD_GRAVITY_M_S2: f64 = 9.80665;
 /// Longest single integration step (Basilisk's fourth-order Runge-Kutta).

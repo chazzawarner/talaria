@@ -3,8 +3,8 @@
 use pyo3::{exceptions::PyValueError, prelude::*};
 
 use crate::{
-    BASILISK_COMMIT, Body, Craft, CraftState, Error, Event, Gravity, MAX_STEP_NS, Orbit, PointMass,
-    Push, Scene, State, Totals, Vehicle,
+    Air, BASILISK_COMMIT, Body, Craft, CraftState, Error, Event, Gravity, MAX_STEP_NS, Orbit,
+    Plate, PointMass, Push, Scene, Slice, State, Totals, Vehicle,
 };
 
 impl From<Error> for PyErr {
@@ -142,6 +142,8 @@ impl PyCraft {
     }
 }
 
+type PlateRow = ([f64; 3], [f64; 3], [f64; 3], [f64; 3], f64);
+
 #[pyclass(unsendable, name = "Scene")]
 struct PyScene(Scene);
 
@@ -208,6 +210,53 @@ impl PyScene {
 
     fn drive(&mut self, joint: &str, effort: f64) -> PyResult<()> {
         Ok(self.0.drive(joint, effort)?)
+    }
+
+    /// `air` is density, scale height, wind and the drag areas along the axis from ahead and behind; a
+    /// slice is its place along z, drag area and growth; a plate its hinge, axis, arm, normal and drag area.
+    fn fly_in(
+        &mut self,
+        site: &str,
+        air: (f64, f64, [f64; 3], f64, f64),
+        slices: Vec<[f64; 3]>,
+        plates: Vec<PlateRow>,
+    ) -> PyResult<()> {
+        let (density_kg_m3, scale_height_m, wind_m_s, nose_drag_area_m2, tail_drag_area_m2) = air;
+        let air = Air {
+            density_kg_m3,
+            scale_height_m,
+            wind_m_s,
+            nose_drag_area_m2,
+            tail_drag_area_m2,
+        };
+        let slice = |[z_m, drag_area_m2, growth_m2]: [f64; 3]| Slice {
+            z_m,
+            drag_area_m2,
+            growth_m2,
+        };
+        let plate = |(hinge_m, axis, arm_m, normal, drag_area_m2)| Plate {
+            hinge_m,
+            axis,
+            arm_m,
+            normal,
+            drag_area_m2,
+        };
+        let slices: Vec<_> = slices.into_iter().map(slice).collect();
+        let plates: Vec<_> = plates.into_iter().map(plate).collect();
+        Ok(self.0.fly_in(site, air, &slices, &plates)?)
+    }
+
+    fn set_plate(&mut self, plate: usize, angle_rad: f64) -> PyResult<()> {
+        Ok(self.0.set_plate(plate, angle_rad)?)
+    }
+
+    /// Force and torque at the site, in its axes.
+    fn air_load(&self) -> PyResult<([f64; 3], [f64; 3])> {
+        Ok(self.0.air_load()?)
+    }
+
+    fn burn(&mut self, body: &str, flow_kg_s: f64) -> PyResult<()> {
+        Ok(self.0.burn(body, flow_kg_s)?)
     }
 
     fn latch(&mut self, name: &str, closed: bool) -> PyResult<()> {

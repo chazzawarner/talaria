@@ -31,6 +31,18 @@ unsafe extern "C" {
         torque: *const f64,
         now: u64,
     ) -> i32;
+    fn scene_air(
+        this: *mut c_void,
+        site: *const c_char,
+        air: *const f64,
+        slices: *const f64,
+        n_slices: usize,
+        plates: *const f64,
+        n_plates: usize,
+    ) -> i32;
+    fn scene_plate(this: *mut c_void, plate: usize, angle: f64) -> i32;
+    fn scene_air_load(this: *mut c_void, out: *mut f64) -> i32;
+    fn scene_burn(this: *mut c_void, body: *const c_char, flow: f64, now: u64) -> i32;
     fn scene_planet(this: *mut c_void, r: *const f64, v: *const f64, now: u64) -> i32;
     fn scene_latch(this: *mut c_void, name: *const c_char, closed: i32) -> i32;
     fn scene_step(this: *mut c_void, until: u64) -> i32;
@@ -73,6 +85,41 @@ pub struct Totals {
     pub latch_force_n: [f64; 3],
 }
 
+/// Air that thins with height, blowing steadily, and the drag of flow straight along the body's axis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Air {
+    /// Where the world's z is zero.
+    pub density_kg_m3: f64,
+    /// Density falls by a factor e over this height.
+    pub scale_height_m: f64,
+    pub wind_m_s: [f64; 3],
+    /// Drag coefficient times area, for flow straight at the nose (+z) and straight at the tail.
+    pub nose_drag_area_m2: f64,
+    pub tail_drag_area_m2: f64,
+}
+
+/// A piece of a long round body, across its z axis.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Slice {
+    pub z_m: f64,
+    /// Crossflow drag coefficient times the area seen from the side.
+    pub drag_area_m2: f64,
+    /// How much the cross-section grows over the slice, going towards the tail.
+    pub growth_m2: f64,
+}
+
+/// A flat plate on a hinge, as it lies at angle zero.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Plate {
+    pub hinge_m: [f64; 3],
+    pub axis: [f64; 3],
+    /// From the hinge to the middle of its area.
+    pub arm_m: [f64; 3],
+    pub normal: [f64; 3],
+    /// Drag coefficient, face on, times area.
+    pub drag_area_m2: f64,
+}
+
 /// A point falling round a planet, in axes that do not turn, centred on the planet.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Orbit {
@@ -88,6 +135,8 @@ pub struct Scene {
     origin: Option<(Craft, Orbit)>,
     sites: Vec<String>,
     motors: Vec<String>,
+    /// How many plates the air pushes on, once there is air.
+    plates: Option<usize>,
     step_ns: u64,
     time_ns: u64,
 }
@@ -188,6 +237,7 @@ impl Scene {
             origin,
             sites: sites.iter().map(|s| s.to_string()).collect(),
             motors: motors.iter().map(|s| s.to_string()).collect(),
+            plates: None,
             step_ns,
             time_ns: 0,
         })
@@ -285,6 +335,111 @@ impl Scene {
         // SAFETY: `raw` is live until drop, and `i` is one of the motors made with the scene.
         let status = unsafe { scene_drive(self.raw.as_ptr(), i, effort, self.time_ns) };
         Self::check(status, joint)
+    }
+
+    /// Puts air round the body that holds `site`, in that site's axes: z is the body's long axis, towards
+    /// its nose. See `cpp/air.h` for the model. Before the first step, once.
+    pub fn fly_in(
+        &mut self,
+        site: &str,
+        air: Air,
+        slices: &[Slice],
+        plates: &[Plate],
+    ) -> Result<(), Error> {
+        if self.time_ns != 0 || self.plates.is_some() {
+            return Err(Error::Invalid("air is set once, before the first step"));
+        }
+        let [x, y, z] = air.wind_m_s;
+        let whole = [
+            air.density_kg_m3,
+            air.scale_height_m,
+            x,
+            y,
+            z,
+            air.nose_drag_area_m2,
+            air.tail_drag_area_m2,
+        ];
+        let cut: Vec<f64> = slices
+            .iter()
+            .flat_map(|s| [s.z_m, s.drag_area_m2, s.growth_m2])
+            .collect();
+        let flat: Vec<f64> = plates
+            .iter()
+            .flat_map(|p| {
+                let vectors = [p.hinge_m, p.axis, p.arm_m, p.normal];
+                vectors.concat().into_iter().chain([p.drag_area_m2])
+            })
+            .collect();
+        finite(&whole)?;
+        finite(&cut)?;
+        finite(&flat)?;
+        let one = |v: [f64; 3]| (v.iter().map(|x| x * x).sum::<f64>() - 1.0).abs() < 1e-9;
+        if air.density_kg_m3 < 0.0
+            || air.scale_height_m <= 0.0
+            || air.nose_drag_area_m2.min(air.tail_drag_area_m2) < 0.0
+            || slices.iter().any(|s| s.drag_area_m2 < 0.0)
+            || plates
+                .iter()
+                .any(|p| p.drag_area_m2 < 0.0 || !one(p.axis) || !one(p.normal))
+        {
+            return Err(Error::Invalid("the air, or a shape in it, is not physical"));
+        }
+        let name = c(site)?;
+        // SAFETY: `raw` is live until drop; each array holds as many numbers as we say.
+        let status = unsafe {
+            scene_air(
+                self.raw.as_ptr(),
+                name.as_ptr(),
+                whole.as_ptr(),
+                cut.as_ptr(),
+                slices.len(),
+                flat.as_ptr(),
+                plates.len(),
+            )
+        };
+        Self::check(status, site)?;
+        self.plates = Some(plates.len());
+        Ok(())
+    }
+
+    /// Turns a plate in the air to an angle about its hinge. It is there at once: how fast a real one
+    /// moves is the caller's business.
+    pub fn set_plate(&mut self, plate: usize, angle_rad: f64) -> Result<(), Error> {
+        finite(&[angle_rad])?;
+        if self.plates.is_none_or(|n| plate >= n) {
+            return Err(Error::Invalid("there is no such plate"));
+        }
+        // SAFETY: `raw` is live until drop, and the plate exists.
+        Self::check(
+            unsafe { scene_plate(self.raw.as_ptr(), plate, angle_rad) },
+            "",
+        )
+    }
+
+    /// The air's force and torque now, at the site and in its axes.
+    pub fn air_load(&self) -> Result<([f64; 3], [f64; 3]), Error> {
+        if self.plates.is_none() {
+            return Err(Error::Invalid("there is no air"));
+        }
+        let mut o = [0.0; 6];
+        // SAFETY: as above, and `o` holds the 6 doubles written.
+        Self::check(
+            unsafe { scene_air_load(self.raw.as_ptr(), o.as_mut_ptr()) },
+            "",
+        )?;
+        Ok(([o[0], o[1], o[2]], [o[3], o[4], o[5]]))
+    }
+
+    /// How fast a body loses mass from here on. Inertia falls in step with mass.
+    pub fn burn(&mut self, body: &str, flow_kg_s: f64) -> Result<(), Error> {
+        if !(flow_kg_s.is_finite() && flow_kg_s >= 0.0) {
+            return Err(Error::Invalid("the flow must be zero or more"));
+        }
+        let name = c(body)?;
+        // SAFETY: `raw` is live until drop; the name outlives the call.
+        let status =
+            unsafe { scene_burn(self.raw.as_ptr(), name.as_ptr(), flow_kg_s, self.time_ns) };
+        Self::check(status, body)
     }
 
     /// Closes or opens one of the model's welds. Closing holds the bodies as they are now.
