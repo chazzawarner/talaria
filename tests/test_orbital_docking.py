@@ -167,6 +167,26 @@ def test_a_port_believed_to_be_elsewhere_is_missed():
     assert record.telemetry["closing_m_s"][-1] < 0  # on its way out again
 
 
+def test_what_is_plotted_follows_from_where_the_craft_are():
+    """Range, offset, angle and propellant, worked out again from the other signals."""
+    s = scenario(flight={"aim_error_m": [0.15, 0]})
+    log = {k: np.array(v) for k, v in solve(s.model_dump(by_alias=True)).telemetry.items()}
+    chaser = Rotation.from_quat(log["chaser_quaternion"], scalar_first=True)
+    target = Rotation.from_quat(log["target_quaternion"], scalar_first=True)
+    nose = log["chaser_position_m"] + chaser.apply([s.chaser.port_m, 0, 0])
+    gap = target.inv().apply(nose) - s.target.port_m
+    np.testing.assert_allclose(log["range_m"], np.linalg.norm(gap, axis=1), atol=1e-5)
+    np.testing.assert_allclose(log["lateral_m"], np.hypot(gap[:, 1], gap[:, 2]), atol=1e-5)
+    assert log["lateral_m"].max() > 0.1  # or this would show nothing
+    turned = np.degrees((target.inv() * chaser * od.FACING_BACK.inv()).magnitude())
+    np.testing.assert_allclose(log["misaligned_deg"], turned, atol=1e-3)
+    spans = np.diff(log["time_s"], prepend=0.0)
+    fired_s = (log["thruster_share"].sum(axis=1) * spans).cumsum()
+    np.testing.assert_allclose(
+        log["propellant_used_kg"], fired_s * 400 / (300 * 9.80665), atol=1e-4
+    )
+
+
 def test_too_fast_is_not_caught():
     phases = case("orbital_docking")["flight"]["phases"]
     phases[1]["speed_m_s"] = 0.15
