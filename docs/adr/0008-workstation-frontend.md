@@ -36,8 +36,8 @@ Adopted from the direction as written:
 
 ## Consequences
 
-The Bevy viewer stays until the new viewport shows the same things, then it is deleted. Two 3D
-stacks will not be maintained. React must stay within React Three Fiber's peer range
+The Bevy viewer stays until the new viewport shows the same things, then it is deleted (done
+2026-12-24). Two 3D stacks will not be maintained. React must stay within React Three Fiber's peer range
 (19 up to, not including, 19.4 for version 9.8.2).
 
 To prove before relying on it, from section 12 of the direction: node editor extensibility, dockable

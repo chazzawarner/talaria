@@ -110,7 +110,6 @@ summary. An export adds a readable report and CSV files.
 | `packages/hcw` | Guidance for rendezvous in a circular orbit |
 | `packages/basilisk` | Basilisk's dynamics, as a Rust crate and a Python module |
 | `ui` | The desktop app for recorded runs |
-| `viewer` | A smaller 3D replay for powered descent, which can also save pictures without a window |
 | `scenarios`, `assets/vehicles` | What to fly |
 
 Guidance packages never import the lab or a simulator. They plug in through entry points:
@@ -126,7 +125,7 @@ Guidance packages never import the lab or a simulator. They plug in through entr
 
 ```sh
 uv run ruff check . && uv run mypy packages && uv run pytest
-(cd packages/basilisk && cargo test); (cd viewer && cargo test)
+(cd packages/basilisk && cargo test)
 ```
 
 The app has [its own checks](ui/README.md#checks). [AGENTS.md](AGENTS.md) holds the working rules, for people

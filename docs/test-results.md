@@ -5,7 +5,6 @@ Measured 2026-12-23. Apple M5 Pro, macOS 27.2 arm64, Python 3.13.13, CVXPY 1.10.
 
     uv run pytest                      133 passed
     (cd packages/basilisk && cargo test)      7 passed
-    (cd viewer && cargo test)          3 passed
     uv run ruff check . ; uv run mypy packages      clean
 
 **Planted bugs.** 27 deliberate bugs, one at a time, across the plant, tracker, checks, run logic and
@@ -265,5 +264,3 @@ Touchdown speed in m/s, limit 0.5. The two mismatches are 3% thrust and 1% gravi
 ## Not tested
 
 Noise, dispersions, replanning, other machines, real-time execution.
-Viewer images were inspected by eye; no test compares pixels. Its keyboard and mouse controls have
-not been exercised.

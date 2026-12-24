@@ -18,7 +18,7 @@
                                               |
                                       [ checks on the flight ]
                                               |
-                                        [ run record ] ---> export, viewer, UI, replay
+                                        [ run record ] ---> export, UI, replay
 
 Three rules hold it together:
 
@@ -37,7 +37,7 @@ Three rules hold it together:
 | Contact | Basilisk's MuJoCo layer: sprung joints, contact, latches | |
 | Checks | Built for landing | Common checks plus each problem's own: see [verification](verification.md) |
 | Record | `run.json` and export zip. Landing has its own format; the rest share `talaria.record/1` | |
-| UI | Bevy replay | [Tauri and React](adr/0008-workstation-frontend.md), reading records only |
+| UI | [Tauri and React](adr/0008-workstation-frontend.md), reading records only | |
 
 ## What five problems share
 

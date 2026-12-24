@@ -77,7 +77,7 @@ expiry, structured failure, analytic truth first, Basilisk behind an adapter.
 | [jonnyhyman/G-FOLD-Python](https://github.com/jonnyhyman/G-FOLD-Python) | Licence only | GPL-3.0 | Incompatible with permissive reuse | Not read, not used |
 | [EmbersArc/SCvx](https://github.com/EmbersArc/SCvx) | `6476c39` | MIT | Dormant since 2020, readable | Reference for 6-DOF later |
 | [rocket_hover_land_sim](https://github.com/lzyang2000/rocket_hover_land_sim) | `43894a5` | **None** | No permission to reuse | Ideas only |
-| [Bevy](https://bevy.org) | 0.19.1 | MIT or Apache-2.0 | 0.20 needs Rust 1.97.1; 0.19 builds on 1.95 | Interim viewer |
+| [Bevy](https://bevy.org) | 0.19.1 | MIT or Apache-2.0 | 0.20 needs Rust 1.97.1; 0.19 builds on 1.95 | Interim viewer, since deleted |
 
 Not examined, because nothing here needs them yet: Chrono, Drake, Trick, JEOD, 42, ANISE,
 SPICE, acados, React Flow.

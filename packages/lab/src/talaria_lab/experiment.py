@@ -256,7 +256,7 @@ def manifest(run: Run | Record) -> dict[str, Any]:
 
 
 def artefact(run: Run) -> dict[str, Any]:
-    """The run.json document. The viewer and `replay` read this and nothing else."""
+    """The run.json document. The app and `replay` read this and nothing else."""
     reference = None
     if (t := run.solution.trajectory) is not None:
         reference = dict(

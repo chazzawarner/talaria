@@ -43,7 +43,7 @@ modelled in TLA+ before it is coded; 1000 seeded runs with every failure explain
 
 [ADR 8](adr/0008-workstation-frontend.md). Reads recorded runs and adds nothing to them. Gates: a
 failed run cannot be mistaken for a pass; viewport, plots and timeline always show the same instant;
-the largest run opens within 1 s. It replaces the Bevy viewer once it shows the same things.
+the largest run opens within 1 s. It has replaced the Bevy viewer.
 
 ## Later
 

@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -124,28 +123,6 @@ def _export(args: argparse.Namespace) -> int:
     return 0
 
 
-def _view(args: argparse.Namespace) -> int:
-    manifest = args.viewer / "Cargo.toml"
-    if not manifest.exists():
-        print(
-            f"error: no viewer at {args.viewer}; run from the repository root or pass --viewer",
-            file=sys.stderr,
-        )
-        return 2
-    return subprocess.run(
-        [
-            "cargo",
-            "run",
-            "--quiet",
-            "--manifest-path",
-            str(manifest),
-            "--",
-            str((args.run / "run.json").resolve()),
-            *args.viewer_args,
-        ]
-    ).returncode
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="talaria")
     commands = parser.add_subparsers(required=True)
@@ -168,12 +145,6 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("runs", type=Path, nargs="+")
     p.add_argument("--out", type=Path, required=True)
     p.set_defaults(handler=_export)
-
-    p = commands.add_parser("view", help="open a recorded run in the 3D viewer")
-    p.add_argument("run", type=Path)
-    p.add_argument("--viewer", type=Path, default=Path("viewer"))
-    p.add_argument("viewer_args", nargs="*", help="after --, passed to the viewer")
-    p.set_defaults(handler=_view)
 
     args = parser.parse_args(argv)
     try:
