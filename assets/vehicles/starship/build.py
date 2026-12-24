@@ -16,7 +16,9 @@ import math
 import numpy as np
 
 TILE = material("tiles", base="tile_base", normal="tile_normal", orm="tile_orm", tint=True)
-STEEL = material("steel", base="steel_base", normal="steel_normal", orm="steel_orm", bump=0.6, tint=True)
+STEEL = material(
+    "steel", base="steel_base", normal="steel_normal", orm="steel_orm", bump=0.6, tint=True
+)
 METAL = material("metal", base="metal_base", orm="metal_orm", metal=1)
 EDGE = material("tile_edge", (0.03, 0.03, 0.03), 0.8)
 DARK = material("dark_metal", (0.05, 0.05, 0.055), 0.45, 0.6, both=True)
@@ -117,7 +119,9 @@ def shell(rows_z, cols, a0, a1, off, mat, colour, group, uv):
 # The steel, all the way round. The texture is a quarter round and two rings high.
 barrel = [k * RING / 2 for k in range(43)]
 nose = list(np.linspace(NOSE, JOIN, 34)) + [BALL + TIP * math.sin(t) for t in np.linspace(math.asin((JOIN - BALL) / TIP), math.pi / 2, 9)[1:]]  # fmt: skip
-shell(barrel, 144, 0, 2 * math.pi, 0, STEEL, burnt, "hull", lambda a, z: (a * 2 / math.pi, z / 3.66))
+shell(
+    barrel, 144, 0, 2 * math.pi, 0, STEEL, burnt, "hull", lambda a, z: (a * 2 / math.pi, z / 3.66)
+)
 shell(nose, 144, 0, 2 * math.pi, 0, STEEL, burnt, "hull", lambda a, z: (a * 2 / math.pi, z / 3.66))
 
 # The tiles. On the nose their number across changes from band to band, as the hull narrows.
@@ -143,7 +147,17 @@ def band(z0, z1, wrap, rows, cols):
     length = np.concatenate([[0], np.cumsum([math.hypot(b - a, girth(b) - girth(a)) for a, b in zip(zs, zs[1:], strict=False)])])  # fmt: skip
     tall = max(1, round(length[-1] / ROW)) / length[-1]
     up = {z: s * tall for z, s in zip(zs, length, strict=True)}
-    shell(zs, cols, -wrap, wrap, SHIELD, TILE, ash, "tiles", lambda a, z: (a / (2 * wrap) * n / 8, up[z] / 8))
+    shell(
+        zs,
+        cols,
+        -wrap,
+        wrap,
+        SHIELD,
+        TILE,
+        ash,
+        "tiles",
+        lambda a, z: (a / (2 * wrap) * n / 8, up[z] / 8),
+    )
 
 
 band(0.12, STEP, WRAP[0], 60, 112)
@@ -151,8 +165,23 @@ edges = np.linspace(STEP, CAP, 9)
 for a, b in zip(edges, edges[1:], strict=False):
     band(a, b, WRAP[1], 8, 136)
 top = [z for z in np.linspace(CAP, BALL + TIP, 14)]
-shell(top, 144, -math.pi, math.pi, SHIELD, TILE, ash, "tiles", lambda a, z: (a / (2 * math.pi) * 5, (z - CAP) / ROW / 8))
-add("tiles", tinted(lathe([(0.20, 0), (0.0, 0.02)], 24, tile=(0.4, 0.05)), ash), TILE, Matrix.Translation((0, 0, TOP + SHIELD - 0.03)))
+shell(
+    top,
+    144,
+    -math.pi,
+    math.pi,
+    SHIELD,
+    TILE,
+    ash,
+    "tiles",
+    lambda a, z: (a / (2 * math.pi) * 5, (z - CAP) / ROW / 8),
+)
+add(
+    "tiles",
+    tinted(lathe([(0.20, 0), (0.0, 0.02)], 24, tile=(0.4, 0.05)), ash),
+    TILE,
+    Matrix.Translation((0, 0, TOP + SHIELD - 0.03)),
+)
 for s in (-1, 1):
     rim([(s * WRAP[0], z) for z in np.linspace(0.12, STEP, 40)])
     rim([(s * WRAP[1], z) for z in np.linspace(STEP, CAP, 30)])
@@ -175,7 +204,12 @@ def fitting(a, z, size, mat, off=0.0, bevel=0.02):
 for s in (1, -1):
     turn = Matrix.Rotation(s * math.pi / 2, 4, "Z")
     under, end = 39.1, 4.95
-    wide = [(4.30, 0.75, under), (4.30, 0.75, under + 0.8), (end, 0.275, under), (end, 0.275, under + 0.15)]
+    wide = [
+        (4.30, 0.75, under),
+        (4.30, 0.75, under + 0.8),
+        (end, 0.275, under),
+        (end, 0.275, under + 0.15),
+    ]
     p = [Vector((x, k * y, z)) for x, y, z in wide for k in (-1, 1)]
     bm = bmesh.new()
     v = [bm.verts.new(q) for q in p]
@@ -217,16 +251,27 @@ def outline(points, r, mat=DARK):
 
 D0, D1 = math.radians(124), math.radians(236)
 round_end = 0.425 / R
-slot = [(D0 + round_end - round_end * math.cos(t), 35.75 + 0.425 * math.sin(t)) for t in np.linspace(-math.pi / 2, math.pi / 2, 9)]
+slot = [
+    (D0 + round_end - round_end * math.cos(t), 35.75 + 0.425 * math.sin(t))
+    for t in np.linspace(-math.pi / 2, math.pi / 2, 9)
+]
 slot += [(a, 36.175) for a in np.linspace(D0 + round_end, D1 - round_end, 40)[1:-1]]
-slot += [(D1 - round_end + round_end * math.cos(t), 35.75 + 0.425 * math.sin(t)) for t in np.linspace(math.pi / 2, -math.pi / 2, 9)]
+slot += [
+    (D1 - round_end + round_end * math.cos(t), 35.75 + 0.425 * math.sin(t))
+    for t in np.linspace(math.pi / 2, -math.pi / 2, 9)
+]
 slot += [(a, 35.325) for a in np.linspace(D1 - round_end, D0 + round_end, 40)[1:-1]]
 outline(slot, 0.022)
 for k in range(40):  # upright slots under the door
     a = math.radians(122 + 116 * (k + 0.5) / 40)
     if min(abs(math.degrees(a) - q) for q in (140, 220, 165, 195)) > 2.5:
         fitting(a, 32.8, (0.03, 0.07, 0.95), BLACK, 0.0)
-for a, z in ((156, 2.55), (204, 2.55), (140, 34.5), (220, 34.5)):  # drogues, all facing straight back
+for a, z in (
+    (156, 2.55),
+    (204, 2.55),
+    (140, 34.5),
+    (220, 34.5),
+):  # drogues, all facing straight back
     a = math.radians(a)
     x, y, _ = out(a, R, z)
     face = min(x - 0.10, -R * math.cos(math.asin(min(1, (abs(y) + 0.4) / R))) - 0.42)
@@ -236,19 +281,40 @@ for a, z in ((156, 2.55), (204, 2.55), (140, 34.5), (220, 34.5)):  # drogues, al
 for s in (-1, 1):  # raceways, ending in the vents' hoods
     a = back + s * math.radians(15)
     zs = np.linspace(3.4, 34.6, 40)
-    shell(zs, 4, a - 0.045, a + 0.045, 0.16, STEEL, burnt, "hull", lambda b, z: (b * 2 / math.pi, z / 3.66))
+    shell(
+        zs,
+        4,
+        a - 0.045,
+        a + 0.045,
+        0.16,
+        STEEL,
+        burnt,
+        "hull",
+        lambda b, z: (b * 2 / math.pi, z / 3.66),
+    )
     for e in (-0.045, 0.045):
         k = 1 if e > 0 else -1
         add("hull", grid(1, 30, lambda i, j: out(a + e, R + (0.16 if (i > 0) == (k > 0) else 0), 3.4 + 31.2 * j / 30), lambda i, j: (i, j)), METAL)  # fmt: skip
-    ball = lathe([(0.20 * math.cos(t), 0.9 * math.sin(t)) for t in np.linspace(0, math.pi / 2, 8)], 20)
+    ball = lathe(
+        [(0.20 * math.cos(t), 0.9 * math.sin(t)) for t in np.linspace(0, math.pi / 2, 8)], 20
+    )
     add("hull", ball, METAL, Matrix.Translation(out(a, R, 34.6)))
     fitting(back + s * math.radians(13), 3.0, (0.42, 0.75, 1.3), METAL, 0.05, 0.12)
     fitting(back + s * math.radians(13), 2.36, (0.34, 0.62, 0.04), BLACK, 0.05, 0.0)
     cover(back + s * math.radians(32), 41.0, 0.75, 0.75, 0.03, DARK)
     fitting(back + s * 0.045, 3.05, (0.08, 0.27, 0.87), METAL, 0.05)
-    tube("hull", out(back + s * 0.045, R + 0.05, 3.0), out(back + s * 0.045, R + 0.17, 3.0), 0.11, DARK, 24)
+    tube(
+        "hull",
+        out(back + s * 0.045, R + 0.05, 3.0),
+        out(back + s * 0.045, R + 0.17, 3.0),
+        0.11,
+        DARK,
+        24,
+    )
     fitting(back + s * 0.093, 3.05, (0.12, 0.05, 1.15), DARK, 0.05)
-tube("hull", out(math.radians(224), R - 0.1, 9), out(math.radians(224), R + 0.02, 9), 0.30, DARK, 32)
+tube(
+    "hull", out(math.radians(224), R - 0.1, 9), out(math.radians(224), R + 0.02, 9), 0.30, DARK, 32
+)
 for k in range(30):  # a band of slats
     a = math.radians(130 + 100 * (k + 0.5) / 30)
     if abs(abs(math.degrees(a) - 180) - 15) > 4:
@@ -288,7 +354,17 @@ def nozzle(group, contour, height, mat, hoops=(), seg=64):
 # The three that swivel, their exits level with the skirt.
 PIVOT = 2.9
 ENGINES = [(0.55, 0.953), (0.55, -0.953), (-1.1, 0.0)]
-SEA = [(0, 0.65), (0.2, 0.62), (0.5, 0.55), (0.8, 0.45), (1.0, 0.37), (1.25, 0.25), (1.5, 0.16), (1.62, 0.20), (1.85, 0.21)]
+SEA = [
+    (0, 0.65),
+    (0.2, 0.62),
+    (0.5, 0.55),
+    (0.8, 0.45),
+    (1.0, 0.37),
+    (1.25, 0.25),
+    (1.5, 0.16),
+    (1.62, 0.20),
+    (1.85, 0.21),
+]
 for k, (x, y) in enumerate(ENGINES):
     g = f"raptor_{k}"
     nozzle(g, SEA, PIVOT, BELL, (0.06, 1.09, 1.14))
@@ -297,16 +373,46 @@ for k, (x, y) in enumerate(ENGINES):
     tube(g, (0, 0, 2.56 - PIVOT), (0, 0, 2.62 - PIVOT), 0.25, METAL, 32)
     tube(g, (0, 0, 2.62 - PIVOT), (0, 0, 0.35), 0.13, DARK, 24)
     turn = math.atan2(y, x)
-    for off, r, h in ((0.5, 0.13, 0.9), (-0.7, 0.11, 0.75)):  # its two pumps, folded into the casting
+    for off, r, h in (
+        (0.5, 0.13, 0.9),
+        (-0.7, 0.11, 0.75),
+    ):  # its two pumps, folded into the casting
         c, s = math.cos(turn + off), math.sin(turn + off)
-        tube(g, (0.30 * c, 0.30 * s, 1.75 - PIVOT), (0.27 * c, 0.27 * s, 1.75 + h - PIVOT), r, METAL, 24)
-        pipe(g, arc((0.30 * c, 0.30 * s, 1.78 - PIVOT), (0.40 * c, 0.40 * s, 1.08 - PIVOT), (0.12 * c, 0.12 * s, 0), 10), 0.05, METAL, 12)
+        tube(
+            g,
+            (0.30 * c, 0.30 * s, 1.75 - PIVOT),
+            (0.27 * c, 0.27 * s, 1.75 + h - PIVOT),
+            r,
+            METAL,
+            24,
+        )
+        pipe(
+            g,
+            arc(
+                (0.30 * c, 0.30 * s, 1.78 - PIVOT),
+                (0.40 * c, 0.40 * s, 1.08 - PIVOT),
+                (0.12 * c, 0.12 * s, 0),
+                10,
+            ),
+            0.05,
+            METAL,
+            12,
+        )
     for off in (1.9, 2.9):  # the struts that swivel it
         c, s = math.cos(turn + off), math.sin(turn + off)
         tube(g, (0.26 * c, 0.26 * s, 1.95 - PIVOT), (0.55 * c, 0.55 * s, 0.15), 0.045, DARK, 12)
 
 # The three for a vacuum. The bay hides everything above their nozzles.
-VAC = [(0, 1.17), (0.4, 1.11), (0.9, 1.01), (1.5, 0.87), (2.1, 0.69), (2.6, 0.51), (3.0, 0.34), (3.3, 0.19)]
+VAC = [
+    (0, 1.17),
+    (0.4, 1.11),
+    (0.9, 1.01),
+    (1.5, 0.87),
+    (2.1, 0.69),
+    (2.6, 0.51),
+    (3.0, 0.34),
+    (3.3, 0.19),
+]
 for k in range(3):
     nozzle(f"vacuum_{k}", VAC, 0.0, BELL, (0.05, 0.5, 1.0, 1.5, 2.0, 2.5), 72)
     for t in range(3):  # braces to the skirt
@@ -380,7 +486,10 @@ base = (low - H_F).dot(AXIS_F)
 long_f = (high - low).length
 # Its outer edge runs up the ship from z = 42.4 to 44.4, 3.7 m out.
 SPAN_F = 3.7
-edge = [(Vector((0, 0, z)) - Vector((0, 0, H_F.z))).dot(Vector((0, 0, 1))) / AXIS_F.z for z in (42.4, 44.4)]
+edge = [
+    (Vector((0, 0, z)) - Vector((0, 0, H_F.z))).dot(Vector((0, 0, 1))) / AXIS_F.z
+    for z in (42.4, 44.4)
+]
 
 
 def fore(t):
@@ -397,10 +506,38 @@ def aft(t):
 
 for k, s in enumerate((1, -1)):
     mirror = Matrix.Diagonal((1, s, 1))
-    flap(f"flap_{k}", H_F, mirror @ AXIS_F, mirror @ Vector(FORE), fore, SPAN_F, lambda t: 0.34, (TILE, STEEL), 0.02)
-    flap(f"flap_{2 + k}", H_A, (0, 0, 1), mirror @ Vector(AFT), aft, SPAN_A, lambda t: 0.70 - 0.35 * t, (TILE, TILE), 0.02)
+    flap(
+        f"flap_{k}",
+        H_F,
+        mirror @ AXIS_F,
+        mirror @ Vector(FORE),
+        fore,
+        SPAN_F,
+        lambda t: 0.34,
+        (TILE, STEEL),
+        0.02,
+    )
+    flap(
+        f"flap_{2 + k}",
+        H_A,
+        (0, 0, 1),
+        mirror @ Vector(AFT),
+        aft,
+        SPAN_A,
+        lambda t: 0.70 - 0.35 * t,
+        (TILE, TILE),
+        0.02,
+    )
     # The fixed fairings the hinges hide in.
-    hub = [(0.38, 1.25), (0.41, 1.4), (0.41, 15.0), (0.36, 15.6), (0.24, 16.2), (0.08, 16.65), (0.0, 16.7)]
+    hub = [
+        (0.38, 1.25),
+        (0.41, 1.4),
+        (0.41, 15.0),
+        (0.36, 15.6),
+        (0.24, 16.2),
+        (0.08, 16.65),
+        (0.0, 16.7),
+    ]
     fair = lathe([(0.0, 1.25), *hub], 28, tile=(1.3, 1))
     for loop in fair.loops:
         fair.uv_layers[0].data[loop.index].uv[1] = fair.vertices[loop.vertex_index].co.z / (8 * ROW)
@@ -411,7 +548,17 @@ for k, s in enumerate((1, -1)):
             v.co.x, v.co.y = v.co.x * (R - 0.02) / away, v.co.y * (R - 0.02) / away
     add("tiles", tinted(fair, ash), TILE)
     a, b = mirror @ (low - AXIS_F * 0.15), mirror @ (high + AXIS_F * 0.15)
-    slim = lathe([(0.0, 0.0), (0.14, 0.05), (0.21, 0.3), (0.21, long_f), (0.10, long_f + 0.25), (0.0, long_f + 0.3)], 24)
+    slim = lathe(
+        [
+            (0.0, 0.0),
+            (0.14, 0.05),
+            (0.21, 0.3),
+            (0.21, long_f),
+            (0.10, long_f + 0.25),
+            (0.0, long_f + 0.3),
+        ],
+        24,
+    )
     for loop in slim.loops:
         slim.uv_layers[0].data[loop.index].uv[1] = slim.vertices[loop.vertex_index].co.z / (8 * ROW)
     slim.transform(along(a, b))
@@ -430,7 +577,9 @@ for k, (x, y) in enumerate(ENGINES):
     made[f"raptor_{k}"].location = (x, y, PIVOT)
 for k in range(3):
     made[f"vacuum_{k}"].location = out(2 * math.pi * k / 3, 2.95, 0.0)
-for k, at in enumerate((H_F, Matrix.Diagonal((1, -1, 1)) @ H_F, H_A, Matrix.Diagonal((1, -1, 1)) @ H_A)):
+for k, at in enumerate(
+    (H_F, Matrix.Diagonal((1, -1, 1)) @ H_F, H_A, Matrix.Diagonal((1, -1, 1)) @ H_A)
+):
     made[f"flap_{k}"].location = at
 result = {
     "triangles": {k: sum(len(p.vertices) - 2 for p in o.data.polygons) for k, o in made.items()},

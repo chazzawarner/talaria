@@ -43,8 +43,22 @@ clad = 4 * step
 for side in range(4):
     turn = Matrix.Rotation(side * math.pi / 2, 4, "Z")
     for k in range(4):
-        box("tower", turn @ Vector((HALF + 0.1, 0, (k + 0.5) * step - 0.35)), (0.5, 2 * HALF - 1.0, step - 0.8), CLAD, turn, 0.05)
-    box("tower", turn @ Vector((HALF + 0.15, 0, TOP - step / 2 - 0.3)), (0.4, 2 * HALF + 0.6, step * 0.62), DARK, turn, 0.05)
+        box(
+            "tower",
+            turn @ Vector((HALF + 0.1, 0, (k + 0.5) * step - 0.35)),
+            (0.5, 2 * HALF - 1.0, step - 0.8),
+            CLAD,
+            turn,
+            0.05,
+        )
+    box(
+        "tower",
+        turn @ Vector((HALF + 0.15, 0, TOP - step / 2 - 0.3)),
+        (0.4, 2 * HALF + 0.6, step * 0.62),
+        DARK,
+        turn,
+        0.05,
+    )
 box("tower", (0, 0, TOP + 0.1), (13, 13, 0.4), FRAME)
 for sx, sy in corners:  # a handrail and the pulleys over the arms
     box("tower", (sx * 6.3, 0, TOP + 1.2), (0.1, 12.6, 0.1), PALE, bevel=0)
@@ -64,7 +78,14 @@ for z in (84.0, 88.0):
     tube("tower", (-HALF, -3.0, z), (-HALF - 15, 6.0, z), 0.35, FRAME, 10)
 for k in range(6):
     f = k / 5
-    tube("tower", (-HALF - 15 * f, 3 + 3 * f, 84), (-HALF - 15 * min(1, f + 0.2), 3 + 3 * min(1, f + 0.2), 88), 0.18, FRAME, 8)
+    tube(
+        "tower",
+        (-HALF - 15 * f, 3 + 3 * f, 84),
+        (-HALF - 15 * min(1, f + 0.2), 3 + 3 * min(1, f + 0.2), 88),
+        0.18,
+        FRAME,
+        8,
+    )
 
 # The truck that rides the tower, and an arm each side of the ship.
 low = RAIL_TOP - 3.6
@@ -74,7 +95,14 @@ for z in (RAIL_TOP - 1.0, low - 3.0):
     for x in (-1, 1):
         box("truck", (x * (HALF + 1.5), 0, z), (0.9, 2 * HALF + 3.9, 1.2), ARM)
 for sx, sy in corners:
-    tube("truck", (sx * (HALF + 1.5), sy * (HALF + 1.5), low - 3), (sx * (HALF + 1.5), sy * (HALF + 1.5), RAIL_TOP - 1), 0.4, ARM, 10)
+    tube(
+        "truck",
+        (sx * (HALF + 1.5), sy * (HALF + 1.5), low - 3),
+        (sx * (HALF + 1.5), sy * (HALF + 1.5), RAIL_TOP - 1),
+        0.4,
+        ARM,
+        10,
+    )
 # The arms leave from a corner of the tower, as its outline on the map shows.
 TURN = math.radians(30.3)
 for part in groups["tower"] + groups["truck"]:
@@ -85,10 +113,21 @@ for s in (-1, 1):
     hinge = Vector((6.4 + 0.5 * s, s * (HALF + 1.7), 0))
     for z in (RAIL_TOP - 1.0, low - 3.0):
         tube("arms", hinge + Vector((0, 0, z)), (3.2 + 1.5 * s, s * 5.2, z), 0.7, ARM, 12)
-    tube("arms", hinge + Vector((0, 0, low - 3.6)), hinge + Vector((0, 0, RAIL_TOP - 0.4)), 0.65, ARM, 20)
+    tube(
+        "arms",
+        hinge + Vector((0, 0, low - 3.6)),
+        hinge + Vector((0, 0, RAIL_TOP - 0.4)),
+        0.65,
+        ARM,
+        20,
+    )
     # A truss of three long tubes: one just under the rail, one outboard, one below.
     near, far, deep = INNER + WIDE / 2, INNER + 4.4, INNER + 2.6
-    ends = [((near, RAIL_TOP - 1.35), 0.45), ((far, RAIL_TOP - 1.6), 0.4), ((deep, low - 1.6), 0.42)]
+    ends = [
+        ((near, RAIL_TOP - 1.35), 0.45),
+        ((far, RAIL_TOP - 1.6), 0.4),
+        ((deep, low - 1.6), 0.42),
+    ]
     nodes = []
     for (y, z), r in ends:
         a, b = Vector((hinge.x, s * max(y, HALF + 0.6), z)), Vector((END, s * y, z))
@@ -105,24 +144,48 @@ for s in (-1, 1):
             q = [a.lerp(b, (k + 1) / n) for a, b in nodes]
             for i in range(3):
                 tube("arms", p[i], q[(i + 1) % 3], 0.17, ARM, 8)
-    box("arms", ((hinge.x + END) / 2 + 1, s * (far - 1.2), RAIL_TOP - 1.05), (END - hinge.x - 2, 1.4, 0.08), DARK)
+    box(
+        "arms",
+        ((hinge.x + END) / 2 + 1, s * (far - 1.2), RAIL_TOP - 1.05),
+        (END - hinge.x - 2, 1.4, 0.08),
+        DARK,
+    )
     box("arms", (CATCH, s * (INNER + WIDE / 2), RAIL_TOP - 1.25), (LONG + 2, 1.3, 0.3), ARM)
     # The rail, on its springs: a bed with ribbed pads on top.
     g = "rail_0" if s > 0 else "rail_1"
     box(g, (CATCH, s * (INNER + WIDE / 2), RAIL_TOP - 0.32), (LONG, WIDE, 0.36), ARM, bevel=0.02)
     for k in range(32):
-        box(g, (CATCH - LONG / 2 + LONG * (k + 0.5) / 32, s * (INNER + WIDE / 2), RAIL_TOP - 0.07), (LONG / 32 - 0.04, WIDE - 0.02, 0.14), PAD, bevel=0.02)
+        box(
+            g,
+            (CATCH - LONG / 2 + LONG * (k + 0.5) / 32, s * (INNER + WIDE / 2), RAIL_TOP - 0.07),
+            (LONG / 32 - 0.04, WIDE - 0.02, 0.14),
+            PAD,
+            bevel=0.02,
+        )
+    for k in range(6):  # what it slides down on
+        x = CATCH + LONG * (k / 5 - 0.5) * 0.92
+        box(g, (x, s * (INNER + WIDE / 2), RAIL_TOP - 0.95), (0.5, 0.7, 0.95), FRAME, bevel=0.02)
 for y in (-2.2, 2.2):  # the ropes it hangs from
     tube("arms", (10.2, y * 0.6 - 2.4, RAIL_TOP - 1), (10.2, y * 0.6 - 2.4, TOP - 5), 0.06, DARK, 6)
 
 # The launch mount under the arms. Only its place and rough size are judged from pictures.
 ring = [(6.2, 6.5), (6.2, 9.0), (4.9, 9.0), (4.9, 6.5)]
 add("mount", lathe(ring, 48), PALE, Matrix.Translation((CATCH, 0, 0)))
-slab("mount", [(CATCH - 14, -14), (CATCH + 14, -14), (CATCH + 14, 14), (CATCH - 14, 14)], 0.0, 6.5, CONCRETE, CONCRETE, [circle(CATCH, 0, 5.2)])
+slab(
+    "mount",
+    [(CATCH - 14, -14), (CATCH + 14, -14), (CATCH + 14, 14), (CATCH - 14, 14)],
+    0.0,
+    6.5,
+    CONCRETE,
+    CONCRETE,
+    [circle(CATCH, 0, 5.2)],
+)
 box("mount", (0, 0, 0.6), (19, 19, 1.2), CONCRETE)
 
 root = empty("starbase", (0, 0, 0))
 made = {name: joined(name) for name in groups}
 for part in made.values():
     part.parent = root
-result = {"triangles": {k: sum(len(p.vertices) - 2 for p in o.data.polygons) for k, o in made.items()}}
+result = {
+    "triangles": {k: sum(len(p.vertices) - 2 for p in o.data.polygons) for k, o in made.items()}
+}

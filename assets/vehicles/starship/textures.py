@@ -44,18 +44,20 @@ def steel(w=2048, h=1024):
     y, x = np.mgrid[:h, :w]
     across, up = x / w * 7.07, (1 - y / h) * 3.66
     ring = up % 1.83
-    weld = np.exp(-(np.minimum(ring, 1.83 - ring) / 0.012) ** 2)
+    weld = np.exp(-((np.minimum(ring, 1.83 - ring) / 0.012) ** 2))
     seam = np.where(up < 1.83, 2.1, 5.4)
-    weld = np.maximum(weld, np.exp(-(np.abs(across - seam) / 0.012) ** 2))
-    burnt = np.exp(-(np.minimum(ring, 1.83 - ring) / 0.07) ** 2)
+    weld = np.maximum(weld, np.exp(-((np.abs(across - seam) / 0.012) ** 2)))
+    burnt = np.exp(-((np.minimum(ring, 1.83 - ring) / 0.07) ** 2))
     # Stiffeners inside show as rows of spot welds.
     pitch = 7.07 / 24
     rib = np.abs(across % pitch - pitch / 2)
-    spot = np.exp(-((rib / 0.010) ** 2) - (((ring % 0.09) - 0.045) / 0.010) ** 2) * (ring > 0.12) * (ring < 1.71)  # fmt: skip
+    row = (ring % 0.09) - 0.045
+    spot = np.exp(-((rib / 0.010) ** 2) - (row / 0.010) ** 2) * (np.abs(ring - 0.915) < 0.795)
     grain = noise((h, w), (0.6, 30), 3) - 0.5
     cloud, drip = noise((h, w), 70, 4), noise((h, w), (120, 5), 5)
     sheet = np.where(up < 1.83, 0.0, 0.025)
-    tone = 0.60 + sheet + 0.07 * cloud + 0.05 * grain + 0.05 * (drip - 0.5) - 0.10 * weld - 0.05 * spot  # fmt: skip
+    tone = 0.60 + sheet + 0.07 * cloud + 0.05 * grain + 0.05 * (drip - 0.5)
+    tone = tone - 0.10 * weld - 0.05 * spot
     tint = 1 - 0.13 * burnt[..., None] * np.array([0.3, 0.75, 1.0])
     save("steel_base", tone[..., None] * tint * np.array([1.0, 0.995, 0.98]))
     wave = noise((h, w), (45, 30), 6) * 34 + 10 * np.cos(2 * np.pi * across / pitch)
