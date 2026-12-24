@@ -1,6 +1,6 @@
 # 11. What Basilisk does, and what Talaria does
 
-**Proposed, 2026-12-24.** Replaces the rule "physics belongs to Basilisk", which grew out of
+**Accepted, 2026-12-24.** Replaces the rule "physics belongs to Basilisk", which grew out of
 [ADR 10](0010-library-first.md) and says too little. The rest of ADR 10 stands. Redrafted the same day: the first
 draft gave all guidance, navigation and control to Talaria, as if Basilisk had none.
 
