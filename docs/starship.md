@@ -62,7 +62,7 @@ From 30 to 70° ours gives 25 to 45% too little lift and drag, and about half th
 
 So it can be trusted near broadside, where the ship falls, and not in the middle of the flip. A test doubles the
 part that is weak, tells the flight software nothing, and the ship is still caught: engines dominate there. It knows
-nothing of Mach number, so it must not be used above about Mach 0.5, nor of exhaust blowing against the flow.
+nothing of Mach number, so it must not be used above about Mach 0.4, nor of exhaust blowing against the flow.
 
 ## Guidance and control, not SpaceX's
 
@@ -112,7 +112,7 @@ Set before the results they judge, and not changed since.
 
 | Added | Where | For the next scenario |
 |---|---|---|
-| Air on a slender body with hinged plates, in Basilisk | `packages/basilisk/cpp/air.h`, `Scene::fly_in` | Anything that falls through air below Mach 0.5 |
+| Air on a slender body with hinged plates, in Basilisk | `packages/basilisk/cpp/air.h`, `Scene::fly_in` | Anything that falls through air below Mach 0.4 |
 | The same air for flight software and checks | `packages/lab/src/talaria_lab/air.py` | Mars 2020 needs other coefficients, by Mach number |
 | Mass that falls as propellant burns, in a scene | `packages/basilisk/src/scene.rs` | Refuelling |
 | Engines that swivel, sharing force and torque | `packages/lab/src/talaria_lab/gimbal.py` | Any craft with a cluster |

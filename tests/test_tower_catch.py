@@ -210,15 +210,28 @@ def test_a_plan_upward_is_the_least_effort_there_is():
     np.testing.assert_allclose(flown, solved.x, atol=1e-2)
 
 
-def test_the_point_it_steers_by_is_not_pushed_the_wrong_way(log):
-    """Push the engines' end sideways: at first the point on the axis that the flight software
-    steers by stays where it is, while the centre of mass sets off the wrong way."""
-    ship = SCENARIO.ship
-    ahead = ship.inertia_kg_m2[1] / SCENARIO.initial.mass_kg / BELOW
-    f, m, inertia = 1e5, SCENARIO.initial.mass_kg, ship.inertia_kg_m2[1]
-    middle, turn = f / m, -f * BELOW / inertia  # a push along x at -z turns it about -y
-    assert middle > 0
-    assert middle + turn * ahead == pytest.approx(0)
+def test_the_point_it_steers_by_is_not_pushed_the_wrong_way():
+    """Push the engines' end sideways for a moment. The centre of mass sets off that way, but what
+    the flight software steers by must not: there, swinging the nose back cancels it."""
+    ship, tower = SCENARIO.ship, SCENARIO.tower
+    known = flip_flight.Known(
+        ship.shape, SCENARIO.air, ship.engines, ship.centre_of_mass_m, ship.pins.height_m,
+        ship.inertia_kg_m2, SCENARIO.initial.mass_kg, ship.roll_torque_n_m,
+        tower.middle_m, tower.along, SCENARIO.gravity_m_s2,
+    )  # fmt: skip
+    computer = flip_flight.Computer(SCENARIO.flight, known)
+    impulse = np.array([1e5, 0, 0])
+    speed = impulse / SCENARIO.initial.mass_kg
+    spin = np.cross([0, 0, -BELOW], impulse) / np.array(ship.inertia_kg_m2)
+    nav = RigidNavigation(
+        0, tower.middle_m, speed, np.array([1.0, 0, 0, 0]), spin, SCENARIO.initial.mass_kg,
+        EARTH_SITE_ENU,
+    )  # fmt: skip
+    size = np.linalg.norm(speed)
+    computer.phase = FLIP  # by its centre of mass, until the engines steer
+    assert np.linalg.norm(computer._here(nav)[1]) == pytest.approx(size)
+    computer.phase = CAPTURE
+    assert np.linalg.norm(computer._here(nav)[1]) < 1e-9 * size
 
 
 def test_flight_software_sees_only_navigation(monkeypatch):

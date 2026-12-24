@@ -75,6 +75,7 @@ Smaller decisions, all 2026-12-23:
 | The real docking's clock starts at contact seen in the picture, not at the call | They differ by 3.2 s, or 25 cm of range |
 | Hooks close once the ring is in and still | Closing on a creeping craft gave 4.3 kN, above the standard's limit |
 | The air is Jorgensen's method in slices, with plates for flaps | It can be checked against a published flow solution, and nothing in it is fitted. It is weak in mid-flip, and a test shows the catch does not hang on that |
+| That air is our own model, run and integrated by Basilisk (`cpp/air.h`) | An exception to "physics belongs to Basilisk". Its drag models are a ball and flat facets in thin air, with no lift from a long hull |
 | The ship's mass is inferred from its engines' least throttle | None is published. The fall speed is then a prediction, and came out right |
 | Each phase of the landing is planned once and then tracked | Asked again every tick, D'Souza's law and a slow-turning ship chased each other and diverged |
 | Along the ground the plan has least jerk, not least acceleration | A 50 m ship cannot change its lean at once, and least acceleration asks it to |
