@@ -295,6 +295,15 @@ impl Scene {
         Self::check(status, name)
     }
 
+    /// Change how long the steps are from here on: long in free flight, short near contact.
+    pub fn set_step(&mut self, step_ns: u64) -> Result<(), Error> {
+        if step_ns == 0 || (self.origin.is_some() && step_ns > MAX_STEP_NS) {
+            return Err(Error::Invalid("step"));
+        }
+        self.step_ns = step_ns;
+        Ok(())
+    }
+
     pub fn advance(&mut self, until_ns: u64) -> Result<(), Error> {
         if until_ns <= self.time_ns {
             return Err(Error::NotInFuture);

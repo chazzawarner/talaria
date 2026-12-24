@@ -214,6 +214,10 @@ impl PyScene {
         Ok(self.0.latch(name, closed)?)
     }
 
+    fn set_step(&mut self, step_ns: u64) -> PyResult<()> {
+        Ok(self.0.set_step(step_ns)?)
+    }
+
     fn advance(&mut self, until_ns: u64) -> PyResult<()> {
         Ok(self.0.advance(until_ns)?)
     }

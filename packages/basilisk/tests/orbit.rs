@@ -123,6 +123,25 @@ fn a_motor_pushes_both_ways_and_moves_nothing_overall() {
 }
 
 #[test]
+fn steps_may_change_on_the_way() {
+    // A ring left ringing on its spring: long steps blur it, by an amount short ones do not.
+    let end = |change: Option<u64>| {
+        let mut scene = Scene::in_orbit(CRAFT, orbit(), STEP, &["push"], &["slide"]).unwrap();
+        scene.drive("slide", 25.0).unwrap();
+        if let Some(step) = change {
+            scene.set_step(step).unwrap();
+        }
+        scene.advance(S / 5).unwrap();
+        scene.joint("slide").unwrap()
+    };
+    let fine = end(Some(STEP / 200));
+    let (short, long) = ((end(Some(STEP / 2)) - fine).abs(), (end(None) - fine).abs());
+    assert!(short < long / 10.0, "{short} against {long}"); // fourth order: 16 times
+    let mut scene = Scene::in_orbit(CRAFT, orbit(), STEP, &[], &[]).unwrap();
+    assert!(scene.set_step(0).is_err() && scene.set_step(S).is_err());
+}
+
+#[test]
 fn a_body_without_a_name_falls_too() {
     let model = r#"<mujoco><worldbody><body pos="0 0 100"><freejoint/><geom type="sphere" size="1"/>
       <body name="held"/></body></worldbody></mujoco>"#;
