@@ -21,9 +21,14 @@ steps in place of 10 it needs 68 on both, and the time moves by 1e-7 s against a
 **Shorter CI, 2026-12-24.** The app's checks and its browser tests ran one after another in one job of 5 min
 14 s. They now run in three jobs side by side, and compiled C++ is kept between runs. The app's
 slowest job took 1 min 44 s to 2 min 25 s in three runs with the cache, and the library's 1 min 43 s to
-3 min 24 s: GitHub's machines vary by about two to one. Every test is still run. Half of Chromium's
-time is one test, the Moon drawn without a graphics card. A smaller window did not help, nor did plainer
-shadows, so it is left alone.
+3 min 24 s: GitHub's machines vary by about two to one. Half of Chromium's
+time was the Moon, drawn without a graphics card, so on Linux only WebKit draws it now.
+
+**Cheaper flights and plans, 2026-12-24.** Successive convexification set its problem up more slowly than
+it needed to: six of the paper's cases took 12.5 s of processor time and now take 8.9 s, with flight times
+within 5e-6 s. Docking and touchdown took 14.1 s over six scenarios and now take 7.5 s, with every
+telemetry value the same. Two gaps found on the way are now tested: the work done by the engine, and
+refusing an attitude that is not of unit length.
 
 **Planted bugs.** 27 deliberate bugs, one at a time, across the plant, tracker, checks, run logic and
 schemas. A suite of 92 tests, covering about 94% of the code, caught 16. It now catches all 27. The

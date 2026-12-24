@@ -8,6 +8,7 @@ from conftest import document as case
 from pydantic import ValidationError
 from scipy.spatial.transform import Rotation
 from talaria_basilisk import Scene
+from talaria_contracts import NS_PER_S, RigidTruth
 from talaria_lab.problems import solve
 from talaria_lab.problems import touchdown as td
 
@@ -187,3 +188,20 @@ def test_a_leg_that_pushes_back_harder_is_caught(monkeypatch):
 def test_nonsense_is_refused(changes):
     with pytest.raises((ValidationError, ValueError)):
         solve(document(**changes))
+
+
+def test_the_work_of_a_steady_push_by_hand():
+    def at(seconds, tilt_deg, position, rate):
+        q = Rotation.from_euler("y", tilt_deg, degrees=True).as_quat(scalar_first=True)
+        return RigidTruth(round(seconds * NS_PER_S), position, (0, 0, 0), q, (0, rate, 0), 1.0)
+
+    # 100 N along an axis leaning 60 degrees then 0, moved 2 m along x and 3 m up; 5 N m turning.
+    before, after = at(0, 60, (0, 0, 0), 0.2), at(0.5, 0, (2, 0, 3), 0.4)
+    by_hand = 100 * (2 * np.sqrt(3) / 4 + 3 * 0.75) + 5 * 0.3 * 0.5
+    assert td._work_j(before, after, 100, np.array([0, 5, 0])) == pytest.approx(by_hand, rel=1e-12)
+
+
+@pytest.mark.parametrize("q", [(1, 0, 0), (1, 0, 0, 0.01), (0, 0, 0, 0), (np.nan, 0, 0, 0)])
+def test_an_attitude_must_be_a_unit_quaternion(q):
+    with pytest.raises(ValueError, match="unit length"):
+        RigidTruth(0, (0, 0, 0), (0, 0, 0), q, (0, 0, 0), 1.0)

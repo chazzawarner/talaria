@@ -489,7 +489,9 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
   ['carter1991_case3', 'Passed', ['Position', 'Velocity', 'Burns', 'Error Of Linear Plan']],
 ]
 for (const [name, verdict, plots] of PROBLEMS)
-  test(`${name} opens, draws and plays`, async ({ page }) => {
+  test(`${name} opens, draws and plays`, async ({ page, browserName }) => {
+    // It would be over half of Chromium's time. WebKit draws the Moon here too, and is what the app uses.
+    test.skip(name === 'blue_ghost_m1' && browserName === 'chromium' && process.platform === 'linux', 'too slow without a graphics card')
     // Without a graphics card each frame of the Moon and the modelled lander takes seconds.
     if (name === 'blue_ghost_m1' && process.platform === 'linux') test.setTimeout(180_000)
     await start(page)
