@@ -134,7 +134,7 @@ function Failures({ campaign: c, busy }: { campaign: Record; busy: boolean }) {
   return (
     <section>
       <h3>Failures</h3>
-      {c.failures.length === 0 ? <p className="dim">None in {c.runs.length} runs.</p> : (
+      {c.failures.length === 0 ? <p className="dim">None</p> : (
         <table className="data" aria-label="Failures"><tbody>
           {c.failures.map((f) => (
             <tr key={f.outcome + f.reason}>
@@ -218,7 +218,6 @@ export function Campaign({ campaign: c }: { campaign: Record }) {
     <div className={`campaign ${c.corridor ? 'split' : ''}`} role="region" aria-label="Campaign">
       {c.corridor && <FlightPaths campaign={c} corridor={c.corridor} />}
       <div className="told">
-      {c.description && <p>{c.description}</p>}
       {busy && <p role="status">Flying that run again.</p>}
       {problem && <pre className="log" role="alert">{problem}</pre>}
       <div className="cards">

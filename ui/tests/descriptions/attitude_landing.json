@@ -1,34 +1,180 @@
 {
- "schema": "talaria.description/1",
+ "schema": "talaria.description/2",
  "problem": "attitude_landing",
  "name": "szmuk2018_out_of_plane",
  "description": "Szmuk and Acikmese 2018, second case. The lander starts at 45 degrees to its target.",
  "goal": "Land in the least time with a lander that must turn to steer: its engine swivels a little, and pushes from below the centre of mass.",
  "equations": [
   {
-   "name": "Least time",
-   "latex": "\\min_{T(t)}\\; t_f"
+   "role": "minimise",
+   "name": "Flight time",
+   "latex": "t_f",
+   "uses": []
   },
   {
-   "name": "Motion",
-   "latex": "\\dot r = v, \\quad \\dot v = g + \\frac{R(q)\\, T}{m}, \\quad \\dot m = -\\frac{\\lVert T \\rVert}{I_{sp}\\, g_0}"
+   "role": "over",
+   "name": "Thrust",
+   "latex": "T(t), \\quad 0 \\le t \\le t_f",
+   "uses": []
   },
   {
+   "role": "dynamics",
+   "name": "Position",
+   "latex": "\\dot r = v",
+   "uses": []
+  },
+  {
+   "role": "dynamics",
+   "name": "Velocity",
+   "latex": "\\dot v = g + \\frac{R(q)\\, T}{m}",
+   "uses": [
+    "g"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Mass",
+   "latex": "\\dot m = -\\frac{\\lVert T \\rVert}{I_{sp}\\, g_0}",
+   "uses": [
+    "I_{sp}"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Attitude",
+   "latex": "\\dot q = \\tfrac{1}{2}\\, q \\otimes (0, \\omega)",
+   "uses": []
+  },
+  {
+   "role": "dynamics",
    "name": "Turning",
-   "latex": "\\dot q = \\tfrac{1}{2}\\, q \\otimes (0, \\omega), \\quad J\\dot\\omega = \\ell \\times T - \\omega \\times J\\omega"
+   "latex": "J\\dot\\omega = (0, 0, -\\ell) \\times T - \\omega \\times J\\omega",
+   "uses": [
+    "J",
+    "\\ell"
+   ]
   },
   {
-   "name": "Engine",
-   "latex": "T_{\\min} \\le \\lVert T \\rVert \\le T_{\\max}, \\quad \\lVert T \\rVert \\cos\\delta_{\\max} \\le T_z"
+   "role": "limits",
+   "name": "Thrust",
+   "latex": "T_{\\text{min}} \\le \\lVert T \\rVert \\le T_{\\text{max}}",
+   "uses": [
+    "T_{\\text{min}}",
+    "T_{\\text{max}}"
+   ]
   },
   {
-   "name": "Path",
-   "latex": "\\lVert r_{xy} \\rVert \\le r_z \\tan\\theta, \\quad \\text{tilt} \\le \\phi, \\quad \\lVert \\omega \\rVert \\le \\omega_{\\max}"
+   "role": "limits",
+   "name": "Swivel",
+   "latex": "T_z \\ge \\lVert T \\rVert \\cos\\delta_{\\text{max}}",
+   "uses": [
+    "\\delta_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Glide slope",
+   "latex": "\\lVert (r - r_f)_{xy} \\rVert \\le (r - r_f)_z \\tan\\theta",
+   "uses": [
+    "\\theta",
+    "r_f"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Tilt",
+   "latex": "\\hat z_{\\text{body}} \\cdot \\hat z \\ge \\cos\\phi_{\\text{max}}",
+   "uses": [
+    "\\phi_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Turn rate",
+   "latex": "\\lVert \\omega \\rVert \\le \\omega_{\\text{max}}",
+   "uses": [
+    "\\omega_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Propellant",
+   "latex": "m \\ge m_{\\text{dry}}",
+   "uses": [
+    "m_{\\text{dry}}"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Position",
+   "latex": "r(0) = r_0",
+   "uses": [
+    "r_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Velocity",
+   "latex": "v(0) = v_0",
+   "uses": [
+    "v_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Turn rate",
+   "latex": "\\omega(0) = \\omega_0",
+   "uses": [
+    "\\omega_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Mass",
+   "latex": "m(0) = m_{\\text{dry}} + m_p",
+   "uses": [
+    "m_{\\text{dry}}",
+    "m_p"
+   ]
+  },
+  {
+   "role": "end",
+   "name": "Position",
+   "latex": "r(t_f) = r_f",
+   "uses": [
+    "r_f"
+   ]
+  },
+  {
+   "role": "end",
+   "name": "Velocity",
+   "latex": "v(t_f) = v_f",
+   "uses": [
+    "v_f"
+   ]
+  },
+  {
+   "role": "end",
+   "name": "Attitude",
+   "latex": "q(t_f) = (1, 0, 0, 0)",
+   "uses": []
+  },
+  {
+   "role": "end",
+   "name": "Turn rate",
+   "latex": "\\omega(t_f) = 0",
+   "uses": []
+  },
+  {
+   "role": "end",
+   "name": "Thrust",
+   "latex": "T_{xy}(t_f) = 0",
+   "uses": []
   }
  ],
  "symbols": [
   {
-   "latex": "r(0)",
+   "latex": "r_0",
    "meaning": "Start",
    "path": "scenario.initial.position_m",
    "value": [
@@ -39,13 +185,46 @@
    "source": null
   },
   {
-   "latex": "v(0)",
+   "latex": "v_0",
    "meaning": "Starting velocity",
    "path": "scenario.initial.velocity_m_s",
    "value": [
     -17.23020603,
     17.23020603,
     0.0
+   ],
+   "source": null
+  },
+  {
+   "latex": "\\omega_0",
+   "meaning": "Starting turn rate",
+   "path": "scenario.initial.rate_deg_s",
+   "value": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "source": null
+  },
+  {
+   "latex": "r_f",
+   "meaning": "Target",
+   "path": "scenario.target.position_m",
+   "value": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "source": null
+  },
+  {
+   "latex": "v_f",
+   "meaning": "Velocity on arrival",
+   "path": "scenario.target.velocity_m_s",
+   "value": [
+    0.0,
+    0.0,
+    -0.6091797764
    ],
    "source": null
   },
@@ -79,24 +258,45 @@
    "source": "published: Szmuk and Acikmese 2018, with units chosen here"
   },
   {
-   "latex": "T_{\\min}",
+   "latex": "T_{\\text{min}}",
    "meaning": "Least thrust",
    "path": "scenario.lander.engine.min_thrust_n",
    "value": 3711.0,
    "source": "inferred: from the paper's figures, not its tables"
   },
   {
-   "latex": "T_{\\max}",
+   "latex": "T_{\\text{max}}",
    "meaning": "Most thrust",
    "path": "scenario.lander.engine.max_thrust_n",
    "value": 18555.0,
    "source": "published: Szmuk and Acikmese 2018, with units chosen here"
   },
   {
-   "latex": "\\delta_{\\max}",
+   "latex": "I_{sp}",
+   "meaning": "Specific impulse",
+   "path": "scenario.lander.engine.isp_s",
+   "value": 12.42380989,
+   "source": "inferred: from the paper's figures, not its tables"
+  },
+  {
+   "latex": "\\delta_{\\text{max}}",
    "meaning": "Most swivel",
    "path": "scenario.lander.engine.max_gimbal_deg",
    "value": 20.0,
+   "source": "published: Szmuk and Acikmese 2018, with units chosen here"
+  },
+  {
+   "latex": "m_{\\text{dry}}",
+   "meaning": "Mass without propellant",
+   "path": "scenario.lander.dry_mass_kg",
+   "value": 1000.0,
+   "source": "published: Szmuk and Acikmese 2018, with units chosen here"
+  },
+  {
+   "latex": "m_p",
+   "meaning": "Starting propellant",
+   "path": "scenario.lander.propellant_kg",
+   "value": 1000.0,
    "source": "published: Szmuk and Acikmese 2018, with units chosen here"
   },
   {
@@ -107,14 +307,14 @@
    "source": null
   },
   {
-   "latex": "\\phi",
+   "latex": "\\phi_{\\text{max}}",
    "meaning": "Most tilt",
    "path": "scenario.limits.max_tilt_deg",
    "value": 90.0,
    "source": null
   },
   {
-   "latex": "\\omega_{\\max}",
+   "latex": "\\omega_{\\text{max}}",
    "meaning": "Fastest turn",
    "path": "scenario.limits.max_rate_deg_s",
    "value": 36.55078659,

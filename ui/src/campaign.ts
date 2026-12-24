@@ -11,7 +11,6 @@ export type Corridor = { centre: P[]; tubes: { chance: number; semi: [P, P][]; i
 type P = [number, number, number]
 export type Campaign = {
   name: string
-  description: string
   frame: string
   vary: { path: string; label: string; unit: string; kind: 'normal' | 'uniform'; by: number }[]
   runs: Member[]
@@ -43,7 +42,7 @@ export function parseCampaign(text: string): Campaign {
   if (passed !== s.passed || d.runs.length !== s.runs) throw new Error('The campaign contradicts its own runs')
   const frame: string = d.inputs.scenario.frame ?? ''
   return {
-    name: d.campaign.name, description: d.campaign.description ?? '', frame, runs: d.runs, passed, rate: s.pass_rate,
+    name: d.campaign.name, frame, runs: d.runs, passed, rate: s.pass_rate,
     required: d.campaign.required_pass_rate,
     vary: Object.entries<any>(d.campaign.vary).map(([path, v]) => ({ path, ...part(path, frame), kind: 'normal' in v ? 'normal' : 'uniform', by: v.normal ?? v.uniform })),
     failures: s.failures,

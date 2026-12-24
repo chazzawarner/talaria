@@ -23,7 +23,7 @@ from ..config import Positive
 from ..control import ideal_rigid_navigation
 from ..lunar_flight import LANDING, SHUT_DOWN, Computer, Engine, Flight, Orders, Pulsed
 from ..moon import Site
-from ..record import About, Problem, Record, ScenarioBase, Symbol
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..verification import Check
 
 LEGS = 4
@@ -725,26 +725,72 @@ ABOUT = About(
     goal="Take a lander from orbital speed to standing on the Moon, as Blue Ghost did on 2 March "
     "2025: brake, pitch over, move away from hazards, and set down on legs that crush.",
     equations=(
-        (
-            "Guidance, for each phase",
-            r"\min \int_0^{t_{go}} \left(\Gamma + \tfrac{1}{2}\lVert a - g \rVert^2\right) dt",
+        Equation(
+            "minimise",
+            "Effort and time, each phase",
+            r"\int_0^{t_{go}} \left(\Gamma + \tfrac{1}{2}\lVert a - g \rVert^2\right) dt",
         ),
-        (
-            "Its answer, at every pulse",
-            r"a = \frac{6\,(r_f - r)}{t_{go}^2} - \frac{4v + 2v_f}{t_{go}}",
+        Equation("over", "Acceleration", r"a(t), \quad t_{go}"),
+        Equation(
+            "dynamics",
+            "Motion",
+            r"\ddot r = -\frac{\mu\, r}{\lVert r \rVert^3} + \frac{T}{m}",
+            (r"\mu",),
         ),
-        ("Motion", r"\ddot r = -\frac{\mu\, r}{\lVert r \rVert^3} + \frac{T}{m}"),
-        ("Each engine", r"T_i \in \{0,\, T_{\text{main}}\} \text{ or } \{0,\, T_{\text{small}}\}"),
-        ("Each leg", r"F = F_{\text{crush}} \text{ while it shortens, and it stays short}"),
+        Equation(
+            "dynamics",
+            "Each leg",
+            r"F = F_{\text{crush}}, \quad \dot s \ge 0",
+            (r"F_{\text{crush}}",),
+        ),
+        Equation(
+            "control", "Each pulse", r"a = \frac{6\,(r_f - r)}{t_{go}^2} - \frac{4v + 2v_f}{t_{go}}"
+        ),
+        Equation("limits", "Main engine", r"T \in \{0,\, T_{\text{main}}\}", (r"T_{\text{main}}",)),
+        Equation(
+            "limits", "Each thruster", r"T_i \in \{0,\, T_{\text{small}}\}", (r"T_{\text{small}}",)
+        ),
+        Equation(
+            "limits",
+            "Turn rate",
+            r"\lVert \omega \rVert \le \omega_{\text{max}}",
+            (r"\omega_{\text{max}}",),
+        ),
+        Equation("limits", "Leg stroke", r"0 \le s \le s_{\text{max}}", (r"s_{\text{max}}",)),
+        Equation("start", "Distance", r"R\,\varphi(0) = d_0", ("R", "d_0")),
+        Equation("start", "Height", "h(0) = h_0", ("h_0",)),
+        Equation("start", "Speed", r"\lVert v(0) \rVert = v_0", ("v_0",)),
+        Equation("start", "Mass", "m(0) = m_0", ("m_0",)),
+        Equation("succeeds", "Sink rate", r"-v_z \le w_{\text{max}}", (r"w_{\text{max}}",)),
+        Equation(
+            "succeeds", "Drift", r"\lVert v_{xy} \rVert \le u_{\text{max}}", (r"u_{\text{max}}",)
+        ),
+        Equation(
+            "succeeds", "Miss", r"\lVert r - r_f \rVert \le r_{\text{max}}", (r"r_{\text{max}}",)
+        ),
+        Equation(
+            "succeeds",
+            "Tilt at rest",
+            r"\alpha_{\text{rest}} \le \alpha_{\text{max}}",
+            (r"\alpha_{\text{max}}",),
+        ),
     ),
     symbols=(
+        Symbol("d_0", "Starting distance, over the ground", "scenario.initial.downrange_m"),
+        Symbol("h_0", "Starting height", "scenario.initial.altitude_m"),
+        Symbol("v_0", "Starting speed", "scenario.initial.speed_m_s"),
+        Symbol("m_0", "Starting mass", "scenario.initial.mass_kg"),
         Symbol(r"\mu", "The Moon's pull", "scenario.place.mu_m3_s2"),
-        Symbol("r(0)", "Starting height", "scenario.initial.altitude_m"),
-        Symbol("v(0)", "Starting speed", "scenario.initial.speed_m_s"),
-        Symbol("m(0)", "Starting mass", "scenario.initial.mass_kg"),
+        Symbol("R", "The Moon's radius there", "scenario.place.radius_m"),
         Symbol(r"T_{\text{main}}", "Main engine", "scenario.lander.main.thrust_n"),
         Symbol(r"T_{\text{small}}", "Each thruster", "scenario.lander.rcs.thrust_n"),
+        Symbol(r"\omega_{\text{max}}", "Fastest turn", "scenario.flight.max_turn_rate_deg_s"),
         Symbol(r"F_{\text{crush}}", "Crush force", "scenario.lander.legs.crush_force_n"),
+        Symbol(r"s_{\text{max}}", "Leg travel", "scenario.lander.legs.travel_m"),
+        Symbol(r"w_{\text{max}}", "Most sink rate", "scenario.gates.sink_rate_m_s"),
+        Symbol(r"u_{\text{max}}", "Most drift", "scenario.gates.drift_m_s"),
+        Symbol(r"r_{\text{max}}", "Most miss", "scenario.gates.miss_m"),
+        Symbol(r"\alpha_{\text{max}}", "Most tilt at rest", "scenario.gates.rest_tilt_deg"),
     ),
     evidence=(
         "The real lander's altimeter over its last 49 m, from NASA's cameras",

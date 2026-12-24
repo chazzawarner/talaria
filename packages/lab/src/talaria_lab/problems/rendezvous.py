@@ -29,7 +29,7 @@ from talaria_contracts import (
 from .. import plugins
 from ..config import Positive, Vec3
 from ..control import ideal_relative_navigation
-from ..record import About, Problem, Record, ScenarioBase, Symbol
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..verification import LENGTH_TOL_M, Check
 
 Array = NDArray[np.float64]
@@ -410,20 +410,26 @@ ABOUT = About(
     goal="Bring one craft to another in circular orbit with a few burns, on the least change of "
     "velocity, in a given time.",
     equations=(
-        ("Least fuel", r"\min \sum_k \lVert \Delta v_k \rVert_1"),
-        (
-            "Motion beside the target, as planned",
-            r"\ddot x = 2n\dot z, \quad \ddot y = -n^2 y, \quad \ddot z = 3n^2 z - 2n\dot x",
-        ),
-        ("Motion, as flown", r"\ddot r = -\frac{\mu\, r}{\lVert r \rVert^3}"),
-        ("Mean motion", r"n = \sqrt{\mu / a^3}"),
+        Equation("minimise", "Change of velocity", r"\sum_k \lVert \Delta v_k \rVert_1"),
+        Equation("over", "Burns", r"\Delta v_k, \quad 0 \le t_k \le t_f"),
+        Equation("dynamics", "Along the path", r"\ddot x = 2n\dot z"),
+        Equation("dynamics", "Across the orbit", r"\ddot y = -n^2 y"),
+        Equation("dynamics", "Towards the planet", r"\ddot z = 3n^2 z - 2n\dot x"),
+        Equation("dynamics", "Mean motion", r"n = \sqrt{\mu / a^3}", (r"\mu", "a")),
+        Equation("start", "Position", "r(0) = r_0", ("r_0",)),
+        Equation("start", "Velocity", "v(0) = v_0", ("v_0",)),
+        Equation("end", "Position", "r(t_f) = r_f", ("r_f",)),
+        Equation("end", "Velocity", "v(t_f) = v_f", ("v_f",)),
+        Equation("end", "Time", r"t_f = \frac{2\pi N}{n}", ("N",)),
     ),
     symbols=(
+        Symbol("r_0", "Start, from the target", "scenario.initial.position_m"),
+        Symbol("v_0", "Starting velocity", "scenario.initial.velocity_m_s"),
+        Symbol("r_f", "End, from the target", "scenario.final.position_m"),
+        Symbol("v_f", "Velocity on arrival", "scenario.final.velocity_m_s"),
+        Symbol("N", "Orbits allowed", "scenario.duration_orbits"),
         Symbol(r"\mu", "The planet's pull", "scenario.orbit.mu_m3_s2"),
         Symbol("a", "Radius of the orbit", "scenario.orbit.radius_m"),
-        Symbol("x, y, z", "Start, from the target", "scenario.initial.position_m"),
-        Symbol(r"\dot x, \dot y, \dot z", "Starting velocity", "scenario.initial.velocity_m_s"),
-        Symbol("t_f", "Orbits allowed", "scenario.duration_orbits"),
     ),
     evidence=("Carter 1991: the published fuel of two cases",),
 )

@@ -32,7 +32,7 @@ export async function smoke() {
       expect(`  ${plots} plots`, s.record?.time.length ? plots >= 4 : plots === 0)
     }
     // The library answers for the craft and the problem, and the new panels draw what it says.
-    for (const [panel, drawn] of [['problem', '.equations math'], ['craft', '.craft-view tbody tr']] as const) {
+    for (const [panel, drawn] of [['problem', '.equations math'], ['craft', '.craft-view .part']] as const) {
       addPanel(panel)
       for (let i = 0; i < 50 && !document.querySelector(drawn); i++) await pause(100)
       expect(`${panel} panel`, !!document.querySelector(drawn))

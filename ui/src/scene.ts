@@ -59,6 +59,9 @@ export type Scene = {
   glideHalfAngleDeg?: number
 }
 
+/** Where the stand-in lander's nozzle swivels and where it ends, as shares of its height. */
+export const STAND_IN = { top: 0.42, end: 0.2 }
+
 const STILL = new Quaternion()
 const UP = new Vector3(0, 0, 1)
 const facing = (r: RunRecord, key: string) => {

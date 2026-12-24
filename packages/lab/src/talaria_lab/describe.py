@@ -16,9 +16,20 @@ from talaria_contracts import STANDARD_GRAVITY_M_S2
 
 from .config import Scenario, Vehicle, load_yaml
 from .problems import pose
-from .record import About, Symbol
+from .record import About, Equation, Role, Symbol
 
-DESCRIPTION_SCHEMA = "talaria.description/1"
+DESCRIPTION_SCHEMA = "talaria.description/2"
+
+HEADINGS: dict[Role, str] = dict(
+    minimise="Minimise",
+    over="Over",
+    dynamics="Dynamics",
+    control="Control",
+    limits="Limits",
+    start="Start",
+    end="End",
+    succeeds="Succeeds If",
+)
 
 
 def _landing_sums(d: dict[str, Any]) -> dict[str, float]:
@@ -38,32 +49,60 @@ LANDING = About(
     "lander is a point: it can push in any direction at once, but its engine cannot go below its "
     "least thrust or be turned off.",
     equations=(
-        ("Least propellant", r"\min_{T(t)}\; m(0) - m(t_f)"),
-        (
-            "Motion",
-            r"\dot r = v, \quad \dot v = g + \frac{T}{m}, \quad "
-            r"\dot m = -\frac{\lVert T \rVert}{I_{sp}\, g_0}",
+        Equation("minimise", "Propellant", r"m(0) - m(t_f)"),
+        Equation("over", "Thrust", r"T(t), \quad 0 \le t \le t_f", ("t_f",)),
+        Equation("dynamics", "Position", r"\dot r = v"),
+        Equation("dynamics", "Velocity", r"\dot v = g + \frac{T}{m}", ("g",)),
+        Equation(
+            "dynamics", "Mass", r"\dot m = -\frac{\lVert T \rVert}{I_{sp}\, g_0}", ("I_{sp}",)
         ),
-        ("Thrust", r"T_{\min} \le \lVert T \rVert \le T_{\max}"),
-        ("Glide slope", r"\lVert r_{xy} \rVert \le r_z \tan\theta"),
-        ("Arrival", r"r(t_f) = r_f, \quad v(t_f) = v_f, \quad m(t_f) \ge m_{\text{dry}}"),
+        Equation(
+            "limits",
+            "Thrust",
+            r"T_{\text{min}} \le \lVert T \rVert \le T_{\text{max}}",
+            (r"T_{\text{min}}", r"T_{\text{max}}"),
+        ),
+        Equation(
+            "limits",
+            "Thrust tilt",
+            r"T_z \ge \lVert T \rVert \cos\phi_{\text{max}}",
+            (r"\phi_{\text{max}}",),
+        ),
+        Equation(
+            "limits",
+            "Glide slope",
+            r"\lVert (r - r_f)_{xy} \rVert \le (r - r_f)_z \tan\theta",
+            (r"\theta", "r_f"),
+        ),
+        Equation("limits", "Speed", r"\lVert v \rVert \le v_{\text{max}}", (r"v_{\text{max}}",)),
+        Equation("limits", "Propellant", r"m \ge m_{\text{dry}}", (r"m_{\text{dry}}",)),
+        Equation("start", "Position", "r(0) = r_0", ("r_0",)),
+        Equation("start", "Velocity", "v(0) = v_0", ("v_0",)),
+        Equation("start", "Mass", r"m(0) = m_{\text{dry}} + m_p", (r"m_{\text{dry}}", "m_p")),
+        Equation("end", "Position", "r(t_f) = r_f", ("r_f",)),
+        Equation("end", "Velocity", "v(t_f) = v_f", ("v_f",)),
     ),
     symbols=(
-        Symbol("r(0)", "Start", "scenario.initial.position_m"),
-        Symbol("v(0)", "Starting velocity", "scenario.initial.velocity_m_s"),
+        Symbol("r_0", "Start", "scenario.initial.position_m"),
+        Symbol("v_0", "Starting velocity", "scenario.initial.velocity_m_s"),
         Symbol("r_f", "Target", "scenario.target.position_m"),
         Symbol("v_f", "Velocity on arrival", "scenario.target.velocity_m_s"),
+        # A scenario sets one of these two.
+        Symbol("t_f", "Flight time", "scenario.final_time.fixed_s"),
+        Symbol("t_f", "Flight time, between", "scenario.final_time.search_s"),
         Symbol("g", "Gravity, as guidance believes", "scenario.guidance.gravity_m_s2"),
-        Symbol(r"T_{\min}", "Least thrust", "vehicle.engine.min_thrust_n"),
-        Symbol(r"T_{\max}", "Most thrust", "vehicle.engine.max_thrust_n"),
+        Symbol(r"T_{\text{min}}", "Least thrust", "vehicle.engine.min_thrust_n"),
+        Symbol(r"T_{\text{max}}", "Most thrust", "vehicle.engine.max_thrust_n"),
         Symbol("I_{sp}", "Specific impulse", "vehicle.engine.isp_s"),
         Symbol(r"m_{\text{dry}}", "Mass without propellant", "vehicle.dry_mass_kg"),
+        Symbol("m_p", "Starting propellant", "vehicle.initial_propellant_kg"),
+        Symbol(r"\phi_{\text{max}}", "Most tilt of thrust", "scenario.constraints.max_tilt_deg"),
         Symbol(
             r"\theta",
             "Glide slope, from vertical",
             "scenario.constraints.glide_slope_half_angle_deg",
         ),
-        Symbol("t_f", "Flight time", "scenario.final_time.fixed_s"),
+        Symbol(r"v_{\text{max}}", "Most speed", "scenario.constraints.max_speed_m_s"),
     ),
     evidence=(
         "Blackmore, Açıkmeşe and Scharf 2010 (doi 10.2514/1.47202): two published cases",
@@ -132,18 +171,24 @@ def describe(inputs: dict[str, Any]) -> dict[str, Any]:
                 and not p.startswith("vehicle.sources")
             ]
             craft.append(dict(name=name, values=rows))
+    symbols = [
+        dict(latex=s.latex, meaning=s.meaning, **value(s.path))
+        for s in (says.symbols if says else ())
+        if _find(inputs, s.path) is not None
+    ]
+    given = {s["latex"] for s in symbols}
     return dict(
         schema=DESCRIPTION_SCHEMA,
         problem=problem,
         name=inputs["scenario"]["name"],
         description=inputs["scenario"].get("description", ""),
         goal=says.goal if says else "",
-        equations=[dict(name=n, latex=x) for n, x in says.equations] if says else [],
-        symbols=[
-            dict(latex=s.latex, meaning=s.meaning, **value(s.path))
-            for s in (says.symbols if says else ())
-            if _find(inputs, s.path) is not None
+        equations=[
+            dict(role=e.role, name=e.name, latex=e.latex, uses=list(e.uses))
+            for e in (says.equations if says else ())
+            if given.issuperset(e.uses)
         ],
+        symbols=symbols,
         evidence=list(says.evidence) if says else [],
         craft=craft,
         # Worked out from the values above, and not in any file.
@@ -181,8 +226,13 @@ def markdown(d: dict[str, Any]) -> str:
     out = [f"# {d['name']}", d["description"]]
     if d["goal"]:
         out += ["## Problem", d["goal"]]
-    out += [f"**{e['name']}**\n\n```math\n{e['latex']}\n```" for e in d["equations"]]
+    for role, heading in HEADINGS.items():
+        lines = [e for e in d["equations"] if e["role"] == role]
+        if lines:
+            body = " \\\\\n".join(f"{e['latex']} && \\text{{{e['name']}}}" for e in lines)
+            out += [f"### {heading}", f"```math\n\\begin{{aligned}}\n{body}\n\\end{{aligned}}\n```"]
     if d["symbols"]:
+        out.append("### Given")
         rows = [
             f"| ${s['latex']}$ | {s['meaning']} | {_written(s['value'])} | `{s['path']}` |"
             for s in d["symbols"]

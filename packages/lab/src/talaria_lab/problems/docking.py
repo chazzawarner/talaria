@@ -21,7 +21,7 @@ from talaria_contracts import NS_PER_S, TARGET_START_INERTIAL, RigidNavigation, 
 
 from ..config import Finite, NonNegative, Positive, Vec3
 from ..control import ideal_rigid_navigation
-from ..record import About, Problem, Record, ScenarioBase, Symbol
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..verification import Check
 
 Vector = NDArray[np.float64]
@@ -572,20 +572,96 @@ ABOUT = About(
     goal="Fly a free craft down another's docking axis and touch it gently and straight "
     "enough for a ring to latch and hold them together.",
     equations=(
-        ("Ring", r"F = -k\,s - c\,\dot s"),
-        (
-            "Captured if, at contact",
-            r"v_{\min} \le v_x \le v_{\max}, \quad \lVert r_{yz} \rVert \le r_{\max}, \quad "
-            r"\text{and turned, turning and sliding little}",
+        Equation(
+            "dynamics",
+            "Chaser",
+            r"m\ddot r = F_u + F_{\text{contact}}, \quad \lvert F_{u,i} \rvert \le F_{\text{max}}",
+            ("m", r"F_{\text{max}}"),
         ),
-        ("Conserved", r"\sum m v, \quad \sum \left(r \times m v + J\omega\right)"),
+        Equation("dynamics", "Target", r"M\ddot R = -F_{\text{contact}}", ("M",)),
+        Equation(
+            "dynamics",
+            "Ring",
+            r"F_s = -k\,s - c\,\dot s, \quad 0 \le s \le s_{\text{max}}",
+            ("k", "c", r"s_{\text{max}}"),
+        ),
+        Equation("control", "Closing speed", r"v_x \to v_c", ("v_c",)),
+        Equation("start", "Distance", "x(0) = d_0", ("d_0",)),
+        Equation("start", "Sideways offset", r"r_{yz}(0) = r_{yz,0}", (r"r_{yz,0}",)),
+        Equation("start", "Chaser attitude", r"\alpha(0) = \alpha_0", (r"\alpha_0",)),
+        Equation("start", "Target turn rate", r"\Omega(0) = \Omega_0", (r"\Omega_0",)),
+        Equation(
+            "succeeds",
+            "Closing speed",
+            r"v_x \in [v_{\text{min}}, v_{\text{max}}]",
+            (r"[v_{\text{min}}, v_{\text{max}}]",),
+        ),
+        Equation(
+            "succeeds",
+            "Sideways speed",
+            r"\lVert v_{yz} \rVert \le u_{\text{max}}",
+            (r"u_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Sideways offset",
+            r"\lVert r_{yz} \rVert \le r_{\text{max}}",
+            (r"r_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Pitch and yaw",
+            r"\lVert \alpha_{yz} \rVert \le \alpha_{\text{max}}",
+            (r"\alpha_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Roll",
+            r"\lvert \alpha_x \rvert \le \rho_{\text{max}}",
+            (r"\rho_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Pitch and yaw rate",
+            r"\lVert \omega_{yz} \rVert \le \omega_{\text{max}}",
+            (r"\omega_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Roll rate",
+            r"\lvert \omega_x \rvert \le \sigma_{\text{max}}",
+            (r"\sigma_{\text{max}}",),
+        ),
     ),
     symbols=(
+        Symbol("m", "Chaser mass", "scenario.chaser.mass_kg"),
+        Symbol("M", "Target mass", "scenario.target.mass_kg"),
+        Symbol(r"F_{\text{max}}", "Most force, each axis", "scenario.chaser.max_force_n"),
         Symbol("k", "Ring stiffness", "scenario.mechanism.stiffness_n_m"),
         Symbol("c", "Ring damping", "scenario.mechanism.damping_n_s_m"),
-        Symbol(r"v_{\min}, v_{\max}", "Closing speed", "scenario.capture_limits.closing_m_s"),
-        Symbol(r"r_{\max}", "Most sideways offset", "scenario.capture_limits.lateral_m"),
-        Symbol("v_x", "Closing speed aimed for", "scenario.control.contact_speed_m_s"),
+        Symbol(r"s_{\text{max}}", "Ring travel", "scenario.mechanism.travel_m"),
+        Symbol("v_c", "Closing speed aimed for", "scenario.control.contact_speed_m_s"),
+        Symbol("d_0", "Starting distance", "scenario.initial.range_m"),
+        Symbol(r"r_{yz,0}", "Starting sideways offset", "scenario.initial.lateral_m"),
+        Symbol(r"\alpha_0", "Starting chaser tilt", "scenario.initial.chaser_tilt_deg"),
+        Symbol(r"\Omega_0", "Target turn rate", "scenario.initial.target_rate_deg_s"),
+        Symbol(
+            r"[v_{\text{min}}, v_{\text{max}}]",
+            "Closing speed allowed",
+            "scenario.capture_limits.closing_m_s",
+        ),
+        Symbol(r"u_{\text{max}}", "Most sideways speed", "scenario.capture_limits.lateral_m_s"),
+        Symbol(r"r_{\text{max}}", "Most sideways offset", "scenario.capture_limits.lateral_m"),
+        Symbol(
+            r"\alpha_{\text{max}}", "Most pitch and yaw", "scenario.capture_limits.pitch_yaw_deg"
+        ),
+        Symbol(r"\rho_{\text{max}}", "Most roll", "scenario.capture_limits.roll_deg"),
+        Symbol(
+            r"\omega_{\text{max}}",
+            "Most pitch and yaw rate",
+            "scenario.capture_limits.pitch_yaw_rate_deg_s",
+        ),
+        Symbol(r"\sigma_{\text{max}}", "Most roll rate", "scenario.capture_limits.roll_rate_deg_s"),
     ),
     evidence=(
         "Linear and angular momentum, conserved through contact and latching",

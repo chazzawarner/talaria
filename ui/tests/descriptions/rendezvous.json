@@ -1,28 +1,142 @@
 {
- "schema": "talaria.description/1",
+ "schema": "talaria.description/2",
  "problem": "rendezvous",
  "name": "carter1991_case3",
  "description": "Third case of Carter 1991: arrive while still moving towards the planet.",
  "goal": "Bring one craft to another in circular orbit with a few burns, on the least change of velocity, in a given time.",
  "equations": [
   {
-   "name": "Least fuel",
-   "latex": "\\min \\sum_k \\lVert \\Delta v_k \\rVert_1"
+   "role": "minimise",
+   "name": "Change of velocity",
+   "latex": "\\sum_k \\lVert \\Delta v_k \\rVert_1",
+   "uses": []
   },
   {
-   "name": "Motion beside the target, as planned",
-   "latex": "\\ddot x = 2n\\dot z, \\quad \\ddot y = -n^2 y, \\quad \\ddot z = 3n^2 z - 2n\\dot x"
+   "role": "over",
+   "name": "Burns",
+   "latex": "\\Delta v_k, \\quad 0 \\le t_k \\le t_f",
+   "uses": []
   },
   {
-   "name": "Motion, as flown",
-   "latex": "\\ddot r = -\\frac{\\mu\\, r}{\\lVert r \\rVert^3}"
+   "role": "dynamics",
+   "name": "Along the path",
+   "latex": "\\ddot x = 2n\\dot z",
+   "uses": []
   },
   {
+   "role": "dynamics",
+   "name": "Across the orbit",
+   "latex": "\\ddot y = -n^2 y",
+   "uses": []
+  },
+  {
+   "role": "dynamics",
+   "name": "Towards the planet",
+   "latex": "\\ddot z = 3n^2 z - 2n\\dot x",
+   "uses": []
+  },
+  {
+   "role": "dynamics",
    "name": "Mean motion",
-   "latex": "n = \\sqrt{\\mu / a^3}"
+   "latex": "n = \\sqrt{\\mu / a^3}",
+   "uses": [
+    "\\mu",
+    "a"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Position",
+   "latex": "r(0) = r_0",
+   "uses": [
+    "r_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Velocity",
+   "latex": "v(0) = v_0",
+   "uses": [
+    "v_0"
+   ]
+  },
+  {
+   "role": "end",
+   "name": "Position",
+   "latex": "r(t_f) = r_f",
+   "uses": [
+    "r_f"
+   ]
+  },
+  {
+   "role": "end",
+   "name": "Velocity",
+   "latex": "v(t_f) = v_f",
+   "uses": [
+    "v_f"
+   ]
+  },
+  {
+   "role": "end",
+   "name": "Time",
+   "latex": "t_f = \\frac{2\\pi N}{n}",
+   "uses": [
+    "N"
+   ]
   }
  ],
  "symbols": [
+  {
+   "latex": "r_0",
+   "meaning": "Start, from the target",
+   "path": "scenario.initial.position_m",
+   "value": [
+    1000.0,
+    0.0,
+    0.0
+   ],
+   "source": null
+  },
+  {
+   "latex": "v_0",
+   "meaning": "Starting velocity",
+   "path": "scenario.initial.velocity_m_s",
+   "value": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "source": null
+  },
+  {
+   "latex": "r_f",
+   "meaning": "End, from the target",
+   "path": "scenario.final.position_m",
+   "value": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "source": null
+  },
+  {
+   "latex": "v_f",
+   "meaning": "Velocity on arrival",
+   "path": "scenario.final.velocity_m_s",
+   "value": [
+    0.0,
+    0.0,
+    0.4830935610919065
+   ],
+   "source": null
+  },
+  {
+   "latex": "N",
+   "meaning": "Orbits allowed",
+   "path": "scenario.duration_orbits",
+   "value": 1.0,
+   "source": null
+  },
   {
    "latex": "\\mu",
    "meaning": "The planet's pull",
@@ -35,35 +149,6 @@
    "meaning": "Radius of the orbit",
    "path": "scenario.orbit.radius_m",
    "value": 6778137.0,
-   "source": null
-  },
-  {
-   "latex": "x, y, z",
-   "meaning": "Start, from the target",
-   "path": "scenario.initial.position_m",
-   "value": [
-    1000.0,
-    0.0,
-    0.0
-   ],
-   "source": null
-  },
-  {
-   "latex": "\\dot x, \\dot y, \\dot z",
-   "meaning": "Starting velocity",
-   "path": "scenario.initial.velocity_m_s",
-   "value": [
-    0.0,
-    0.0,
-    0.0
-   ],
-   "source": null
-  },
-  {
-   "latex": "t_f",
-   "meaning": "Orbits allowed",
-   "path": "scenario.duration_orbits",
-   "value": 1.0,
    "source": null
   }
  ],

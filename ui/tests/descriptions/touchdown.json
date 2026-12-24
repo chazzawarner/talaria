@@ -1,25 +1,103 @@
 {
- "schema": "talaria.description/1",
+ "schema": "talaria.description/2",
  "problem": "touchdown",
  "name": "mars_touchdown",
  "description": "A 1550 kg lander comes down at 1.5 m/s, drifting a little, on a 5 degree slope.",
  "goal": "Bring a rigid lander down the last metres on four sprung legs. The engine stops when a foot touches. Does it come to rest upright, within the travel of its legs?",
  "equations": [
   {
-   "name": "Descent",
-   "latex": "T = m\\left(g + k_v\\,(-v_d - v_z)\\right)"
+   "role": "dynamics",
+   "name": "Motion",
+   "latex": "m\\ddot r = m g + T_{\\text{real}} + \\sum_i F_i",
+   "uses": [
+    "m",
+    "g"
+   ]
   },
   {
+   "role": "dynamics",
    "name": "Engine",
-   "latex": "\\dot T_{\\text{real}} = \\frac{T - T_{\\text{real}}}{\\tau}"
+   "latex": "\\dot T_{\\text{real}} = \\frac{T - T_{\\text{real}}}{\\tau}, \\quad 0 \\le T \\le T_{\\text{max}}",
+   "uses": [
+    "\\tau",
+    "T_{\\text{max}}"
+   ]
   },
   {
+   "role": "dynamics",
    "name": "Each leg",
-   "latex": "F = -k\\,s - c\\,\\dot s, \\quad 0 \\le s \\le s_{\\max}"
+   "latex": "F = -k\\,s - c\\,\\dot s",
+   "uses": [
+    "k",
+    "c"
+   ]
   },
   {
-   "name": "A rigid one would tip if",
-   "latex": "\\tan\\beta > \\frac{\\text{reach of its lower feet}}{h}"
+   "role": "dynamics",
+   "name": "Ground",
+   "latex": "z = -x \\tan\\beta",
+   "uses": [
+    "\\beta"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Friction",
+   "latex": "\\lVert F_t \\rVert \\le \\mu\\, F_n",
+   "uses": [
+    "\\mu"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Descent",
+   "latex": "T = m\\left(\\lvert g \\rvert + k_v\\,(-v_d - v_z)\\right)",
+   "uses": [
+    "m",
+    "g",
+    "k_v",
+    "v_d"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Clearance",
+   "latex": "h_{\\text{sole}}(0) = h_0",
+   "uses": [
+    "h_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Velocity",
+   "latex": "v(0) = v_0",
+   "uses": [
+    "v_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Tilt",
+   "latex": "\\alpha(0) = \\alpha_0",
+   "uses": [
+    "\\alpha_0"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Leg stroke",
+   "latex": "s \\le s_{\\text{max}}",
+   "uses": [
+    "s_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Tilt at rest",
+   "latex": "\\alpha_{\\text{rest}} \\le \\alpha_{\\text{max}}",
+   "uses": [
+    "\\alpha_{\\text{max}}"
+   ]
   }
  ],
  "symbols": [
@@ -31,17 +109,14 @@
    "source": null
   },
   {
-   "latex": "v_d",
-   "meaning": "Descent speed",
-   "path": "scenario.control.descent_speed_m_s",
-   "value": 1.5,
-   "source": null
-  },
-  {
-   "latex": "k_v",
-   "meaning": "Speed gain",
-   "path": "scenario.control.speed_gain_per_s",
-   "value": 2.0,
+   "latex": "g",
+   "meaning": "Gravity",
+   "path": "scenario.truth.gravity_m_s2",
+   "value": [
+    0.0,
+    0.0,
+    -3.711
+   ],
    "source": null
   },
   {
@@ -49,6 +124,13 @@
    "meaning": "Engine lag",
    "path": "scenario.lander.engine_lag_s",
    "value": 0.1,
+   "source": null
+  },
+  {
+   "latex": "T_{\\text{max}}",
+   "meaning": "Most thrust",
+   "path": "scenario.lander.max_thrust_n",
+   "value": 13000.0,
    "source": null
   },
   {
@@ -66,17 +148,10 @@
    "source": "chosen"
   },
   {
-   "latex": "s_{\\max}",
+   "latex": "s_{\\text{max}}",
    "meaning": "Leg travel",
    "path": "scenario.lander.legs.travel_m",
    "value": 0.4,
-   "source": null
-  },
-  {
-   "latex": "h",
-   "meaning": "Centre of mass above soles",
-   "path": "scenario.lander.centre_of_mass_height_m",
-   "value": 1.8,
    "source": null
   },
   {
@@ -84,6 +159,59 @@
    "meaning": "Slope of the ground",
    "path": "scenario.ground.slope_deg",
    "value": 5.0,
+   "source": null
+  },
+  {
+   "latex": "\\mu",
+   "meaning": "Friction",
+   "path": "scenario.ground.friction",
+   "value": 0.8,
+   "source": null
+  },
+  {
+   "latex": "k_v",
+   "meaning": "Speed gain",
+   "path": "scenario.control.speed_gain_per_s",
+   "value": 2.0,
+   "source": null
+  },
+  {
+   "latex": "v_d",
+   "meaning": "Descent speed",
+   "path": "scenario.control.descent_speed_m_s",
+   "value": 1.5,
+   "source": null
+  },
+  {
+   "latex": "h_0",
+   "meaning": "Starting clearance",
+   "path": "scenario.initial.clearance_m",
+   "value": 5.0,
+   "source": null
+  },
+  {
+   "latex": "v_0",
+   "meaning": "Starting velocity",
+   "path": "scenario.initial.velocity_m_s",
+   "value": [
+    0.2,
+    0.0,
+    -3.0
+   ],
+   "source": null
+  },
+  {
+   "latex": "\\alpha_0",
+   "meaning": "Starting tilt",
+   "path": "scenario.initial.tilt_deg",
+   "value": 2.0,
+   "source": null
+  },
+  {
+   "latex": "\\alpha_{\\text{max}}",
+   "meaning": "Most tilt at rest, from the slope",
+   "path": "scenario.gates.rest_tilt_deg",
+   "value": 10.0,
    "source": null
   }
  ],

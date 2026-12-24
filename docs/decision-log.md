@@ -85,6 +85,11 @@ Smaller decisions, all 2026-12-23:
 | A campaign's run depends only on the seed and its own number | Any one can be flown again alone, and in any order |
 | Files say where their numbers came from, in `sources`, which runs ignore | It was in comments, which nothing could show. Explaining a number must not make it a new experiment, so it is left out of the run's name |
 | Problems describe themselves in the library, and the app shows that | One place to write it, and it works without a window |
+| The Problem page is the standard form: minimise, over, subject to, and what is given (2026-12-24) | Owner's choice, and how papers state such problems. A limit the scenario leaves unset is left out. Problems that only fly and judge have "succeeds if" and no cost |
+| The Problem page shows no flight results | Owner's choice. It says what was asked; Checks and Signals say what happened |
+| The Craft page is a tree of parts tied to the model, moved by the flight or by hand | Owner's choice. Sliders stop at the scenario's limits, and only what is recorded is marked. Where a number came from is in its hover and in `describe` |
+| The app shows names and numbers, not sentences | Owner's choice. Goals and evidence are printed by `describe` |
+| Legends do not change during a flight | Owner's choice. A legend that changes has to be read again |
 | The app draws equations as MathML | WebKit and Chromium lay it out themselves, so no fonts are shipped |
 | The list of input fields is written from the code, and a test compares them | A hand-written one would be wrong within a week |
 | No node-graph editor yet | A scenario is a flat file with about 20 values. Worth it when people must choose how parts connect: see [open question 31](open-questions.md) |

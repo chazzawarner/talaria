@@ -225,7 +225,7 @@ PROBLEM = Problem("rendezvous", Scenario, execute, plot, ABOUT)
 | `Scenario` | A `ScenarioBase` with the file's fields and their limits. Its `schema` is `talaria.<name>/1` |
 | `execute(scenario)` | Plans, checks, flies, checks again, and returns a `Record` |
 | `plot(record, path)` | Draws a summary picture |
-| `ABOUT` | Its goal, equations and symbols, for `describe` and the app |
+| `ABOUT` | Its goal, equations and symbols, for `describe` and the app. Each `Equation` has a role in the standard form (`minimise`, `over`, `dynamics`, `limits`, `start`, `end`; or `control` and `succeeds`) and names the symbols it uses |
 
 `run`, `replay`, `export`, `campaign`, `verify`, `describe` and the app then work on it. The app draws it in 3D only once
 [`scene.ts`](../ui/src/scene.ts) knows how. [Verification](verification.md) says what a problem needs before its answers are believed.

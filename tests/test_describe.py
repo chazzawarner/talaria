@@ -24,10 +24,32 @@ def test_every_scenario_says_what_it_asks(path):
     known = json.dumps(problem_schema(path))
     for symbol in says.symbols:
         assert f'"{symbol.path.split(".")[-1]}"' in known, symbol.path
+    # Selecting a line in the app lights its symbols, so each must be in it, and none left over.
+    written = {s.latex for s in says.symbols}
+    for line in says.equations:
+        assert written.issuperset(line.uses), line.name
+        assert all(u in line.latex for u in line.uses), line.name
+    assert written == {u for line in says.equations for u in line.uses}
+    lines = {(e["role"], e["name"]): e["uses"] for e in d["equations"]}
+    told = {(line.role, line.name): list(line.uses) for line in says.equations}
+    assert lines == {k: told[k] for k in lines} and any(lines.values())
+    roles = {e["role"] for e in d["equations"]}
+    assert {"dynamics", "start"} <= roles and roles & {"end", "succeeds"}
+    assert ("minimise" in roles) == ("over" in roles)
     for e in [*d["equations"], *d["symbols"]]:
         assert e["latex"].count("{") == e["latex"].count("}")
     assert len(d["craft"]) == len(says.craft)
     assert all(r["value"] is not None for c in d["craft"] for r in c["values"])
+
+
+def test_a_limit_the_scenario_does_not_set_is_no_part_of_its_problem():
+    inputs = read(ROOT / "scenarios" / "mars_descent_min_fuel.yaml")
+    names = [e["name"] for e in describe(inputs)["equations"] if e["role"] == "limits"]
+    assert "Glide slope" in names and "Speed" not in names
+    inputs["scenario"]["constraints"]["glide_slope_half_angle_deg"] = None
+    inputs["scenario"]["constraints"]["max_speed_m_s"] = 90
+    names = [e["name"] for e in describe(inputs)["equations"] if e["role"] == "limits"]
+    assert "Glide slope" not in names and "Speed" in names
 
 
 def problem_schema(path):
@@ -88,4 +110,4 @@ def test_the_command_prints_both_ways(capsys):
     assert cli.main(["describe", str(CASES / "descent.yaml")]) == 0
     assert "```math" in capsys.readouterr().out
     assert cli.main(["describe", "--json", str(CASES / "descent.yaml")]) == 0
-    assert json.loads(capsys.readouterr().out)["schema"] == "talaria.description/1"
+    assert json.loads(capsys.readouterr().out)["schema"] == "talaria.description/2"

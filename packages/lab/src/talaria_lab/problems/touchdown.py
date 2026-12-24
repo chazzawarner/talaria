@@ -19,7 +19,7 @@ from talaria_contracts import MARS_LOCAL_ENU, NS_PER_S, RigidNavigation, RigidTr
 
 from ..config import Finite, Gravity, NonNegative, Positive, Vec3
 from ..control import ideal_rigid_navigation
-from ..record import About, Problem, Record, ScenarioBase, Symbol
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..verification import Check
 
 LEGS = 4
@@ -451,21 +451,56 @@ ABOUT = About(
     goal="Bring a rigid lander down the last metres on four sprung legs. The engine stops when a "
     "foot touches. Does it come to rest upright, within the travel of its legs?",
     equations=(
-        ("Descent", r"T = m\left(g + k_v\,(-v_d - v_z)\right)"),
-        ("Engine", r"\dot T_{\text{real}} = \frac{T - T_{\text{real}}}{\tau}"),
-        ("Each leg", r"F = -k\,s - c\,\dot s, \quad 0 \le s \le s_{\max}"),
-        ("A rigid one would tip if", r"\tan\beta > \frac{\text{reach of its lower feet}}{h}"),
+        Equation(
+            "dynamics", "Motion", r"m\ddot r = m g + T_{\text{real}} + \sum_i F_i", ("m", "g")
+        ),
+        Equation(
+            "dynamics",
+            "Engine",
+            r"\dot T_{\text{real}} = \frac{T - T_{\text{real}}}{\tau}, \quad "
+            r"0 \le T \le T_{\text{max}}",
+            (r"\tau", r"T_{\text{max}}"),
+        ),
+        Equation("dynamics", "Each leg", r"F = -k\,s - c\,\dot s", ("k", "c")),
+        Equation("dynamics", "Ground", r"z = -x \tan\beta", (r"\beta",)),
+        Equation("dynamics", "Friction", r"\lVert F_t \rVert \le \mu\, F_n", (r"\mu",)),
+        Equation(
+            "control",
+            "Descent",
+            r"T = m\left(\lvert g \rvert + k_v\,(-v_d - v_z)\right)",
+            ("m", "g", "k_v", "v_d"),
+        ),
+        Equation("start", "Clearance", r"h_{\text{sole}}(0) = h_0", ("h_0",)),
+        Equation("start", "Velocity", "v(0) = v_0", ("v_0",)),
+        Equation("start", "Tilt", r"\alpha(0) = \alpha_0", (r"\alpha_0",)),
+        Equation("succeeds", "Leg stroke", r"s \le s_{\text{max}}", (r"s_{\text{max}}",)),
+        Equation(
+            "succeeds",
+            "Tilt at rest",
+            r"\alpha_{\text{rest}} \le \alpha_{\text{max}}",
+            (r"\alpha_{\text{max}}",),
+        ),
     ),
     symbols=(
         Symbol("m", "Mass", "scenario.lander.mass_kg"),
-        Symbol("v_d", "Descent speed", "scenario.control.descent_speed_m_s"),
-        Symbol("k_v", "Speed gain", "scenario.control.speed_gain_per_s"),
+        Symbol("g", "Gravity", "scenario.truth.gravity_m_s2"),
         Symbol(r"\tau", "Engine lag", "scenario.lander.engine_lag_s"),
+        Symbol(r"T_{\text{max}}", "Most thrust", "scenario.lander.max_thrust_n"),
         Symbol("k", "Leg stiffness", "scenario.lander.legs.stiffness_n_m"),
         Symbol("c", "Leg damping", "scenario.lander.legs.damping_n_s_m"),
-        Symbol(r"s_{\max}", "Leg travel", "scenario.lander.legs.travel_m"),
-        Symbol("h", "Centre of mass above soles", "scenario.lander.centre_of_mass_height_m"),
+        Symbol(r"s_{\text{max}}", "Leg travel", "scenario.lander.legs.travel_m"),
         Symbol(r"\beta", "Slope of the ground", "scenario.ground.slope_deg"),
+        Symbol(r"\mu", "Friction", "scenario.ground.friction"),
+        Symbol("k_v", "Speed gain", "scenario.control.speed_gain_per_s"),
+        Symbol("v_d", "Descent speed", "scenario.control.descent_speed_m_s"),
+        Symbol("h_0", "Starting clearance", "scenario.initial.clearance_m"),
+        Symbol("v_0", "Starting velocity", "scenario.initial.velocity_m_s"),
+        Symbol(r"\alpha_0", "Starting tilt", "scenario.initial.tilt_deg"),
+        Symbol(
+            r"\alpha_{\text{max}}",
+            "Most tilt at rest, from the slope",
+            "scenario.gates.rest_tilt_deg",
+        ),
     ),
     evidence=(
         "At rest, the ground pushes back with exactly the lander's weight",

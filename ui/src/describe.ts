@@ -2,15 +2,16 @@
 import { useEffect, useState } from 'react'
 import { api } from './api'
 import type { RunRecord } from './record'
-import { naming } from './units'
 
 type Value = number | string | boolean | (number | number[])[]
 export type Row = { path: string; value: Value; source: string | null }
+/** The standard form's parts, in the order they are read. */
+export const ROLES = { minimise: 'Minimise', over: 'Over', dynamics: 'Dynamics', limits: 'Limits', start: 'Start', end: 'End', control: 'Control', succeeds: 'Succeeds If' }
+export type Role = keyof typeof ROLES
 export type Description = {
-  goal: string
-  equations: { name: string; latex: string }[]
+  /** `uses` names the symbols in it, as they are written in `symbols`. */
+  equations: { role: Role; name: string; latex: string; uses: string[] }[]
   symbols: (Row & { latex: string; meaning: string })[]
-  evidence: string[]
   craft: { name: string; values: Row[] }[]
   calculated: Record<string, number>
 }
@@ -27,16 +28,4 @@ export function useDescription(record: RunRecord): Answer {
     return () => { current = false }
   }, [record])
   return answer?.of === record ? answer : {}
-}
-
-/** Rows under the part of the craft they belong to: its engine, its legs. */
-export function grouped(rows: Row[]) {
-  const parts = new Map<string, (Row & ReturnType<typeof naming>)[]>()
-  for (const row of rows) {
-    const [key, ...above] = row.path.split('.').reverse()
-    // vehicle.engine.isp_s and scenario.lander.engine.isp_s both belong to the engine.
-    const inside = above.reverse().slice(row.path.startsWith('vehicle.') ? 1 : 2).map((k) => naming(k).label).join(' ')
-    parts.set(inside, [...(parts.get(inside) ?? []), { ...row, ...naming(key!) }])
-  }
-  return [...parts]
 }

@@ -107,18 +107,50 @@ button.event:hover { color: var(--text); }
 .gizmo button:hover { opacity: 1; outline: 2px solid var(--text); }
 .failures { position: absolute; top: 42px; left: var(--space-3); right: var(--space-3); z-index: 3; margin: 0; padding: var(--space-2) var(--space-3); display: grid; grid-template-columns: auto 1fr auto auto; gap: var(--space-1) var(--space-3); list-style: none; border-radius: var(--radius); background: var(--fail-surface); pointer-events: none; }
 
-.about { padding: var(--space-3); user-select: text; -webkit-user-select: text; }
-.about p { max-width: 68ch; margin: 0 0 var(--space-4); }
-.about h3 { margin: var(--space-4) 0 var(--space-1); font-size: var(--text-m); }
-.about ul { max-width: 68ch; margin: 0; padding-left: var(--space-4); }
-.equations { display: grid; gap: var(--space-3); margin: 0 0 var(--space-4); }
-.equations dt { color: var(--text-dim); }
-.equations dd { margin: var(--space-1) 0 0; overflow-x: auto; font-size: var(--text-l); }
 .maths math { font-size: 1.1em; } .maths math[display='block'] { width: max-content; text-align: left; }
 
-.craft-view { height: 100%; display: grid; grid-template-rows: minmax(180px, 45%) minmax(0, 1fr); }
-.craft-view .stated { margin: var(--space-3) var(--space-3) 0; }
-.craft-view .model { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+/* WebKit, which draws the Mac app, leaves the dot of a rate far above its letter. Only it knows this font. */
+@supports (font: -apple-system-body) { .maths mover > mo:last-child { position: relative; top: .38em; } }
+
+/* A drawing over what it is made of, or beside it where there is room. */
+.page { height: 100%; container-type: size; }
+.posed, .craft-view { height: 100%; display: grid; grid-template-rows: minmax(180px, 45%) minmax(0, 1fr); }
+.drawing, .craft-view .model { position: relative; overflow: hidden; border-bottom: 1px solid var(--line); }
+@container (min-width: 900px) {
+  .posed, .craft-view { grid-template: minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 1fr); }
+  .drawing, .craft-view .model { border-bottom: 0; border-right: 1px solid var(--line); }
+}
+
+.equations { padding: var(--space-2) 0; }
+.equations section { display: grid; grid-template-columns: 96px minmax(0, 1fr); }
+.equations h2, .equations h3 { margin: 0; padding: 7px 0 0 var(--space-3); font-size: var(--text-m); }
+.equations h2 { grid-column: 1 / -1; padding-top: var(--space-3); }
+.equations h3 { color: var(--text-dim); font-weight: 400; }
+.line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); width: 100%; min-height: 32px; padding: 3px var(--space-3); border: 0; border-radius: 0; background: none; color: var(--text); text-align: left; cursor: default; }
+.line .maths { overflow-x: auto; overflow-y: hidden; font-size: var(--text-l); }
+.line:hover, .given tr:hover { background: var(--raised); }
+.line.on, .given tr.on, .node:has(.part[aria-pressed='true']) { background: color-mix(in srgb, var(--focus) 22%, transparent); }
+.given caption { padding: var(--space-3) var(--space-3) var(--space-1); border-top: 1px solid var(--line); font-weight: var(--weight-strong); text-align: left; }
+.given button { padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: default; }
+.label-3d.lit { color: var(--focus); } .label-3d.lit i { border-color: var(--focus) !important; }
+
+.tree, .tree ul { margin: 0; padding: 0; list-style: none; }
+.tree { padding: var(--space-2) 0; }
+.node { display: flex; align-items: center; padding-left: calc(var(--space-2) + var(--depth) * 16px); }
+.node:hover { background: var(--raised); }
+.node button { height: var(--control); border: 0; background: none; color: var(--text); cursor: default; }
+.fold { flex: none; width: 20px; padding: 5px; color: var(--text-dim) !important; } .fold svg { width: 10px; height: 10px; } .fold[aria-expanded='true'] svg { transform: rotate(90deg); }
+.part { flex: 1; padding: 0 var(--space-1); text-align: left; }
+.tree table.data td { padding: 2px var(--space-3); color: var(--text-dim); } .tree table.data td:first-child { padding-left: calc(var(--space-2) + var(--depth) * 16px + 40px); } .tree table.data td.num { color: var(--text); }
+.label-3d.size { color: var(--text); text-indent: 8px; }
+.label-3d.size b { position: absolute; right: 8px; font-weight: 400; text-indent: 0; }
+.label-3d.size.mass { text-indent: 14px; }
+.craft-view .views { left: var(--space-2); flex-wrap: wrap; justify-content: flex-end; pointer-events: none; } .craft-view .views > div { pointer-events: auto; }
+.hand { display: grid; gap: var(--space-1); padding: var(--space-3) var(--space-3) var(--space-2); border-bottom: 1px solid var(--line); }
+.hand .switch { display: flex; gap: 1px; margin-bottom: var(--space-1); } .hand .btn { height: 24px; padding: 0 8px; font-size: var(--text-s); }
+.hand .btn:first-child { border-radius: var(--radius) 0 0 var(--radius); } .hand .btn:last-child { border-radius: 0 var(--radius) var(--radius) 0; } .hand .btn[aria-pressed='true'] { background: var(--action); color: var(--on-action); }
+.hand label { display: grid; grid-template-columns: 116px 1fr 72px; align-items: center; gap: var(--space-2); color: var(--text-dim); } .hand .num { color: var(--text); text-align: right; }
+.hand input { margin: 0; accent-color: var(--action); }
 
 .campaign { position: absolute; inset: 0; z-index: 2000; background: var(--surface); }
 .campaign.split { display: grid; grid-template-columns: 1fr 1fr; }

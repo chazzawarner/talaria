@@ -31,7 +31,7 @@ from talaria_contracts import (
 from .. import plugins
 from ..config import Gravity, Positive, Vec3
 from ..control import ideal_rigid_navigation
-from ..record import About, Problem, Record, ScenarioBase, Symbol
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..verification import LENGTH_TOL_M, MASS_TOL_KG, THRUST_TOL_FRACTION, TILT_TOL_DEG, Check
 
 Array = NDArray[np.float64]
@@ -527,42 +527,83 @@ ABOUT = About(
     goal="Land in the least time with a lander that must turn to steer: its engine swivels a "
     "little, and pushes from below the centre of mass.",
     equations=(
-        ("Least time", r"\min_{T(t)}\; t_f"),
-        (
-            "Motion",
-            r"\dot r = v, \quad \dot v = g + \frac{R(q)\, T}{m}, \quad "
-            r"\dot m = -\frac{\lVert T \rVert}{I_{sp}\, g_0}",
+        Equation("minimise", "Flight time", "t_f"),
+        Equation("over", "Thrust", r"T(t), \quad 0 \le t \le t_f"),
+        Equation("dynamics", "Position", r"\dot r = v"),
+        Equation("dynamics", "Velocity", r"\dot v = g + \frac{R(q)\, T}{m}", ("g",)),
+        Equation(
+            "dynamics", "Mass", r"\dot m = -\frac{\lVert T \rVert}{I_{sp}\, g_0}", ("I_{sp}",)
         ),
-        (
+        Equation("dynamics", "Attitude", r"\dot q = \tfrac{1}{2}\, q \otimes (0, \omega)"),
+        Equation(
+            "dynamics",
             "Turning",
-            r"\dot q = \tfrac{1}{2}\, q \otimes (0, \omega), \quad "
-            r"J\dot\omega = \ell \times T - \omega \times J\omega",
+            r"J\dot\omega = (0, 0, -\ell) \times T - \omega \times J\omega",
+            ("J", r"\ell"),
         ),
-        (
-            "Engine",
-            r"T_{\min} \le \lVert T \rVert \le T_{\max}, \quad "
-            r"\lVert T \rVert \cos\delta_{\max} \le T_z",
+        Equation(
+            "limits",
+            "Thrust",
+            r"T_{\text{min}} \le \lVert T \rVert \le T_{\text{max}}",
+            (r"T_{\text{min}}", r"T_{\text{max}}"),
         ),
-        (
-            "Path",
-            r"\lVert r_{xy} \rVert \le r_z \tan\theta, \quad \text{tilt} \le \phi, \quad "
-            r"\lVert \omega \rVert \le \omega_{\max}",
+        Equation(
+            "limits",
+            "Swivel",
+            r"T_z \ge \lVert T \rVert \cos\delta_{\text{max}}",
+            (r"\delta_{\text{max}}",),
         ),
+        Equation(
+            "limits",
+            "Glide slope",
+            r"\lVert (r - r_f)_{xy} \rVert \le (r - r_f)_z \tan\theta",
+            (r"\theta", "r_f"),
+        ),
+        Equation(
+            "limits",
+            "Tilt",
+            r"\hat z_{\text{body}} \cdot \hat z \ge \cos\phi_{\text{max}}",
+            (r"\phi_{\text{max}}",),
+        ),
+        Equation(
+            "limits",
+            "Turn rate",
+            r"\lVert \omega \rVert \le \omega_{\text{max}}",
+            (r"\omega_{\text{max}}",),
+        ),
+        Equation("limits", "Propellant", r"m \ge m_{\text{dry}}", (r"m_{\text{dry}}",)),
+        Equation("start", "Position", "r(0) = r_0", ("r_0",)),
+        Equation("start", "Velocity", "v(0) = v_0", ("v_0",)),
+        Equation("start", "Attitude", "q(0) = q_0", ("q_0",)),
+        Equation("start", "Turn rate", r"\omega(0) = \omega_0", (r"\omega_0",)),
+        Equation("start", "Mass", r"m(0) = m_{\text{dry}} + m_p", (r"m_{\text{dry}}", "m_p")),
+        Equation("end", "Position", "r(t_f) = r_f", ("r_f",)),
+        Equation("end", "Velocity", "v(t_f) = v_f", ("v_f",)),
+        Equation("end", "Attitude", r"q(t_f) = (1, 0, 0, 0)"),
+        Equation("end", "Turn rate", r"\omega(t_f) = 0"),
+        Equation("end", "Thrust", r"T_{xy}(t_f) = 0"),
     ),
     symbols=(
-        Symbol("r(0)", "Start", "scenario.initial.position_m"),
-        Symbol("v(0)", "Starting velocity", "scenario.initial.velocity_m_s"),
+        Symbol("r_0", "Start", "scenario.initial.position_m"),
+        Symbol("v_0", "Starting velocity", "scenario.initial.velocity_m_s"),
+        Symbol("q_0", "Starting attitude", "scenario.initial.attitude_deg"),
+        Symbol(r"\omega_0", "Starting turn rate", "scenario.initial.rate_deg_s"),
+        Symbol("r_f", "Target", "scenario.target.position_m"),
+        Symbol("v_f", "Velocity on arrival", "scenario.target.velocity_m_s"),
         Symbol("g", "Gravity, as guidance believes", "scenario.guidance.gravity_m_s2"),
         Symbol("J", "Inertia", "scenario.lander.inertia_kg_m2"),
         Symbol(r"\ell", "Engine below centre of mass", "scenario.lander.engine.below_centre_m"),
-        Symbol(r"T_{\min}", "Least thrust", "scenario.lander.engine.min_thrust_n"),
-        Symbol(r"T_{\max}", "Most thrust", "scenario.lander.engine.max_thrust_n"),
-        Symbol(r"\delta_{\max}", "Most swivel", "scenario.lander.engine.max_gimbal_deg"),
+        Symbol(r"T_{\text{min}}", "Least thrust", "scenario.lander.engine.min_thrust_n"),
+        Symbol(r"T_{\text{max}}", "Most thrust", "scenario.lander.engine.max_thrust_n"),
+        Symbol("I_{sp}", "Specific impulse", "scenario.lander.engine.isp_s"),
+        Symbol(r"\delta_{\text{max}}", "Most swivel", "scenario.lander.engine.max_gimbal_deg"),
+        Symbol(r"m_{\text{dry}}", "Mass without propellant", "scenario.lander.dry_mass_kg"),
+        Symbol("m_p", "Starting propellant", "scenario.lander.propellant_kg"),
         Symbol(
             r"\theta", "Glide slope, from vertical", "scenario.limits.glide_slope_half_angle_deg"
         ),
-        Symbol(r"\phi", "Most tilt", "scenario.limits.max_tilt_deg"),
-        Symbol(r"\omega_{\max}", "Fastest turn", "scenario.limits.max_rate_deg_s"),
+        Symbol(r"\phi_{\text{max}}", "Most tilt", "scenario.limits.max_tilt_deg"),
+        Symbol(r"\omega_{\text{max}}", "Fastest turn", "scenario.limits.max_rate_deg_s"),
     ),
     evidence=(
         "Szmuk and Açıkmeşe 2018 (arXiv:1802.03827): the same time from ten starting guesses",

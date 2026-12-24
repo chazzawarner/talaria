@@ -79,7 +79,7 @@ weak, against a reserve of 5%. The errors are [chosen, not measured](docs/test-r
 
 | | |
 |---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/problem-dark.png"><img src="docs/images/problem-light.png" alt="The Problem view: equations of landing with attitude, with this run's numbers"></picture><br>**Problem:** what is being solved, with its numbers | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/craft-dark.png"><img src="docs/images/craft-light.png" alt="The Craft view: the Blue Ghost lander with each number marked published, measured or chosen"></picture><br>**Craft:** what flies, and where each number came from |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/problem-dark.png"><img src="docs/images/problem-light.png" alt="The Problem view: landing with attitude in the standard form, and a drawing of its start, target and limits"></picture><br>**Problem:** what is being solved, in the standard form | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/craft-dark.png"><img src="docs/images/craft-light.png" alt="The Craft view: the Blue Ghost lander with its engines and centre of mass marked, over a tree of its parts"></picture><br>**Craft:** what flies, part by part |
 
 ## Quick start
 
