@@ -5,7 +5,7 @@ import { openRun, runScenario, useStore } from './store'
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** These are meant to fail. Every other scenario is meant to pass. */
-const FAIL = ['docking_too_fast.yaml', 'mars_descent_infeasible.yaml', 'mars_touchdown_tips_over.yaml']
+const FAIL = ['crew_dragon_off_centre.yaml', 'docking_too_fast.yaml', 'mars_descent_infeasible.yaml', 'mars_touchdown_tips_over.yaml']
 
 /** Drives the real program in a hidden window: list, run, open, draw. See scripts/smoke.sh. */
 export async function smoke() {

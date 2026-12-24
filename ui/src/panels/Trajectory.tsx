@@ -18,6 +18,7 @@ import { State, useTip } from './State'
 
 /** Its images are megabytes, so they are fetched only when a run needs them. */
 const Moon = lazy(() => import('./Moon').then((m) => ({ default: m.Moon })))
+const Earth = lazy(() => import('./Earth').then((m) => ({ default: m.Earth })))
 
 const ANGLE: P = [0.75, -1, 0.42]
 /** What the buttons outside the canvas can ask of the camera inside it. */
@@ -33,7 +34,7 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
   const layer = useRef<HTMLDivElement>(null)
   const scene = useMemo(() => sceneOf(r), [r])
   const site = scene?.site
-  // Over real ground there is something to see close by, and from afar only a line.
+  // In a real place there is something to see close by, and from afar only a line.
   const [follow, setFollow] = useState(!!site)
   useEffect(() => { if (site) setFollow(true) }, [site])
   const all = useMemo(() => signals(r), [r])
@@ -78,10 +79,12 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
           {scene.plan.length > 0 && row('plan', 'Plan', 6)}
           {scene.planDots.length > 0 && <li title="The plan's own points. Nothing is drawn between them"><DotsIcon />Plan</li>}
           {scene.pushLabel && <li title={scene.pushNote}><i className="key" style={{ background: 'var(--force)', height: 3 }} />{scene.pushLabel}</li>}
-          {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
+          {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : c.shape.kind === 'model' && c.shape.model !== 'blue_ghost' ? <PortIcon turned={c.shape.model === 'crew_dragon'} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
         </>}
         {scene.glideHalfAngleDeg !== undefined && <li><MeshIcon color="limit" />Glide Slope</li>}
-        {site && <li title="NASA's Lunar Reconnaissance Orbiter Camera images and heights of the real place. Stones and pits under a metre are too small for them and are invented, and so is the dust. Images: NASA/GSFC/Arizona State University"><MeshIcon color="text-dim" />Mare Crisium <Tag>Fine Detail Invented</Tag></li>}
+        {scene.latchNote && <li title={scene.latchNote}><i className="key" style={{ background: 'var(--limit)', height: 3 }} />Latched</li>}
+        {site?.name === 'blue_ghost_m1' && <li title="NASA's Lunar Reconnaissance Orbiter Camera images and heights of the real place. Stones and pits under a metre are too small for them and are invented, and so is the dust. Images: NASA/GSFC/Arizona State University"><MeshIcon color="text-dim" />Mare Crisium <Tag>Fine Detail Invented</Tag></li>}
+        {site?.name === 'earth_orbit' && <li title="The ground is NASA's Blue Marble image. The clouds, where the sun is and which way the craft pass over the ground are invented. So is how the station's solar arrays and radiators are turned"><MeshIcon color="text-dim" />Earth <Tag>Light And Clouds Invented</Tag></li>}
         {scene.orbitPlane && <li><MeshIcon color="text-faint" />Orbit Plane</li>}
       </ul>
       <div className="views" role="group" aria-label="Camera">
@@ -103,11 +106,18 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
 type Hit = { k: number; craft?: string }
 type Pick = (x: number, y: number) => Hit | undefined
 
-/** The real ground under the row on show. */
+/** The real place round the row on show. */
 function Ground({ scene }: { scene: Scene }) {
   const k = useStore((s) => s.k)
-  const { radius, altitude, firing } = scene.site!
-  return <Moon radius={radius} craft={scene.craft[0]!.path[k]} altitude={altitude[k] ?? 0} firing={firing(k)} k={k} />
+  const [site, craft] = [scene.site!, scene.craft[0]!]
+  if (site.name === 'earth_orbit') return <Earth radius={site.radius} orbit={site.orbit} round={site.round[k] ?? 0} on={eye(craft, k) ?? [0, 0, 0]} />
+  return <Moon radius={site.radius} craft={craft.path[k]} altitude={site.altitude[k] ?? 0} firing={site.firing(k)} k={k} />
+}
+
+/** Where the camera looks when it follows a craft. */
+function eye(c: Scene['craft'][number], k: number): P | undefined {
+  const at = c.path[k]
+  return at && c.eye ? new Vector3(...c.eye).applyQuaternion(c.turn(k)).add(new Vector3(...at)).toArray() : at
 }
 
 /** A surface is keyed by a patch of mesh, so it is not read as a line. */
@@ -134,7 +144,7 @@ function Picker({ pick, scene }: { pick: RefObject<Pick | null>; scene: Scene })
       const now = c.path[k]
       if (!now) continue
       const [a, b] = c.spine.map((p) => screen(new Vector3(...p).applyQuaternion(c.turn(k)).add(new Vector3(...now))))
-      if (a && b && near(a, b)[0] < Math.max(16, Math.hypot(b[0] - a[0], b[1] - a[1]) * (c.shape.kind === 'port' ? 0.3 : 0.6))) return { k, craft: c.key }
+      if (a && b && near(a, b)[0] < Math.max(16, Math.hypot(b[0] - a[0], b[1] - a[1]) * (c.girth ?? 0.6))) return { k, craft: c.key }
     }
     const flown = scene.craft[0]!.path
     let best: [number, number] = [12, -1]
@@ -154,10 +164,10 @@ function Camera({ rig, follow, scene }: { rig: RefObject<Rig | null>; follow: bo
   const { camera, invalidate, size } = useThree()
   const controls = useRef<{ target: Vector3; update: () => void }>(null)
   const k = useStore((s) => s.k)
-  const now = scene.craft[0]!.path[k]
+  const now = useMemo(() => eye(scene.craft[0]!, k), [scene, k])
   const before = useRef(false)
-  const tall = Math.max(...scene.craft.map((c) => c.tall)) || scene.size / 100
   const { site } = scene
+  const tall = site ? scene.craft[0]!.tall : Math.max(...scene.craft.map((c) => c.tall)) || scene.size / 100
   const closest = Math.min(tall * (site ? 1.1 : 5), scene.size)
   const narrow = size.width < size.height
   /** Puts the camera at an offset from what it looks at. */
@@ -182,12 +192,12 @@ function Camera({ rig, follow, scene }: { rig: RefObject<Rig | null>; follow: bo
     if (!follow || !now) return
     const at = new Vector3(...now)
     // Up is away from the middle of the Moon, which is not the site's up from hundreds of kilometres off.
-    if (site) camera.up.set(now[0], now[1], now[2] + site.radius).normalize()
-    // From the south and a little above, where the sun is to one side.
-    place(at, !entered ? offset() : site ? new Vector3(-0.42, -1, 0.16).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), camera.up)).setLength(tall * 3.4) : offset().clampLength(0, tall * 11))
+    if (site?.name === 'blue_ghost_m1') camera.up.set(now[0], now[1], now[2] + site.radius).normalize()
+    // On the Moon, from the south and a little above, where the sun is to one side. In orbit, from beside the path on the sunny side.
+    place(at, !entered ? offset() : site?.name === 'earth_orbit' ? new Vector3(0.3, -1, -0.3).setLength(tall * 2.3) : site ? new Vector3(-0.42, -1, 0.16).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), camera.up)).setLength(tall * 3.4) : offset().clampLength(0, tall * 11))
   }, [follow, now, scene])
   // Near the ground, stay above it.
-  const low = site && (site.altitude[k] ?? 0) < 300 ? 1.5 : Math.PI
+  const low = site?.name === 'blue_ghost_m1' && (site.altitude[k] ?? 0) < 300 ? 1.5 : Math.PI
   return <OrbitControls ref={controls as never} makeDefault enableDamping={false} enablePan={!follow} maxPolarAngle={low} minDistance={closest} maxDistance={scene.size * 12} />
 }
 

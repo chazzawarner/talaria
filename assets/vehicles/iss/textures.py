@@ -34,8 +34,10 @@ def shield(size=1024):
             fill = (196 + tone, 200 + tone, 204 + tone)
             d.rectangle([x, y, x + half, y + half], fill=fill)
             for q in (0.25, 0.5, 0.75):  # ribs pressed into the plate
-                for box in ([x + 60, y + half * q - 6, x + half - 60, y + half * q + 6],
-                            [x + half * q - 6, y + 60, x + half * q + 6, y + half - 60]):  # fmt: skip
+                for box in (
+                    [x + 60, y + half * q - 6, x + half - 60, y + half * q + 6],
+                    [x + half * q - 6, y + 60, x + half * q + 6, y + half - 60],
+                ):
                     e.rounded_rectangle(box, 6, fill=168)
             for k in range(16):
                 for box in ((x + 14, y + k * 32 + 16), (x + k * 32 + 16, y + 14)):

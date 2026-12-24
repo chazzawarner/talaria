@@ -1,7 +1,7 @@
 import { Environment } from '@react-three/drei'
 import { useLoader } from '@react-three/fiber'
-import { useMemo, useRef } from 'react'
-import { BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, type DirectionalLight, DodecahedronGeometry, DoubleSide, FileLoader, InstancedMesh, MeshStandardMaterial, Object3D, Quaternion, SRGBColorSpace, TextureLoader, Vector3 } from 'three'
+import { useMemo } from 'react'
+import { BackSide, BufferAttribute, BufferGeometry, CanvasTexture, Color, DodecahedronGeometry, DoubleSide, FileLoader, InstancedMesh, MeshStandardMaterial, Object3D, Quaternion, SRGBColorSpace, TextureLoader, Vector3 } from 'three'
 import closeHeights from '../assets/blue_ghost_m1/close.i16?url'
 import closeImage from '../assets/blue_ghost_m1/close.webp'
 import midHeights from '../assets/blue_ghost_m1/mid.i16?url'
@@ -11,6 +11,7 @@ import nearImage from '../assets/blue_ghost_m1/near.webp'
 import wideHeights from '../assets/blue_ghost_m1/wide.i16?url'
 import wideImage from '../assets/blue_ghost_m1/wide.webp'
 import type { P } from '../scene'
+import { chance, Stars, Sun } from './Sky'
 
 /** Each patch: west, east, south and north edges in metres along the surface, posts each way, and the unit
  *  heights are stored in. `assets/sites/blue_ghost_m1/terrain.py` makes them. */
@@ -65,11 +66,6 @@ function surface({ edges: [w, e, s, n], posts: [across, down], unit }: Patch, he
 const [UP, ROUND] = [(8 * Math.PI) / 180, (93 * Math.PI) / 180]
 const SUN = new Vector3(Math.cos(UP) * Math.sin(ROUND), Math.cos(UP) * Math.cos(ROUND), Math.sin(UP))
 
-/** The same numbers every time, so the stones never move. */
-function chance(seed: number) {
-  return () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 2 ** 32 }
-}
-
 /** Stones too small for the images to show. Invented, and kept clear of the pads. */
 function stones(heights: Int16Array) {
   const next = chance(11)
@@ -119,7 +115,7 @@ export function Moon({ radius, craft, altitude, firing, k }: { radius: number; c
     <primitive object={rocks} />
     {craft && firing > 0 && altitude < DUST_FROM && <Dust at={craft} amount={firing * (1 - altitude / DUST_FROM) ** 1.5} k={k} />}
     <Stars />
-    <Sun on={craft ?? [0, 0, 1]} shaded={shaded} />
+    <Sun from={SUN} on={craft ?? [0, 0, 1]} shaded={shaded} reach={3.6} />
     <Environment frames={1} resolution={128}><Surroundings /></Environment>
   </>
 }
@@ -174,31 +170,4 @@ function Surroundings() {
     <mesh position={[0, 0, -4]}><circleGeometry args={[45, 48]} /><meshBasicMaterial color={new Color(0.85, 0.83, 0.8)} /></mesh>
     <mesh position={SUN.clone().multiplyScalar(40)} quaternion={glare}><sphereGeometry args={[5, 24, 12]} /><meshBasicMaterial color={new Color(14, 13.6, 13)} /></mesh>
   </>
-}
-
-/** The shadow box follows the craft, so a few metres of it get every pixel. */
-function Sun({ on, shaded }: { on: P; shaded: boolean }) {
-  const light = useRef<DirectionalLight>(null)
-  const aim = useMemo(() => new Object3D(), [])
-  aim.position.set(...on)
-  aim.updateMatrixWorld()
-  const from = new Vector3(...on).addScaledVector(SUN, 30)
-  return <>
-    <primitive object={aim} />
-    <directionalLight ref={light} position={from} target={aim} intensity={5.5} color={new Color(1, 0.985, 0.96)} castShadow={shaded} shadow-mapSize={[4096, 4096]} shadow-radius={2} shadow-bias={-0.0004} shadow-normalBias={0.012}>
-      <orthographicCamera attach="shadow-camera" args={[-3.6, 3.6, 3.6, -3.6, 1, 700]} />
-    </directionalLight>
-  </>
-}
-
-function Stars() {
-  const at = useMemo(() => {
-    const next = chance(5)
-    return new Float32Array(Array.from({ length: 1600 }, () => {
-      const [z, a] = [2 * next() - 1, 2 * Math.PI * next()]
-      const flat = Math.sqrt(1 - z * z)
-      return new Vector3(flat * Math.cos(a), flat * Math.sin(a), z).multiplyScalar(6e6).toArray()
-    }).flat())
-  }, [])
-  return <points frustumCulled={false}><bufferGeometry><bufferAttribute attach="attributes-position" args={[at, 3]} /></bufferGeometry><pointsMaterial color={new Color(0.32, 0.33, 0.36)} size={1.4} sizeAttenuation={false} /></points>
 }

@@ -14,9 +14,15 @@ export type Shape =
   | { kind: 'legged'; radius: number; height: number; soles: number; footprint: number; foot: number; stroke: number[][] }
   /** A long body along x with a docking port, and a ring on the one that carries it. */
   | { kind: 'port'; radius: number; half: number; port: number; ring?: { radius: number; reach: number[]; latched: boolean[] } }
-  /** A modelled lander about its centre of mass: `soles` below it, with its moving parts at each row. */
+  /** Modelled craft about their centres of mass, with their moving parts at each row. `soles` are below it. */
   | { kind: 'model'; model: 'blue_ghost'; soles: number; stroke: number[][]; padTilt: number[][]; rcs: number[][]; main: number[] }
+  | { kind: 'model'; model: 'crew_dragon'; port: number; jets: Jet[]; firing: number[][]; ring: number[][]; tilt: number[][]; latched: number[]; hooked: number[] }
+  | { kind: 'model'; model: 'iss'; port: P }
   | { kind: 'point' }
+/** A thruster in body axes, and the way its exhaust goes. */
+export type Jet = { position_m: P; exhaust: P }
+/** One of the modelled shapes. */
+export type Model<M extends string> = Extract<Shape, { kind: 'model'; model: M }>
 export type Craft = {
   key?: 'chaser' | 'target'
   label: string
@@ -32,7 +38,11 @@ export type Craft = {
   shape: Shape
   /** The line through its body, for finding it under the pointer. */
   spine: [P, P]
+  /** How far from that line still counts, as a share of its length. */
+  girth?: number
   tall: number
+  /** What the camera follows, in body axes. The centre of mass if none. */
+  eye?: P
 }
 export type Scene = {
   craft: Craft[]
@@ -46,14 +56,20 @@ export type Scene = {
   /** Which way along the third axis is up on screen. */
   up: 1 | -1
   ground?: { slope: number }
-  /** A real place, drawn from its own images and measured heights. */
-  site?: { name: 'blue_ghost_m1'; radius: number; altitude: number[]; firing: (k: number) => number }
+  /** A real place, drawn from images of it, with the light it has there. */
+  site?: { radius: number } & (
+    | { name: 'blue_ghost_m1'; altitude: number[]; firing: (k: number) => number }
+    /** Over a planet, seen from axes that turn with the orbit: how far round it is at each row. */
+    | { name: 'earth_orbit'; orbit: number; round: number[] }
+  )
   /** A grid through the target where there is no ground. */
   orbitPlane: boolean
   /** Changes of velocity, where they happened. */
   burns: { k: number; at: P; dir: P; share: number }[]
   pushLabel?: string
   pushNote?: string
+  /** Where a craft is drawn with a mark once it has latched. */
+  latchNote?: string
   glideHalfAngleDeg?: number
 }
 
@@ -70,7 +86,7 @@ const opposite = (f: number[], most: number): Push | undefined => {
 const EXHAUST = { pushLabel: 'Exhaust', pushNote: 'Leaves the nozzle opposite to the recorded force. Its length is the throttle' }
 const touches = (r: RunRecord) => { const f = vectors(r.telemetry, 'contact_force_n'); return (k: number) => !!f?.[k]?.some((v) => v !== 0) }
 
-type Look = Pick<Craft, 'shape' | 'spine' | 'tall' | 'tag' | 'tagNote'>
+type Look = Pick<Craft, 'shape' | 'spine' | 'girth' | 'tall' | 'tag' | 'tagNote' | 'eye'>
 const POINT: Look = { shape: { kind: 'point' }, spine: [[0, 0, 0], [0, 0, 0]], tall: 0 }
 /** A size is recorded or there is none. It is never guessed. */
 const UNSIZED: Look = { ...POINT, tag: 'Size Not Recorded', tagNote: 'The run does not say how big it is, so only its position is marked' }
@@ -150,7 +166,7 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
     const look = (visual: { body_radius_m: number; body_length_m: number } | undefined, port: number, ring?: Extract<Shape, { kind: 'port' }>['ring']): Look => {
       if (!visual) return UNSIZED
       const half = visual.body_length_m / 2
-      return { shape: { kind: 'port', radius: visual.body_radius_m, half, port, ring }, spine: [[-half, 0, 0], [half, 0, 0]], tall: half * 2 }
+      return { shape: { kind: 'port', radius: visual.body_radius_m, half, port, ring }, spine: [[-half, 0, 0], [half, 0, 0]], girth: 0.3, tall: half * 2 }
     }
     return {
       craft: [
@@ -160,6 +176,30 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
         { key: 'target', label: 'Target', path: paths[1], turn: facing(r, 'target_quaternion'), ...look(target.visual, -target.port_m) },
       ],
       pushLabel: 'Exhaust', pushNote: "Leaves opposite to the thrusters' recorded force. Its length is their share of the most they can do",
+    }
+  },
+  orbital_docking(r) {
+    const { chaser, target, orbit } = r.scenario
+    const path = vectors(r.telemetry, 'chaser_position_m') as P[] | undefined
+    if (!path || !chaser || !target || !orbit) return
+    const rows = <T,>(key: string) => (r.telemetry[key] as T[] | undefined) ?? []
+    const dragon: Look = chaser.visual === 'crew_dragon' ? {
+      shape: { kind: 'model', model: 'crew_dragon', port: chaser.port_m, jets: chaser.thrusters.layout, firing: rows('thruster_share'), ring: rows('ring_m'), tilt: rows('ring_tilt_deg'), latched: rows('latched'), hooked: rows('hooked') },
+      spine: [[-3.6, 0, 0], [chaser.port_m, 0, 0]], girth: 0.25, tall: 8.1, eye: [chaser.port_m, 0, 0],
+    } : UNSIZED
+    // Its modules, not the truss: the line has to be near what is under the pointer.
+    const station: Look = target.visual === 'iss' ? { shape: { kind: 'model', model: 'iss', port: target.port_m }, spine: [[-32, 0, 0], [target.port_m[0], 0, 0]], girth: 0.06, tall: 109 } : UNSIZED
+    const modelled = !dragon.tag
+    const turning = Math.sqrt(orbit.mu_m3_s2 / orbit.radius_m ** 3)
+    const met = r.results.contact_time_s ?? r.time.at(-1)!
+    return {
+      craft: [
+        { key: 'chaser', label: modelled ? 'Crew Dragon' : 'Chaser', path, turn: facing(r, 'chaser_quaternion'), ...dragon },
+        { key: 'target', label: station.tag ? 'Target' : 'Space Station', path: path.map((): P => [0, 0, 0]), turn: facing(r, 'target_quaternion'), ...station },
+      ],
+      up: -1,
+      site: Math.abs(orbit.mu_m3_s2 / 3.986e14 - 1) < 0.001 ? { name: 'earth_orbit', radius: 6371000, orbit: orbit.radius_m, round: r.time.map((t) => (t - met) * turning) } : undefined,
+      ...(modelled ? { latchNote: 'A mark round the ring from soft capture, and a second round the port once the hooks have closed. Neither is part of the craft', pushLabel: 'Exhaust', pushNote: 'Drawn from each thruster for the share of time it fired since the row before. Its look is invented: in a vacuum it can hardly be seen' } : {}),
     }
   },
   rendezvous(r, path) {

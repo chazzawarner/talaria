@@ -58,6 +58,9 @@ const KNOWN: Record<string, Known> = {
   'lunar_landing.thrust_n': { label: 'Thrust', note: "Average since the row before, along the body's axis", limits: (r) => { const l = r.scenario.lander; return MAX(l && l.main.thrust_n + l.rcs.thrust_n * l.rcs.positions_m.length) } },
   // No limit line: the travel is so much more than the crush that the plot would look empty.
   'lunar_landing.stroke_m': { label: 'Leg Crush', unit: 'mm', times: 1000, parts: ['NE', 'NW', 'SW', 'SE'], note: 'Recorded in metres' },
+  'orbital_docking.contact_force_n': { label: 'Ring Load', note: 'What the ring carries between the craft' },
+  'orbital_docking.stroke_m': { label: 'Ring Stroke', limits: (r) => MAX(r.scenario.mechanism?.travel_m) },
+  thruster_share: { label: 'Thrusters Firing', unit: 'share', note: 'Share of the time since the row before that each thruster was on' },
   rcs_share: { label: 'RCS Firing', unit: 'share', parts: ['E1', 'E2', 'N1', 'N2', 'W1', 'W2', 'S1', 'S2'], note: 'Share of the time since the row before that each engine was on' },
   main_share: { label: 'Main Engine Firing', unit: 'share', note: 'Share of the time since the row before that it was on' },
   foot_contact: { label: 'Foot Sensors', unit: 'touching = 1', parts: ['NE', 'NW', 'SW', 'SE'] },
@@ -69,6 +72,12 @@ const KNOWN: Record<string, Known> = {
   range_m: { label: 'Range', note: 'Between the docking planes' },
   lateral_m: { label: 'Lateral Offset', limits: (r) => MAX(r.scenario.capture_limits?.lateral_m) },
   closing_m_s: { label: 'Closing Speed', limits: (r) => { const [lo, hi] = r.scenario.capture_limits?.closing_m_s ?? []; return [...MIN(lo), ...MAX(hi)] } },
+  misaligned_deg: { label: 'Misalignment', note: 'Between the docking planes, turned any way' },
+  ring_m: { label: 'Ring Position', parts: BODY, aside: true, note: "Along the chaser's body axes, from its centre of mass" },
+  ring_tilt_deg: { label: 'Ring Tilt', parts: BODY, aside: true, note: "About the chaser's body axes" },
+  target_torque_n_m: { label: 'Target Torque', parts: BODY, held: true, note: 'What the target turns itself with to hold its attitude' },
+  propellant_used_kg: { label: 'Propellant Used' },
+  hooked: { label: 'Hooks Closed', unit: 'yes = 1' },
   latched: { label: 'Latched', unit: 'yes = 1' },
   momentum_n_s: { label: 'Momentum', aside: true },
   angular_momentum_n_m_s: { label: 'Angular Momentum', aside: true },
@@ -86,6 +95,7 @@ const FIRST: Record<string, string[]> = {
   attitude_landing: ['position_m', 'velocity_m_s', 'thrust', 'tilt', 'turn_rate', 'gimbal'],
   lunar_landing: ['altitude_m', 'velocity_m_s', 'thrust_n', 'rcs_share', 'tilt', 'stroke_m'],
   docking: ['range_m', 'closing_m_s', 'lateral_m', 'stroke_m', 'force_n'],
+  orbital_docking: ['range_m', 'closing_m_s', 'lateral_m', 'misaligned_deg', 'thruster_share', 'stroke_m'],
   rendezvous: ['position_m', 'velocity_m_s', 'delta_v_m_s', 'minus_linear_m'],
 }
 

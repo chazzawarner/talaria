@@ -676,7 +676,11 @@ def execute(s: Scenario) -> Record:
         telemetry=f.log,
     )
     used = f.impulse_n_s / s.chaser.thrusters.thrust_n * s.chaser.thrusters.flow_kg_s
-    record.results = dict(propellant_used_kg=used, thruster_impulse_n_s=f.impulse_n_s)
+    record.results = dict(
+        propellant_used_kg=used,
+        thruster_impulse_n_s=f.impulse_n_s,
+        **{f"{name}_starts_s": at for name, at in f.pilot.starts.items()},
+    )
     names, gates = f.pilot.names, s.gates
     unflown = [n for n in names if n not in f.pilot.starts]
     record.checks = [Check("guidance: phases never reached", float(len(unflown)), 0.0, "")] + [
