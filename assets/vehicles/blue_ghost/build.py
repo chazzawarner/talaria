@@ -105,7 +105,7 @@ RED = material("red_tag", (0.62, 0.03, 0.02), 0.5)
 YELLOW = material("kapton", (0.85, 0.55, 0.08), 0.3, 0.6)
 ARRAY = material("antenna_face", base="array", rough=0.5)
 FLAG = material("decal_flag", base="flag", rough=0.5)
-AGENCY = material("decal_agency", base="agency", rough=0.5, alpha=True)
+TARGET = material("decal_target", base="target", rough=0.5, alpha=True)
 EMBLEM = material("decal_emblem", base="emblem", rough=0.5, alpha=True)
 BARE = material("decal_emblem_bare", base="emblem_bare", rough=0.5, alpha=True)
 
@@ -595,7 +595,7 @@ def on_face(sy, x, z):
 lean = Vector((0, 0.23, 1.05))
 decal(on_face(-1, 0.0, 1.20), 0.44, 0.44, lean, (1, 0, 0), EMBLEM)
 decal(on_face(-1, -0.28, 1.55), 0.28, 0.28 / 1.9, lean, (1, 0, 0), FLAG)
-decal(on_face(-1, 0.28, 1.53), 0.32, 0.32, lean, (1, 0, 0), AGENCY)
+decal(on_face(-1, 0.28, 1.53), 0.32, 0.32, lean, (1, 0, 0), TARGET)
 decal(on_face(1, 0.0, 1.30), 0.52, 0.52, Vector((0, -0.23, 1.05)), (-1, 0, 0), BARE)
 
 
@@ -918,7 +918,7 @@ box(g, (0.02, 0.0, 0.525), (0.05, 0.20, 0.03), BLACK)
 back = 0.0375
 for y, z, w, h, mat in (
     (0.20, 0.44, 0.10, 0.10 / 1.9, FLAG),
-    (0.07, 0.40, 0.09, 0.09, AGENCY),
+    (0.07, 0.40, 0.09, 0.09, TARGET),
     (-0.17, 0.33, 0.17, 0.17, EMBLEM),
 ):
     sheet(
