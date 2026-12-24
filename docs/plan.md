@@ -19,7 +19,7 @@ Results in [test-results.md](test-results.md).
 | Replay reproduces telemetry | 1e-6 | Met, bit for bit on one machine |
 
 Reordered the same day: the [first five problems](problems.md), built in order, with the UI alongside.
-Linux waits. Shape: [architecture](architecture.md). Limits below are proposals until measured.
+Linux waited until 2026-12-24. Shape: [architecture](architecture.md). Limits below are proposals until measured.
 
 ## Phase 2: common ground
 
@@ -47,4 +47,4 @@ the largest run opens within 1 s. It has replaced the Bevy viewer.
 
 ## Later
 
-Linux, booster recovery, hardware in the loop.
+The app on a real Linux desktop, booster recovery, hardware in the loop.

@@ -1,0 +1,23 @@
+# An extra: the same tests on a Mac, which is what the app is made for. GitHub is often short of
+# Macs, so nothing waits for this. It runs each night, and by hand from the Actions tab.
+name: Mac
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac
+
+jobs:
+  mac:
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+      id-token: write
+    with:
+      runner: macos-26

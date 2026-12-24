@@ -39,7 +39,7 @@ Twenty-seven upstream files compile in about 4 s. None needed a patch.
   mostly Eigen's headers.
 - Contact needs the 11.6 MB MuJoCo library, at the version Basilisk pins. Basilisk's MuJoCo layer runs
   from Rust, but ignores gravity set in the scene file, so we must supply it.
-- Built on macOS only. Linux can wait, by the owner's choice.
+- First built on macOS only, by the owner's choice. Built and tested on Linux since 2026-12-24.
 
 ## Alternatives
 

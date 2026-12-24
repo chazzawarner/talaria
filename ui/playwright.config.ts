@@ -8,7 +8,7 @@ export default defineConfig({
   workers: 6,
   // The Mac app draws with WebKit. Chromium is what the random runs use; left alone it draws 3D in
   // software, too slowly for a small CI machine.
-  projects: [{ name: 'webkit', use: { browserName: 'webkit' } }, { name: 'chromium', use: { browserName: 'chromium', launchOptions: { args: ['--use-angle=metal'] } } }],
+  projects: [{ name: 'webkit', use: { browserName: 'webkit' } }, { name: 'chromium', use: { browserName: 'chromium', launchOptions: { args: process.platform === 'darwin' ? ['--use-angle=metal'] : [] } } }],
   use: { baseURL: 'http://localhost:5198', headless: true, viewport: { width: 1440, height: 900 } },
   webServer: { command: 'npx vite build --outDir node_modules/.ui-test --logLevel error && npx vite preview --outDir node_modules/.ui-test --port 5198 --strictPort', env: { NODE_ENV: 'development' }, url: 'http://localhost:5198', reuseExistingServer: false },
 })

@@ -28,7 +28,7 @@
 10. Answered: [what five problems share](architecture.md#what-five-problems-share).
 11. Bit-identical replay was seen on one machine. The tolerance for others (1e-6) is a guess.
 12. The Linux target is the owner's ThinkPad: x64, 8 CPU threads, 16 GB. Its distribution and GPU are
-    not recorded, and nothing has been built on Linux. Deferred.
+    not recorded. Every test passes on GitHub's Ubuntu 24.04 (x64), but nobody has opened the app on Linux.
 13. How should a Rust host call guidance written in Python?
 14. Landing legs: what stiffness, damping and friction? `mars_touchdown` uses 40 kN/m and 4 kN s/m a leg,
     chosen to stop 1550 kg in about 0.1 m, not taken from a real leg.

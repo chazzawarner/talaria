@@ -7,6 +7,9 @@ Measured 2026-12-23. Apple M5 Pro, macOS 27.2 arm64, Python 3.13.13, CVXPY 1.10.
     (cd packages/basilisk && cargo test)      7 passed
     uv run ruff check . ; uv run mypy packages      clean
 
+On Linux, 2026-12-24, GitHub's Ubuntu 24.04 x64: 309 Python, 33 Rust, 43 app unit and 60 browser tests
+passed with no change to the code or to any tolerance. The browser tests drew 3D in software.
+
 **Planted bugs.** 27 deliberate bugs, one at a time, across the plant, tracker, checks, run logic and
 schemas. A suite of 92 tests, covering about 94% of the code, caught 16. It now catches all 27. The
 bugs were chosen by hand, so this shows those gaps are closed, not that none remain.

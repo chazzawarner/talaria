@@ -13,7 +13,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/github/license/chazzawarner/talaria" alt="Licence: MIT"></a>
   <img src="https://img.shields.io/badge/python-3.13-3776ab?logo=python&logoColor=white" alt="Python 3.13">
   <img src="https://img.shields.io/badge/rust-1.95%2B-b7410e?logo=rust&logoColor=white" alt="Rust 1.95 or newer">
-  <img src="https://img.shields.io/badge/platform-macOS-555?logo=apple&logoColor=white" alt="Platform: macOS">
+  <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-555" alt="Platforms: macOS and Linux">
 </p>
 
 <picture>
@@ -58,7 +58,7 @@ printed and had to be inferred, so part of that match is by construction.
 
 ## Quick start
 
-You need macOS, [uv](https://docs.astral.sh/uv/), Rust 1.95 or newer and a C++20 compiler. The first
+You need macOS or Linux, [uv](https://docs.astral.sh/uv/), Rust 1.95 or newer and a C++20 compiler. The first
 `uv sync` builds Basilisk from the source in this repository.
 
 ```sh
@@ -72,7 +72,7 @@ uv run talaria export runs/* --out results.zip       # everything, in open forma
 `run` exits 0 only if every check passes, 1 if the plan or the flight failed, and 2 for bad input. There
 are 13 [scenarios](scenarios); three are meant to fail.
 
-To see runs in the desktop app, which needs [Node](https://nodejs.org):
+To see runs in the desktop app, which needs [Node](https://nodejs.org) and has only been used on macOS:
 
 ```sh
 cd ui && npm install && npm run app
