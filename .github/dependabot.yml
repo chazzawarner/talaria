@@ -1,0 +1,11 @@
+# Security fixes come for every dependency, from the repository's settings. Routine updates are for
+# the actions only: libraries are pinned because results depend on them (docs/decision-log.md).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
