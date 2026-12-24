@@ -18,6 +18,7 @@ from talaria_contracts import NS_PER_S, RigidNavigation
 
 from .config import NonNegative, Positive
 from .control import lvlh
+from .proximity import joined
 from .thrusters import Allocator, Thrusters
 
 Vector = NDArray[np.float64]
@@ -87,17 +88,6 @@ class Tanker(_Model):
             middle = tank.bottom_m + kg / tank.kg_per_m / 2 - self.centre_of_mass_m
             parts.append((kg, middle, tank.turning(kg)))
         return joined([(m, np.array([0.0, 0.0, z]), np.diag(own)) for m, z, own in parts])
-
-
-def joined(parts: list[tuple[float, Vector, Vector]]) -> tuple[float, Vector, Vector]:
-    """Mass, centre of mass and inertia about it of solid parts, each given the same way."""
-    mass = sum(m for m, _, _ in parts)
-    centre = sum((m * r for m, r, _ in parts), np.zeros(3)) / mass
-    inertia = np.zeros((3, 3))
-    for m, r, own in parts:
-        d = r - centre
-        inertia += own + m * (d @ d * np.eye(3) - np.outer(d, d))
-    return mass, centre, inertia
 
 
 class StackFlight(_Model):

@@ -3,7 +3,7 @@
 Both craft are free bodies falling round a planet, in one scene from start to finish. The chaser is
 steered by pulsed thrusters alone. Its soft-capture ring meets the target's port, latches if the two
 meet inside the capture limits, brings the two to rest on its own springs, and draws them together
-until hooks close.
+until hooks close. One of them may then steer the pair.
 """
 
 from __future__ import annotations
@@ -22,9 +22,18 @@ from talaria_contracts import ICRF, NS_PER_S, RigidTruth
 
 from ..config import Finite, NonNegative, Positive, Vec3
 from ..control import ideal_rigid_navigation, lvlh
-from ..proximity import AttitudeHold, Flight, Pilot, TargetHold
+from ..proximity import (
+    PAIR_STAGES,
+    AttitudeHold,
+    Flight,
+    PairFlight,
+    PairPilot,
+    Pilot,
+    Solid,
+    TargetHold,
+)
 from ..record import Problem, Record, ScenarioBase
-from ..thrusters import Thrusters
+from ..thrusters import Allocator, Thrusters
 from ..verification import Check
 from .docking import (
     CONTACT_TIME_S,
@@ -46,6 +55,10 @@ CLOSED_M = 2e-3  # a ring this close to fully drawn back lets the hooks reach,
 STILL_M_S = 1e-4  # once the two hardly move
 HALF_STEP_POSITION_TOL_M = 5e-3
 HALF_STEP_TIME_TOL_S = 0.05
+HALF_STEP_ATTITUDE_TOL_DEG = 0.5
+END_RATE_TOL_DEG_S = 0.01
+PAIR_TICKS = 4  # once hooked, the flight is looked at at least this often
+PHASE_AT_REST = "coming_to_rest"
 
 
 class _Model(BaseModel):
@@ -62,7 +75,7 @@ class Orbit(_Model):
 class Chaser(_Model):
     """Its nose, and its docking axis, point along x."""
 
-    visual: Literal["crew_dragon"] | None = None  # how to draw it; the dynamics ignore it
+    visual: Literal["crew_dragon", "orion"] | None = None  # how to draw it; the dynamics ignore it
     mass_kg: Positive
     inertia_kg_m2: tuple[Positive, Positive, Positive]
     port_m: Positive  # from the centre of mass forward to the docking plane
@@ -72,13 +85,16 @@ class Chaser(_Model):
 class Target(_Model):
     """Its port faces its own x axis. It is held level: x along the orbit, z towards the planet."""
 
-    visual: Literal["iss"] | None = None
+    visual: Literal["iss", "starship"] | None = None
     mass_kg: Positive
     inertia_kg_m2: tuple[Positive, Positive, Positive]
     # Off the diagonal of the same matrix: xy, xz, yz.
     cross_inertia_kg_m2: Vec3 = (0.0, 0.0, 0.0)
     port_m: Vec3  # from the centre of mass
     attitude_hold: AttitudeHold
+    # With these it holds itself by pulses, and lets go from contact until the hooks have closed.
+    thrusters: Thrusters | None = None
+    start_rate_deg_s: Vec3 = (0.0, 0.0, 0.0)  # at the start, beyond its turning with the orbit
 
     @property
     def inertia(self) -> Vector:
@@ -90,7 +106,19 @@ class Target(_Model):
         a, b, c = np.linalg.eigvalsh(self.inertia)
         if a <= 0 or a + b < c:
             raise ValueError("no solid body has this inertia")
+        if (self.thrusters is None) == (self.attitude_hold.max_torque_n_m is None):
+            raise ValueError("the target is held by thrusters, or by at most max_torque_n_m")
         return self
+
+
+class HookLimits(_Model):
+    """What the closed hooks may carry. Defaults: the docking standard, revision F, table 3.3.2.1-2,
+    case 1, for a large craft that holds the attitude of the pair."""
+
+    axial_n: Positive = 5000.0
+    shear_n: Positive = 5000.0
+    torsion_n_m: Positive = 15_000.0
+    bending_n_m: Positive = 65_300.0
 
 
 class Mechanism(_Model):
@@ -130,6 +158,8 @@ class Gates(_Model):
     range_rms_m: Positive = 5.0
     last_ten_rms_m: Positive = 0.5
     last_ten_s: Positive = 10.0
+    pair_attitude_deg: Positive = 5.0  # off, at worst, once hooked
+    hooks: HookLimits = HookLimits()
 
 
 class Reference(_Model):
@@ -155,6 +185,7 @@ class Scenario(ScenarioBase):
     mechanism: Mechanism
     capture_limits: Limits = Limits()
     flight: Flight
+    pair: PairFlight | None = None  # what the two do once hooked
     truth: Truth
     gates: Gates = Gates()
     reference: Reference | None = None
@@ -165,6 +196,11 @@ class Scenario(ScenarioBase):
             raise ValueError("a thruster's tick must be a whole number of steps")
         if self.truth.contact_step_us * 2 > CONTACT_TIME_S * 1e6:
             raise ValueError("contact_step_us is too long for the contact model")
+        jets, own = self.target.thrusters, self.chaser.thrusters
+        if jets and (jets.window_ms, jets.tick_ms) != (own.window_ms, own.tick_ms):
+            raise ValueError("both craft's thrusters must keep the same window and tick")
+        if self.pair and self.pair.holder == "target" and jets is None:
+            raise ValueError("a target without thrusters cannot steer the pair")
         return self
 
 
@@ -298,6 +334,46 @@ class _Books:
         self.angular = max(self.angular, off)
 
 
+class _Hooks:
+    """What passes between two hooked craft, from how the target moves: whatever its own thrusters
+    and the planet do not explain came through the hooks. On the chaser, in the target's axes."""
+
+    def __init__(self, flown: _Flown):
+        self._f, self._before = flown, self._now(flown)
+        self._pushed, self._turned, self._span_s = np.zeros(3), np.zeros(3), 0.0
+        self.peak = dict.fromkeys(HookLimits.model_fields, 0.0)
+
+    @staticmethod
+    def _now(f: _Flown) -> tuple[int, Vector, Vector]:
+        body = f.scene.body("target")
+        spin = _attitude(f.target).apply(f.s.target.inertia @ f.target.omega_rad_s)
+        return f.scene.time_ns, f.s.target.mass_kg * np.array(body.velocity_m_s), spin
+
+    def add(self) -> None:
+        f, (then, p, spin) = self._f, self._before
+        self._before = now, p_now, spin_now = self._now(f)
+        dt, turn = (now - then) / NS_PER_S, _attitude(f.target)
+        push, twist = f.wrench("target")
+        force = (p_now - p) / dt - turn.apply(push) - f.tide(f.s.target.mass_kg, f.target)
+        torque = (spin_now - spin) / dt - turn.apply(twist)
+        arm = turn.apply(f.s.target.port_m)
+        load = -turn.inv().apply([force, torque - np.cross(arm, force)])
+        self._pushed, self._turned = self._pushed + load[0] * dt, self._turned + load[1] * dt
+        self._span_s += dt
+        (fx, *fyz), (mx, *myz) = load
+        for key, size in zip(
+            self.peak, (abs(fx), math.hypot(*fyz), abs(mx), math.hypot(*myz)), strict=True
+        ):
+            self.peak[key] = max(self.peak[key], float(size))
+
+    def average(self) -> tuple[Vector, Vector]:
+        """Since the last time of asking. Thrusters pulse, so one moment says little."""
+        span = self._span_s or 1.0
+        out = self._pushed / span, self._turned / span
+        self._pushed, self._turned, self._span_s = np.zeros(3), np.zeros(3), 0.0
+        return out
+
+
 class _Flown:
     """One flight at one choice of steps. Given another's orders it repeats them blindly: rounding a
     pulse the other way would make it a different flight."""
@@ -308,9 +384,16 @@ class _Flown:
         self.orders: list[tuple[tuple[int, ...], Vector]] = []
         self.log: dict[str, list[Any]] = {}
         self._jets, chaser = s.chaser.thrusters, s.chaser
-        self._wrenches = self._jets.wrenches
-        self.impulse_n_s = 0.0
-        self._fired_s = np.zeros(len(self._jets.layout))  # since the last row
+        self._wrenches = {"chaser": self._jets.wrenches}
+        other = s.target.thrusters
+        if other is not None:
+            self._wrenches["target"] = other.wrenches
+            self._hold_with = Allocator(other)
+        self._n = len(self._jets.layout)  # of the chaser's thrusters: the target's come after them
+        self._all = self._n + (len(other.layout) if other else 0)
+        self.impulse_n_s = self.target_impulse_n_s = 0.0
+        self.used_joined_n_s = 0.0
+        self._fired_s = np.zeros(self._all)  # since the last row
         self._on: Vector | None = None
         self._row_ns = 0
         self.meeting: Relative | None = None
@@ -323,6 +406,9 @@ class _Flown:
         self.holds_end_off_m: dict[str, float] = {}
         self.leaves_corridor_deg = 0.0
         self.closest_early_m = math.inf
+        self.pair: PairPilot | None = None
+        self.hooks: _Hooks | None = None
+        self.worst_pair_deg = 0.0
 
         orbit, port = s.orbit, np.array(s.target.port_m)
         self.pilot = Pilot(
@@ -345,6 +431,8 @@ class _Flown:
         )  # fmt: skip
         for name, (place, turn) in places.items():
             moving, spin = np.cross(turning, place), turn.inv().apply(turning)
+            if name == "target":
+                spin = spin + np.radians(s.target.start_rate_deg_s)
             self.scene.set_velocity(name, moving.tolist(), spin.tolist())
         self.look()
         self._fly()
@@ -395,8 +483,24 @@ class _Flown:
         to = Rotation.from_matrix(axes)
         return axes @ apart, axes @ v, to * _attitude(self.chaser), to * _attitude(self.target)
 
+    def wrench(self, craft: str) -> tuple[Vector, Vector]:
+        """What its own thrusters, or gyroscopes, do to a craft now, in its axes."""
+        torque = self._torque if craft == "target" else np.zeros(3)
+        if self._on is None or craft not in self._wrenches:
+            return np.zeros(3), torque
+        on = self._on[: self._n] if craft == "chaser" else self._on[self._n :]
+        whole = self._wrenches[craft] @ on
+        return whole[:3], torque + whole[3:]
+
+    def tide(self, mass_kg: float, craft: RigidTruth) -> Vector:
+        """The planet's pull on a craft less its pull on the origin."""
+        origin, r, mu = self._origin[0], craft.position_m, self.s.orbit.mu_m3_s2
+        here, there = (at / float(np.linalg.norm(at)) ** 3 for at in (origin, r))
+        return np.asarray(mass_kg * mu * (here - there))
+
     def outside(self) -> tuple[Vector, Vector]:
-        """The tide's force on both, and the torque about the origin of it and the target's hold."""
+        """The force on both of the tide and their thrusters, and the torque about the origin of
+        those and the target's hold."""
         s, m = self.s, self.s.mechanism.ring_mass_kg
         mu, origin = s.orbit.mu_m3_s2, self._origin[0]
         ring = np.array(self.scene.body("ring").position_m)
@@ -410,7 +514,11 @@ class _Flown:
             (s.target.mass_kg, self.target.position_m - origin),
         )
         here = origin / np.linalg.norm(origin) ** 3
-        force, torque = np.zeros(3), _attitude(self.target).apply(self._torque)
+        force, torque = np.zeros(3), np.zeros(3)
+        for name, craft in (("chaser", self.chaser), ("target", self.target)):
+            push, twist = (_attitude(craft).apply(v) for v in self.wrench(name))
+            force = force + push
+            torque = torque + twist + np.cross(craft.position_m - origin, push)
         for mass, at in parts:
             r = origin + at
             pull: Vector = mass * mu * (here - r / float(np.linalg.norm(r)) ** 3)
@@ -419,12 +527,27 @@ class _Flown:
 
     # The flight.
 
+    def chaser_from_target(self) -> Vector:
+        """In the target's axes, which is how the two are joined."""
+        apart = self.chaser.position_m - self.target.position_m
+        return np.asarray(_attitude(self.target).inv().apply(apart))
+
     def _order(self) -> tuple[tuple[int, ...], Vector]:
         if self._repeat is not None:
             return self._repeat[min(len(self.orders), len(self._repeat) - 1)]
         own, other = ideal_rigid_navigation(self.chaser), ideal_rigid_navigation(self.target)
+        if self.pair is not None:
+            assert self.s.pair is not None
+            ticks, none = self.pair.command(own, other), np.zeros(3)
+            if self.s.pair.holder == "chaser":
+                return ticks + (0,) * (self._all - self._n), none
+            return (0,) * self._n + ticks, none
         touched = self.meeting is not None
-        return self.pilot.command(own, other, touched), self._hold.torque(other)
+        ticks, torque = self.pilot.command(own, other, touched), self._hold.torque(other)
+        if self.s.target.thrusters is None:
+            return ticks, torque
+        window_s = self._jets.window_ms / 1000
+        return ticks + self._hold_with.ticks(np.zeros(3), window_s * torque), np.zeros(3)
 
     def _fly(self) -> None:
         s, scene, jets = self.s, self.scene, self._jets
@@ -439,9 +562,16 @@ class _Flown:
             self.orders.append(order)
             if self._repeat is None:
                 self._watch_flight()
-            scene.push("hold", [0.0, 0.0, 0.0], self._torque.tolist())
+            if s.target.thrusters is None:
+                scene.push("hold", [0.0, 0.0, 0.0], self._torque.tolist())
             if self.books is not None:
                 self.books.renew()  # the target's torque has just jumped
+            if self.pair_flies:
+                self._fly_pair(ticks, 2 * fine_ns)
+                window += 1
+                if window % 4 == 0 or self._brisk():
+                    self._note()
+                continue
             near = self.meeting is not None or float(self.seen().range_m) < NEAR_M
             until = scene.time_ns
             if not near:  # nothing to watch, so only stop where a thruster starts or stops
@@ -473,6 +603,54 @@ class _Flown:
         if scene.time_ns > self._row_ns:
             self._note()
 
+    @property
+    def pair_flies(self) -> bool:
+        return self.s.pair is not None and self.hooked is not None
+
+    def _fly_pair(self, ticks: tuple[int, ...], step_ns: int) -> None:
+        """One window, joined. Nothing is left to meet, so look less often."""
+        scene, tick_ns = self.scene, self._jets.tick_ms * 1_000_000
+        scene.set_step(step_ns)
+        until = scene.time_ns
+        for on, count in _runs(ticks, self._jets.ticks):
+            self._fire(on)
+            until += count * tick_ns
+            while scene.time_ns < until:
+                began = scene.time_ns
+                scene.advance(min(began + PAIR_TICKS * tick_ns, until))
+                self._count(on, scene.time_ns - began)
+                self._feel()
+
+    def _brisk(self) -> bool:
+        assert self.pair is not None or self._repeat is not None
+        t, starts = self.scene.time_ns / NS_PER_S, self.pair.starts if self.pair else {}
+        return any(0 <= t - at < 5 for at in starts.values())
+
+    def pair_error_deg(self) -> float:
+        """How far the pair is from the attitude it should have."""
+        if self.pair is None:
+            return 0.0
+        return math.degrees(
+            float(np.linalg.norm(self.pair.error(ideal_rigid_navigation(self.target))))
+        )
+
+    def pair_rate_deg_s(self) -> float:
+        """How fast it turns against the target's LVLH axes."""
+        _, turning = lvlh(self.target.position_m, self.target.velocity_m_s)
+        spin = self.target.omega_rad_s - _attitude(self.target).inv().apply(turning)
+        return math.degrees(float(np.linalg.norm(spin)))
+
+    @property
+    def phases(self) -> list[str]:
+        return self.pilot.names + ([PHASE_AT_REST, *PAIR_STAGES] if self.s.pair else [])
+
+    def phase(self) -> int:
+        first = len(self.pilot.names)
+        if self.s.pair is None or self.meeting is None:
+            return self.pilot.phase
+        t = self.scene.time_ns / NS_PER_S
+        return first if self.pair is None else first + 1 + self.pair.stage(t)
+
     def _late(self) -> bool:
         return self.pilot.phase == len(self.pilot.names) - 1
 
@@ -485,15 +663,28 @@ class _Flown:
         )
 
     def _fire(self, on: Vector) -> None:
-        on = on if self.meeting is None else np.zeros_like(on)
+        # From contact on nothing fires, unless the two then fly on as a pair.
+        on = on if self.meeting is None or self.pair_flies else np.zeros_like(on)
         if self._on is not None and np.array_equal(on, self._on):
             return
-        self._on, wrench = on, self._wrenches @ on
+        self._on, wrench = on, self._wrenches["chaser"] @ on[: self._n]
         self.scene.push("thrusters", wrench[:3].tolist(), wrench[3:].tolist())
+        if "target" in self._wrenches:
+            wrench = self._wrenches["target"] @ on[self._n :]
+            self.scene.push("hold", wrench[:3].tolist(), wrench[3:].tolist())
+        if self.books is not None:
+            self.books.renew()
 
     def _count(self, on: Vector, ns: int) -> None:
         self._fired_s += on * ns / NS_PER_S
-        self.impulse_n_s += float(on.sum()) * self._jets.thrust_n * ns / NS_PER_S
+        given = float(on[: self._n].sum()) * self._jets.thrust_n * ns / NS_PER_S
+        self.impulse_n_s += given
+        if self.s.target.thrusters is not None:
+            other = float(on[self._n :].sum()) * self.s.target.thrusters.thrust_n * ns / NS_PER_S
+            self.target_impulse_n_s += other
+            given += other
+        if self.hooked is not None:
+            self.used_joined_n_s += given
 
     def _feel(self) -> None:
         """Every step near the port: did they touch, and what passes between them?"""
@@ -508,7 +699,7 @@ class _Flown:
             self.meeting = before
             assert before is not None
             self.contact_s = scene.time_ns / NS_PER_S
-            self._fire(np.zeros(len(self._jets.layout)))  # a switch in the ring cuts the thrusters
+            self._fire(np.zeros(self._all))  # a switch in the ring cuts the thrusters
             self.books = _Books(self)
             wait = self.s.truth.parted_s
             if all(c.passed for c in capture_checks(before, self.s.capture_limits)):
@@ -520,9 +711,14 @@ class _Flown:
             return
         if self._repeat is not None:
             return  # only where it ends is asked of a repeat
+        if self.pair is not None:
+            assert self.hooks is not None
+            self.hooks.add()
+            self.worst_pair_deg = max(self.worst_pair_deg, self.pair_error_deg())
         assert self.books is not None
         self.books.add()
-        self.peak_load_n = max(self.peak_load_n, float(np.linalg.norm(self.load())))
+        if self.pair is None:  # after that the hooks carry it
+            self.peak_load_n = max(self.peak_load_n, float(np.linalg.norm(self.load())))
         self.peak_stroke_m = max(self.peak_stroke_m, self.stroke_m if not self._pulling() else 0)
         for grip in (self.latched, self.hooked):
             if grip is not None:
@@ -554,6 +750,25 @@ class _Flown:
             scene.latch("hooks", True)
             self.hooked, self.hooked_s = _Grip(scene, "chaser", "target"), scene.time_ns / NS_PER_S
             self._end_ns = scene.time_ns + round(self.s.truth.hooked_s * NS_PER_S)
+            if self.s.pair is not None:
+                self._begin_pair(self.s.pair)
+
+    def _begin_pair(self, flight: PairFlight) -> None:
+        s = self.s
+        chaser = Solid(
+            s.chaser.mass_kg, np.diag(s.chaser.inertia_kg_m2), s.chaser.thrusters,
+            s.flight.attitude_bandwidth_rad_s,
+        )  # fmt: skip
+        target = Solid(
+            s.target.mass_kg, s.target.inertia, s.target.thrusters or s.chaser.thrusters,
+            s.target.attitude_hold.bandwidth_rad_s,
+        )  # fmt: skip
+        window_ns = self._jets.window_ms * 1_000_000
+        starts_ns = -(-self.scene.time_ns // window_ns) * window_ns  # with the next order
+        pair = PairPilot(flight, chaser, target, starts_ns / NS_PER_S)
+        self._end_ns = round(pair.ends_s * NS_PER_S)
+        if self._repeat is None:
+            self.pair, self.hooks = pair, _Hooks(self)
 
     def _watch_flight(self) -> None:
         """At each order: is the chaser where it may be?"""
@@ -589,7 +804,7 @@ class _Flown:
         away = float(np.linalg.norm(port.position_m - self.chaser.position_m - nose))
         row: dict[str, Any] = dict(
             time_s=ns / NS_PER_S,
-            phase=self.pilot.phase,
+            phase=self.phase(),
             chaser_position_m=r,
             chaser_velocity_m_s=v,
             chaser_quaternion=chaser.as_quat(scalar_first=True, canonical=True),
@@ -604,13 +819,25 @@ class _Flown:
             ring_m=ring_at,
             ring_tilt_deg=np.degrees(tilt.as_rotvec()),
             stroke_m=self.stroke_m,
-            thruster_share=share,
+            thruster_share=share[: self._n],
             propellant_used_kg=self.impulse_n_s / self._jets.thrust_n * self._jets.flow_kg_s,
             target_torque_n_m=self._torque,
             contact_force_n=self.load(),
             latched=float(self.latched is not None),
             hooked=float(self.hooked is not None),
         )
+        if self.s.target.thrusters is not None:
+            del row["target_torque_n_m"]
+            jets = self.s.target.thrusters
+            row |= dict(
+                target_thruster_share=share[self._n :],
+                target_propellant_used_kg=self.target_impulse_n_s / jets.thrust_n * jets.flow_kg_s,
+            )
+        if self.s.pair is not None:
+            force, moment = self.hooks.average() if self.hooks else (np.zeros(3), np.zeros(3))
+            row |= dict(
+                pair_error_deg=self.pair_error_deg(), hook_force_n=force, hook_moment_n_m=moment
+            )
         for key, value in row.items():
             # To a tenth of a micrometre: enough to draw it, in a third of the space.
             places = 9 if "omega" in key else 7
@@ -656,7 +883,7 @@ def execute(s: Scenario) -> Record:
             integrator="Basilisk svIntegratorRK4 over MuJoCo 3.17.0",
             step_ns=s.truth.step_ms * 1_000_000,
             contact_step_ns=s.truth.contact_step_us * 1000,
-            phases=f.pilot.names,
+            phases=f.phases,
             equations=[
                 "two free rigid bodies and a ring on springs, as MuJoCo computes, among axes that "
                 "fall round a point-mass planet but do not turn",
@@ -666,7 +893,9 @@ def execute(s: Scenario) -> Record:
             assumptions=[
                 "mass is constant: the propellant burnt is counted but not taken off",
                 "thrusters start and stop at once, and their exhaust pushes on nothing",
-                "the target is rigid, and holds its attitude with a smooth, limited torque",
+                "the target is rigid, and holds its attitude with a smooth, limited torque"
+                if s.target.thrusters is None
+                else "both craft are rigid, and liquid in their tanks does not move",
                 "no drag, no uneven gravity, and none that turns a body on its own",
                 "ring and target meet as flat plates, without the petals that would centre them",
                 "the latch closes the instant a contact inside the limits begins, as they lie",
@@ -681,6 +910,11 @@ def execute(s: Scenario) -> Record:
         thruster_impulse_n_s=f.impulse_n_s,
         **{f"{name}_starts_s": at for name, at in f.pilot.starts.items()},
     )
+    if s.target.thrusters is not None:
+        jets = s.target.thrusters
+        record.results["target_propellant_used_kg"] = (
+            f.target_impulse_n_s / jets.thrust_n * jets.flow_kg_s
+        )
     names, gates = f.pilot.names, s.gates
     unflown = [n for n in names if n not in f.pilot.starts]
     record.checks = [Check("guidance: phases never reached", float(len(unflown)), 0.0, "")] + [
@@ -704,7 +938,7 @@ def execute(s: Scenario) -> Record:
         peak_stroke_m=f.peak_stroke_m,
     )
     m1, m2 = s.chaser.mass_kg, s.target.mass_kg
-    exchanged = m1 * m2 / (m1 + m2) * abs(met.closing_m_s)
+    exchanged = m1 * m2 / (m1 + m2) * abs(met.closing_m_s) + f.used_joined_n_s
     arm = s.chaser.port_m + float(np.linalg.norm(s.target.port_m))
     record.checks += capture_checks(met, s.capture_limits) + [
         Check("free: momentum against the tide", f.books.linear, MOMENTUM_TOL * exchanged, "N s"),
@@ -722,7 +956,10 @@ def execute(s: Scenario) -> Record:
         return record
 
     half, end = _Flown(s, finer=2, repeat=f), f.seen()
-    moved = np.linalg.norm(np.array(f.log["chaser_position_m"][-1]) - half.in_lvlh()[0])
+    if s.pair is None:
+        moved = np.linalg.norm(np.array(f.log["chaser_position_m"][-1]) - half.in_lvlh()[0])
+    else:  # the pair has turned since, which has a check of its own
+        moved = np.linalg.norm(f.chaser_from_target() - half.chaser_from_target())
     speed = math.hypot(end.closing_m_s, end.lateral_m_s)
     record.checks += [
         Check("latch: worst slip", f.latched.slip_m, SLIP_TOL_M, "m"),
@@ -744,6 +981,8 @@ def execute(s: Scenario) -> Record:
             Check("hooks: worst slip", f.hooked.slip_m, SLIP_TOL_M, "m"),
             Check("hooks: worst twist", f.hooked.slip_deg, SLIP_TOL_DEG, "deg"),
         ]
+    if f.pair is not None and f.hooks is not None:
+        _judge_pair(record, s, f, half, f.pair, f.hooks)
     if s.reference is not None:
         _compare(record, s, f)
     if f.latched.slip_m > SLIP_TOL_M or f.latched.slip_deg > SLIP_TOL_DEG:
@@ -752,9 +991,41 @@ def execute(s: Scenario) -> Record:
         record.outcome = "not_hooked"
     elif speed > REST_SPEED_TOL_M_S:
         record.outcome = "still_moving"
+    elif s.pair is not None and f.worst_pair_deg > gates.pair_attitude_deg:
+        record.outcome = "lost_attitude"
     else:
         record.outcome, record.achieved = "docked", True
     return record
+
+
+def _judge_pair(
+    record: Record, s: Scenario, f: _Flown, half: _Flown, pair: PairPilot, hooks: _Hooks
+) -> None:
+    """The flight of the two as one, once hooked."""
+    apart = math.degrees((_attitude(f.target).inv() * _attitude(half.target)).magnitude())
+    rate = f.pair_rate_deg_s()
+    record.results |= dict(
+        **{f"{name}_starts_s": at for name, at in pair.starts.items()},
+        worst_pair_error_deg=f.worst_pair_deg,
+        end_pair_error_deg=f.pair_error_deg(),
+        end_pair_rate_deg_s=rate,
+        pair_impulse_n_s=f.used_joined_n_s,
+        **{f"peak_hook_{key}": size for key, size in hooks.peak.items()},
+    )
+    record.checks += [
+        *(
+            Check(
+                f"hooks: peak {key.split('_')[0]}",
+                hooks.peak[key],
+                most,
+                "N m" if key.endswith("m") else "N",
+            )
+            for key, most in s.gates.hooks.model_dump().items()
+        ),
+        Check("pair: worst attitude error", f.worst_pair_deg, s.gates.pair_attitude_deg, "deg"),
+        Check("pair: turning at the end", rate, END_RATE_TOL_DEG_S, "deg/s"),
+        Check("half step: the pair ends turned", apart, HALF_STEP_ATTITUDE_TOL_DEG, "deg"),
+    ]
 
 
 def _compare(record: Record, s: Scenario, f: _Flown) -> None:
