@@ -1,8 +1,7 @@
 """Interface contracts. SI units throughout; angles in degrees only where named `_deg`.
 
-Frame: MARS_LOCAL_ENU is a flat, non-rotating Cartesian frame (x east, y north, z up)
-with its origin on the surface. It is treated as inertial. FREE_SPACE is inertial axes with no
-gravity, for bodies near each other over times short against an orbit.
+Frames: MARS_LOCAL_ENU is a flat, non-rotating Cartesian frame (x east, y north, z up)
+with its origin on the surface, treated as inertial. `docs/frames.md` defines every frame.
 
 Time: simulation time is integer nanoseconds from the run epoch. Trajectory-internal time
 is float seconds from the trajectory's own epoch.
@@ -36,10 +35,10 @@ from .plant import (
     ThrustCommand,
 )
 from .states import (
-    FREE_SPACE,
     MARS_LOCAL_ENU,
     NS_PER_S,
     STANDARD_GRAVITY_M_S2,
+    TARGET_START_INERTIAL,
     NavigationState,
     RigidNavigation,
     RigidTruth,
@@ -57,7 +56,6 @@ __all__ = [
     "AttitudeSolution",
     "Capability",
     "CommandRejected",
-    "FREE_SPACE",
     "FlatGravityPointMass",
     "GuidanceAlgorithm",
     "GuidanceSolution",
@@ -76,6 +74,7 @@ __all__ = [
     "SimulationBackend",
     "SolverDiagnostics",
     "ThrustCommand",
+    "TARGET_START_INERTIAL",
     "Trajectory",
     "TruthState",
 ]

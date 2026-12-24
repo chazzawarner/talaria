@@ -1,0 +1,25 @@
+# Frames
+
+Use the registered name where the [SANA registry](https://sanaregistry.org/r/orbit_relative_reference_frames/)
+has one ([celestial frames](https://sanaregistry.org/r/celestial_body_reference_frames/) are listed
+apart). Otherwise write down here the origin, the axes, whether it rotates, and how to reach the
+nearest registered frame.
+
+| Name | Registered | Origin | Axes | Rotates |
+|---|---|---|---|---|
+| `mars_local_enu` | No | The ground datum of the scenario, usually the landing target | x east, y north, z up | No |
+| `target_start_inertial` | No | The target's centre of mass when the run starts | The target's body axes at that moment; x along its docking axis, the way the chaser flies | No |
+
+**`mars_local_enu`** is flat and not tied to a real place: "east" is a name for x. The nearest
+registered frame is `SEZ_ROTATING`: S = -y, E = x, Z = z. That one turns with the planet and ours does
+not, so the conversion holds only while the planet's turning can be ignored.
+
+**`target_start_inertial`** stays put when the target moves off. There is no planet, so it has no
+orientation in the sky and nothing registered to convert to.
+
+## Attitude
+
+Quaternions are scalar first and take body axes to world axes. CCSDS attitude messages
+([504.0-B-2](https://ccsds.org/Pubs/504x0b2.pdf)) put the scalar last and name the two frames, from
+`REF_FRAME_A` to `REF_FRAME_B`. An export would have to get the direction right as well as the order.
+Talaria does not write CCSDS messages; [open question 20](open-questions.md).

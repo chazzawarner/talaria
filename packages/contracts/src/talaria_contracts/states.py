@@ -1,4 +1,4 @@
-"""Frames, units and vehicle states."""
+"""Frames, units and vehicle states. Every frame is defined in `docs/frames.md`."""
 
 from __future__ import annotations
 
@@ -8,8 +8,8 @@ import numpy as np
 from numpy.typing import ArrayLike, NDArray
 
 MARS_LOCAL_ENU = "mars_local_enu"
-FREE_SPACE = "free_space"
-FRAMES = (MARS_LOCAL_ENU, FREE_SPACE)
+TARGET_START_INERTIAL = "target_start_inertial"
+FRAMES = (MARS_LOCAL_ENU, TARGET_START_INERTIAL)
 STANDARD_GRAVITY_M_S2 = 9.80665
 NS_PER_S = 1_000_000_000
 Vector = NDArray[np.float64]

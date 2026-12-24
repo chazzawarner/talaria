@@ -11,7 +11,8 @@
 - The library is the product; every feature works without a window (ADR 10).
 - The Bevy viewer only shows runs: fix it if broken, do not extend it.
 - Compare plants open loop. Feedback hides model errors.
-- SI units, `mars_local_enu`, integer nanoseconds for simulation time. No extrapolated trajectories.
+- SI units; frames as defined in `docs/frames.md`, registered names first; integer nanoseconds for
+  simulation time. No extrapolated trajectories.
 - A solver status is not evidence. New guidance must pass `verification.py` and an independent oracle.
 - Do not loosen a tolerance to make a test pass; find out why it fails and write that down.
 - Record decisions in `docs/decision-log.md` (an ADR if hard to reverse), measured results in

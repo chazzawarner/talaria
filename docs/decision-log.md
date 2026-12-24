@@ -50,6 +50,7 @@ Smaller decisions, all 2026-12-23:
 | Szmuk's minimum thrust is 1.0, not the 0.30 of the paper's table | Its own figure plots 1.0 |
 | Szmuk's mass-flow constant is 0.05 and its second case starts at speed 4, to the north-west | Neither is printed. Inferred from the flight times and peaks the figures show |
 | Landing with attitude is flown open loop | Any miss is then the plan's or the model's |
+| Frames use the registered SANA name where there is one, and are otherwise defined in [frames](frames.md) | `free_space` said neither where its origin was nor whether it moved with the target. It is now `target_start_inertial` |
 | MuJoCo's solver runs to 1e-14, not its default 1e-8 | At the default, an uncaught bounce changed angular momentum by 2 parts in a million |
 
 ## Mistakes worth remembering

@@ -9,7 +9,7 @@ from conftest import ROOT
 from pydantic import ValidationError
 from scipy.spatial.transform import Rotation
 from talaria_basilisk import Scene
-from talaria_contracts import FREE_SPACE, RigidTruth
+from talaria_contracts import TARGET_START_INERTIAL, RigidTruth
 from talaria_lab.problems import docking as dk
 from talaria_lab.problems import solve
 
@@ -31,7 +31,7 @@ def head_on(**changes):
 
 def state(position=(0, 0, 0), velocity=(0, 0, 0), turn=(0, 0, 0), rate=(0, 0, 0)):
     q = Rotation.from_rotvec(turn, degrees=True).as_quat(scalar_first=True)
-    return RigidTruth(0, position, velocity, q, np.radians(rate), 1.0, FREE_SPACE)
+    return RigidTruth(0, position, velocity, q, np.radians(rate), 1.0, TARGET_START_INERTIAL)
 
 
 @pytest.fixture(scope="module")

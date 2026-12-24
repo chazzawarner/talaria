@@ -1,7 +1,7 @@
 schema: talaria.docking/1
 name: docking_too_fast
 description: The same approach at three times the speed the mechanism may catch. It is meant to bounce off.
-frame: free_space
+frame: target_start_inertial
 # Mass properties: IDSS Interface Definition Document revision F, table 3.3.1.2-1.
 chaser: {mass_kg: 10000, inertia_kg_m2: [17000, 42000, 42000], port_m: 3.5, max_force_n: 400, max_torque_n_m: 400}
 target: {mass_kg: 20000, inertia_kg_m2: [55000, 135000, 135000], port_m: 4.3}

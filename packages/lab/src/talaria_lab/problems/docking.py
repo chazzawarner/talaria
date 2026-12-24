@@ -17,7 +17,7 @@ from numpy.typing import NDArray
 from pydantic import BaseModel, ConfigDict, Field
 from scipy.spatial.transform import Rotation
 from talaria_basilisk import BASILISK_COMMIT, Scene, Totals
-from talaria_contracts import FREE_SPACE, NS_PER_S, RigidNavigation, RigidTruth
+from talaria_contracts import NS_PER_S, TARGET_START_INERTIAL, RigidNavigation, RigidTruth
 
 from ..config import Finite, NonNegative, Positive, Vec3
 from ..control import ideal_rigid_navigation
@@ -104,7 +104,7 @@ class Truth(_Model):
 
 class Scenario(ScenarioBase):
     schema_: Literal["talaria.docking/1"] = Field(alias="schema")
-    frame: Literal["free_space"]
+    frame: Literal["target_start_inertial"]
     chaser: Chaser
     target: Craft
     mechanism: Mechanism
@@ -276,7 +276,7 @@ def _truth(scene: Scene, body: str, mass_kg: float) -> RigidTruth:
         np.array(b.quaternion),
         np.array(b.omega_rad_s),
         mass_kg,
-        FREE_SPACE,
+        TARGET_START_INERTIAL,
     )
 
 

@@ -192,7 +192,7 @@ construction.** The rest of the figures were not used to choose them:
 | Passes needed | 14 to 28 | 17 to 37 |
 | Passes in the paper | 6 | 9 |
 
-The answers agree; the speed does not. We take two to five times the paper's passes, past its limit of 15 for most guesses.
+The answers agree; the speed does not. We take two to five times the paper's passes, often past its limit of 15.
 
 **Independent solver.** IPOPT, given the dynamics written separately and no convexification, finds the
 same flight times within 2e-3.

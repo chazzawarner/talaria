@@ -45,3 +45,8 @@
 18. The method takes two to five times the passes the paper reports. The paper marks its trust-region
     weight as changing from pass to pass, but prints one value. Is that the difference?
 19. The 2% margin was chosen, not derived. It would be better to impose the limits between nodes.
+
+**Exchange with other tools**
+
+20. CCSDS orbit and attitude messages need calendar epochs and a time system. Runs count nanoseconds
+    from zero. Worth adding when another tool needs to read a run, not before.
