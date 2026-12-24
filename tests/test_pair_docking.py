@@ -113,6 +113,33 @@ def test_the_error_is_what_is_left_of_the_turn(docked):
     assert docked.results["worst_pair_error_deg"] == pytest.approx(off[after].max(), abs=0.02)
 
 
+@pytest.mark.parametrize("holder", ["target", "chaser"])
+def test_what_it_reports_of_the_joined_flight_is_what_the_rows_show(holder, docked, chaser_steers):
+    record = docked if holder == "target" else chaser_steers
+    log, r, s = arrays(record), record.results, record.scenario
+    t = log["time_s"]
+    spans = np.diff(t, prepend=0.0)
+    assert r["end_pair_error_deg"] == pytest.approx(log["pair_error_deg"][-1], abs=1e-6)
+    # How fast it still turns, from its last two attitudes. A pulse between them blurs it.
+    last = turned(log["target_quaternion"][-2:])
+    slowly = math.degrees((last[0].inv() * last[1]).magnitude()) / spans[-1]
+    assert r["end_pair_rate_deg_s"] == pytest.approx(slowly, abs=2e-3)
+    assert r["end_pair_rate_deg_s"] > 1e-5  # or zero would do
+    pushes = {
+        "chaser": (s.chaser.thrusters.thrust_n, log["thruster_share"]),
+        "target": (s.target.thrusters.thrust_n, log["target_thruster_share"]),
+    }
+    used = {k: f * (share.sum(axis=1) * spans).cumsum() for k, (f, share) in pushes.items()}
+    joined = t > r["pair_resting_starts_s"]
+    since = used[holder][-1] - used[holder][~joined][-1]
+    assert r["pair_impulse_n_s"] == pytest.approx(since, rel=0.01) and since > 0
+    assert r["thruster_impulse_n_s"] == pytest.approx(used["chaser"][-1], rel=1e-3)
+    speed = s.chaser.thrusters.isp_s * 9.80665
+    np.testing.assert_allclose(log["propellant_used_kg"], used["chaser"] / speed, atol=1e-3)
+    assert log["hooked"][-1] == 1 == log["latched"][-1]
+    assert not log["hooked"][t < r["hooks_closed_s"]].any()
+
+
 def whole(s, log):
     """The pair as solid parts on the target's axes: masses, places, inertias, all about its
     centre of mass. Summed as clouds of points, not by the code under test."""
