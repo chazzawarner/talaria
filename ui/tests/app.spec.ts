@@ -501,10 +501,12 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
 ]
 for (const [name, verdict, plots] of PROBLEMS)
   test(`${name} opens, draws and plays`, async ({ page, browserName }) => {
-    // It would be over half of Chromium's time. WebKit draws the Moon here too, and is what the app uses.
-    test.skip(name === 'blue_ghost_m1' && browserName === 'chromium' && process.platform === 'linux', 'too slow without a graphics card')
-    // Without a graphics card each frame of a real place and a modelled craft takes seconds.
-    if (/^(blue_ghost|crew_dragon|starship|artemis)/.test(name) && process.platform === 'linux') test.setTimeout(180_000)
+    // Without a graphics card each frame of a real place and a modelled craft takes seconds. Chromium spends most of its
+    // time on them. WebKit draws them on Linux too, and is what the app uses.
+    if (/^(blue_ghost|crew_dragon|starship|artemis)/.test(name) && process.platform === 'linux') {
+      test.skip(browserName === 'chromium', 'too slow without a graphics card')
+      test.setTimeout(180_000)
+    }
     await start(page)
     await open(page, `^${name} `)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)

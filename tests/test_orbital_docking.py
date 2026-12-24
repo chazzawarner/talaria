@@ -1,6 +1,7 @@
 """Docking in orbit, against another plant, sums done apart, and faults put in on purpose."""
 
 import math
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -327,3 +328,23 @@ def test_nonsense_is_refused(section, wrong, complaint):
 def test_a_run_repeats_itself_exactly(docked):
     assert solve(document()).telemetry_sha256 == docked.telemetry_sha256
     assert docked.results["contact_time_s"] * NS_PER_S % 5e6 == pytest.approx(0, abs=1)
+
+
+@pytest.mark.parametrize("degrees", [0, 1e-4, 0.5, 90, 179])
+def test_a_grip_sees_how_far_one_craft_slides_and_turns_against_the_other(degrees):
+    first = Rotation.from_rotvec([20, -30, 40], degrees=True)
+    joint = Rotation.from_rotvec([5, 60, -10], degrees=True)
+    twist = Rotation.from_rotvec(degrees * np.array([0.6, 0, -0.8]), degrees=True)
+
+    def pose(turn, at):
+        return SimpleNamespace(quaternion=turn.as_quat(scalar_first=True), position_m=at)
+
+    bodies = {"one": pose(first * joint, first.apply([3, 1, 0])), "other": pose(first, np.zeros(3))}
+    grip = od._Grip(SimpleNamespace(body=bodies.__getitem__), "one", "other")
+    # Both are then carried off together, which is no slip.
+    moved, there = Rotation.from_rotvec([-70, 10, 25], degrees=True), np.array([7.0, -8, 9])
+    bodies["one"] = pose(moved * twist * joint, there + moved.apply([3, 1, 0.02]))
+    bodies["other"] = pose(moved, there)
+    grip.watch()
+    assert grip.slip_deg == pytest.approx(degrees, abs=1e-9)
+    assert grip.slip_m == pytest.approx(0.02)

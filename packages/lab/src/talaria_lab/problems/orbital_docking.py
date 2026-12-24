@@ -34,6 +34,7 @@ from ..proximity import (
 )
 from ..record import Problem, Record, ScenarioBase
 from ..thrusters import Allocator, Thrusters
+from ..turning import cross, matrix
 from ..verification import Check
 from .docking import (
     CONTACT_TIME_S,
@@ -292,16 +293,18 @@ class _Grip:
         self._at, self._turn = self._now()
         self.slip_m = self.slip_deg = 0.0
 
-    def _now(self) -> tuple[Vector, Rotation]:
+    def _now(self) -> tuple[Vector, Vector]:
         a, b = (self._scene.body(n) for n in self._names)
-        back = Rotation.from_quat(b.quaternion, scalar_first=True).inv()
-        turn = back * Rotation.from_quat(a.quaternion, scalar_first=True)
-        return back.apply(np.array(a.position_m) - b.position_m), turn
+        axes = matrix(b.quaternion)
+        return (np.array(a.position_m) - b.position_m) @ axes, axes.T @ matrix(a.quaternion)
 
     def watch(self) -> None:
         at, turn = self._now()
         self.slip_m = max(self.slip_m, float(np.linalg.norm(at - self._at)))
-        twist = math.degrees((turn * self._turn.inv()).magnitude())
+        # The lopsided part of a rotation matrix holds the sine of its angle, its trace the cosine.
+        off = turn @ self._turn.T
+        sine = math.hypot(off[2, 1] - off[1, 2], off[0, 2] - off[2, 0], off[1, 0] - off[0, 1]) / 2
+        twist = math.degrees(math.atan2(sine, (float(np.trace(off)) - 1) / 2))
         self.slip_deg = max(self.slip_deg, twist)
 
 
@@ -346,18 +349,18 @@ class _Hooks:
     @staticmethod
     def _now(f: _Flown) -> tuple[int, Vector, Vector]:
         body = f.scene.body("target")
-        spin = _attitude(f.target).apply(f.s.target.inertia @ f.target.omega_rad_s)
+        spin = matrix(f.target.quaternion) @ (f.s.target.inertia @ f.target.omega_rad_s)
         return f.scene.time_ns, f.s.target.mass_kg * np.array(body.velocity_m_s), spin
 
     def add(self) -> None:
         f, (then, p, spin) = self._f, self._before
         self._before = now, p_now, spin_now = self._now(f)
-        dt, turn = (now - then) / NS_PER_S, _attitude(f.target)
+        dt, turn = (now - then) / NS_PER_S, matrix(f.target.quaternion)
         push, twist = f.wrench("target")
-        force = (p_now - p) / dt - turn.apply(push) - f.tide(f.s.target.mass_kg, f.target)
-        torque = (spin_now - spin) / dt - turn.apply(twist)
-        arm = turn.apply(f.s.target.port_m)
-        load = -turn.inv().apply([force, torque - np.cross(arm, force)])
+        force = (p_now - p) / dt - turn @ push - f.tide(f.s.target.mass_kg, f.target)
+        torque = (spin_now - spin) / dt - turn @ twist
+        arm = turn @ f.s.target.port_m
+        load = -np.array([force, torque - cross(arm, force)]) @ turn
         self._pushed, self._turned = self._pushed + load[0] * dt, self._turned + load[1] * dt
         self._span_s += dt
         (fx, *fyz), (mx, *myz) = load
@@ -440,7 +443,8 @@ class _Flown:
     # The truth, and what is worked out from it.
 
     def _state(self, body: str, mass_kg: float) -> RigidTruth:
-        b, q = self.scene.body(body), np.array(self.scene.body(body).quaternion)
+        b = self.scene.body(body)
+        q = np.array(b.quaternion)
         r, v = self._origin
         return RigidTruth(
             self.scene.time_ns, r + b.position_m, v + b.velocity_m_s, q / np.linalg.norm(q),
@@ -456,13 +460,14 @@ class _Flown:
         self.stroke_m = self.scene.joint("stroke")
 
     def port(self) -> RigidTruth:
-        """The target's docking plane, as a body whose x points the way the chaser flies."""
+        """The target's docking plane, as a body whose x points the way the chaser flies:
+        `FACING_BACK`, half a turn about z."""
         t, arm = self.target, np.array(self.s.target.port_m)
-        turn = _attitude(t)
-        swept = turn.apply(np.cross(t.omega_rad_s, arm))
+        axes, (w, x, y, z), (p, q, r) = matrix(t.quaternion), t.quaternion, t.omega_rad_s
+        swept = axes @ cross(t.omega_rad_s, arm)
         return RigidTruth(
-            t.time_ns, t.position_m + turn.apply(arm), t.velocity_m_s + swept,
-            (turn * FACING_BACK).as_quat(scalar_first=True), FACING_BACK.inv().apply(t.omega_rad_s),
+            t.time_ns, t.position_m + axes @ arm, t.velocity_m_s + swept,
+            np.array([-z, y, -x, w]), np.array([-p, -q, r]),
             t.mass_kg, ICRF,
         )  # fmt: skip
 
@@ -505,7 +510,8 @@ class _Flown:
         mu, origin = s.orbit.mu_m3_s2, self._origin[0]
         ring = np.array(self.scene.body("ring").position_m)
         whole = self.chaser.position_m - origin
-        nose = _attitude(self.chaser).apply([1.0, 0.0, 0.0])
+        turns = matrix(self.chaser.quaternion), matrix(self.target.quaternion)
+        nose = turns[0][:, 0]
         rest = s.chaser.mass_kg - m
         along = s.chaser.port_m + s.mechanism.travel_m - PLATE_M
         parts = (
@@ -515,14 +521,16 @@ class _Flown:
         )
         here = origin / np.linalg.norm(origin) ** 3
         force, torque = np.zeros(3), np.zeros(3)
-        for name, craft in (("chaser", self.chaser), ("target", self.target)):
-            push, twist = (_attitude(craft).apply(v) for v in self.wrench(name))
+        for name, craft, turn in zip(
+            ("chaser", "target"), (self.chaser, self.target), turns, strict=True
+        ):
+            push, twist = (turn @ v for v in self.wrench(name))
             force = force + push
-            torque = torque + twist + np.cross(craft.position_m - origin, push)
+            torque = torque + twist + cross(craft.position_m - origin, push)
         for mass, at in parts:
             r = origin + at
             pull: Vector = mass * mu * (here - r / float(np.linalg.norm(r)) ** 3)
-            force, torque = force + pull, torque + np.cross(at, pull)
+            force, torque = force + pull, torque + cross(at, pull)
         return np.asarray(force), np.asarray(torque)
 
     # The flight.

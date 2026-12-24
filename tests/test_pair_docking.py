@@ -1,10 +1,12 @@
 """Docking with a craft that sways, and then steering the two as one."""
 
+import dataclasses
 import math
 
 import numpy as np
 import pytest
 from conftest import document as case
+from conftest import fly_once
 from pydantic import ValidationError
 from scipy.spatial.transform import Rotation
 from talaria_basilisk import RigidCraft
@@ -38,6 +40,11 @@ def arrays(record):
 
 def turned(quaternions):
     return Rotation.from_quat(quaternions, scalar_first=True)
+
+
+@pytest.fixture(autouse=True)
+def _once(request, monkeypatch):
+    fly_once(request, monkeypatch, od._Flown)
 
 
 @pytest.fixture(scope="module")
@@ -365,13 +372,17 @@ def test_thrusters_left_out_of_the_books_are_caught(monkeypatch):
 
 
 @pytest.mark.parametrize("key", ["axial_n", "shear_n", "torsion_n_m", "bending_n_m"])
-def test_hooks_that_carry_too_much_are_caught(key, flown):
+def test_hooks_that_carry_too_much_are_caught(key, flown, docked):
     peak = flown.hooks.peak[key]
     assert peak > 0
-    record = solve(document(gates={"hooks": {key: peak / 2}}))
+    # The limits change nothing in the flight, so the same one is judged each time.
+    record = dataclasses.replace(docked, checks=[], results={})
+    strict = scenario(gates={"hooks": {key: peak / 2}})
+    od._judge_pair(record, strict, flown, flown, flown.pair, flown.hooks)
     assert failed(record) == [f"hooks: peak {key.split('_')[0]}"]
 
 
+@pytest.mark.half_step
 def test_a_pair_that_ends_elsewhere_with_half_the_step_is_caught(monkeypatch):
     honest = od._Flown
 

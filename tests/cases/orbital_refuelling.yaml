@@ -59,7 +59,7 @@ flight:
   bandwidth_rad_s: 0.05
   attitude_bandwidth_rad_s: 0.05
   phases:
-    - {name: waiting, kind: hold, to_m: [0.6, 0, 0], duration_s: 5}
+    - {name: waiting, kind: hold, to_m: [0.4, 0, 0], duration_s: 4}
     - {name: closing, kind: straight, to_m: [0, 0, 0], speed_m_s: 0.05}
 stack:
   rest_s: 5
