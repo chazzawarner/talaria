@@ -45,12 +45,12 @@ def record(inputs: dict[str, Any]) -> Path:
         out = save(done, Path("runs"))
         problem.plot(done, out / "plots.png")
         return out
-    from talaria_lab.plots import save_plots
-
     run = execute(
         Scenario.model_validate(inputs["scenario"]), Vehicle.model_validate(inputs["vehicle"])
     )
     out = save(run, Path("runs"))
+    from talaria_lab.plots import save_plots  # slow to load, so only once a run is accepted
+
     save_plots(run, out / "plots.png")
     return out
 

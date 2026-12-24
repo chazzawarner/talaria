@@ -53,8 +53,6 @@ def _report(run: Run) -> None:
 
 
 def _run(args: argparse.Namespace) -> int:
-    from .plots import save_plots
-
     if posed := pose(load_yaml(args.scenario)):
         if args.guidance:
             raise ValueError("--guidance only applies to landing scenarios")
@@ -72,6 +70,8 @@ def _run(args: argparse.Namespace) -> int:
         scenario = scenario.model_copy(update={"guidance": guidance})
     run = execute(scenario, vehicle)
     out = save(run, args.out)
+    from .plots import save_plots  # slow to load, so not before the scenario is accepted
+
     save_plots(run, out / "plots.png")
     _report(run)
     print(f"artefacts {out}")

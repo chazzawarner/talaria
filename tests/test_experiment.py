@@ -178,3 +178,14 @@ def test_cli_exit_codes(tmp_path):
         path = tmp_path / "bad.yaml"
         path.write_text(bad)
         assert cli.main(["validate", str(path)]) == 2
+
+
+def test_a_refused_scenario_never_loads_the_plotting_library(tmp_path):
+    # On a new machine Matplotlib prints a notice about its font cache, ahead of the reason.
+    (tmp_path / "bad.yaml").write_text("schema: nonsense\n")
+    code = (
+        "import sys; from talaria_lab.cli import main;"
+        "status = main(['run', sys.argv[1]]);"
+        "sys.exit(status != 2 or 'matplotlib' in sys.modules)"
+    )
+    subprocess.run([sys.executable, "-c", code, str(tmp_path / "bad.yaml")], check=True)
