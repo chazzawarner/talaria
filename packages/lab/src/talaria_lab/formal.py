@@ -95,7 +95,7 @@ def setup() -> None:
         print("fetching TLC (2 MB)")
         TLC.write_bytes(_download(TLC_URL, TLC_SHA256))
     if not _lake():
-        print("fetching Lean (about 600 MB unpacked)")
+        print("fetching Lean (a 700 MB download, 3.3 GB unpacked)")
         machine = {"arm64": "aarch64"}.get(platform.machine(), platform.machine())
         system = "apple-darwin" if platform.system() == "Darwin" else "unknown-linux-gnu"
         name = f"{machine}-{system}"
