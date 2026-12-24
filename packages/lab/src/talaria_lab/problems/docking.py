@@ -305,6 +305,7 @@ class _Meeting:
         scene.set_velocity("target", (0, 0, 0), rate.tolist())
         flight = Approach(s)
         self.log: dict[str, list[Any]] = {}
+        self._grips: list[tuple[Any, Any, Any]] = []
         self.meeting: Relative | None = None
         self.captured = False
         self.at_contact: Totals | None = None
@@ -343,6 +344,8 @@ class _Meeting:
                     lowest = min(lowest, energy)
                     self.energy_gain_j = max(self.energy_gain_j, energy - lowest)
         self._note(np.zeros(3), np.zeros(3))
+        if self.captured:
+            self.slip_m, self.slip_deg = self._slip()
 
     def look(self) -> None:
         self.chaser = _truth(self.scene, "chaser", self._s.chaser.mass_kg)
@@ -357,18 +360,26 @@ class _Meeting:
         reach = self._s.chaser.port_m + self._s.mechanism.travel_m - stroke_m
         return relative(chaser, target, reach, self._s.target.port_m)
 
-    def _grip(self) -> tuple[Vector, Rotation]:
-        """Where the ring is, and how it is turned, as the target sees it."""
-        ring = self.scene.body("ring")
-        turn = _attitude(self.target).inv()
-        attitude = Rotation.from_quat(ring.quaternion, scalar_first=True)
-        return turn.apply(np.array(ring.position_m) - self.target.position_m), turn * attitude
+    def _grip(self) -> None:
+        """Note where the ring is and how it is turned, for `_slip`."""
+        ring, target = self.scene.body("ring"), self.target
+        away = np.array(ring.position_m) - target.position_m
+        self._grips.append((away, ring.quaternion, target.quaternion))
+
+    def _slip(self) -> tuple[float, float]:
+        """The furthest the ring moved and turned, in the target's axes, from where it latched. All
+        steps at once, as a rotation at a time is slow."""
+        away, ring, target = (np.array(v) for v in zip(*self._grips, strict=True))
+        turn = Rotation.from_quat(target, scalar_first=True).inv()
+        at, attitude = turn.apply(away), turn * Rotation.from_quat(ring, scalar_first=True)
+        slip_m = np.linalg.norm(at - at[0], axis=1).max()
+        return float(slip_m), math.degrees((attitude * attitude[0].inv()).magnitude().max())
 
     def _touch(self, s: Scenario, meeting: Relative) -> None:
         self.contact_s = self.scene.time_ns / NS_PER_S
         self.at_contact = self.totals
         self.apart_m = float(np.linalg.norm(self.chaser.position_m - self.target.position_m))
-        self._held = self._grip()
+        self._grip()
         if all(c.passed for c in capture_checks(meeting, s.capture_limits)):
             self.scene.latch("latch", True)
             self.captured = True
@@ -383,10 +394,7 @@ class _Meeting:
         self.angular_drift = max(self.angular_drift, turned)
         self.peak_stroke_m = max(self.peak_stroke_m, self.stroke_m)
         if self.captured:
-            (at, attitude), (held, held_attitude) = self._grip(), self._held
-            self.slip_m = max(self.slip_m, float(np.linalg.norm(at - held)))
-            slip = (attitude * held_attitude.inv()).magnitude()
-            self.slip_deg = max(self.slip_deg, math.degrees(slip))
+            self._grip()
 
     def _note(self, force: Vector, torque: Vector) -> None:
         now, t = self.relative(), self.totals

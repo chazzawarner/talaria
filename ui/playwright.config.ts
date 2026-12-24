@@ -5,7 +5,7 @@ import { defineConfig } from '@playwright/test'
 export default defineConfig({
   testDir: 'tests',
   fullyParallel: true,
-  workers: 6,
+  workers: process.env.CI ? 4 : 6, // GitHub's machines have four cores.
   // CI has no graphics card, so there the page can be busy drawing for longer than the usual 5 s.
   expect: { timeout: process.platform === 'linux' ? 20_000 : 5_000 },
   // The Mac app draws with WebKit. Chromium is what the random runs use; left alone it draws 3D in

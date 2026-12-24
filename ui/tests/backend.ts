@@ -28,6 +28,8 @@ export type Backend = {
   idleSince: number
   pointer: [number, number] | null
   cancelPick: boolean
+  /** While true, a scenario run does not finish. */
+  hold: boolean
 }
 
 export function backend(setup: Setup) {
@@ -47,7 +49,7 @@ export function backend(setup: Setup) {
   const callbacks: ((e: unknown) => void)[] = []
   let listener = -1
   const b: Backend = {
-    calls: [], setup, asked: null, waiting: 0, idleSince: 0, pointer: null, cancelPick: false,
+    calls: [], setup, asked: null, waiting: 0, idleSince: 0, pointer: null, cancelPick: false, hold: false,
     menu: (id) => { if (id.startsWith('run:')) b.asked = nameOf(id.slice(4)); callbacks[listener]!({ event: 'menu', id: 0, payload: id }) },
     rerecord: (id) => { stamps[id] = (stamps[id] ?? 0) + 1; dispatchEvent(new Event('focus')) },
   }
@@ -64,6 +66,7 @@ export function backend(setup: Setup) {
     if (cmd === 'pick_run') { if (random ? Math.random() < 0.5 : b.cancelPick) return null; b.asked = nameOf(recorded); return records[recorded] }
     if (cmd === 'run_member' && args.index === 158) return { id: null, output: 'error: no such run' }
     if (cmd === 'run_scenario' || cmd === 'run_member') {
+      while (b.hold) await new Promise((r) => setTimeout(r, 10))
       if (args.scenario === 'broken.yaml') return { id: null, output: 'error: bad scenario' }
       if (!listed.includes(recorded)) listed.push(recorded)
       b.asked = nameOf(recorded)
