@@ -29,6 +29,7 @@ def material(
     bump=1.0,
     both=False,
     alpha=False,
+    tint=False,
 ):
     m = bpy.data.materials.new(name)
     m.use_nodes = True
@@ -47,7 +48,15 @@ def material(
 
     if base:
         t = image(base, False)
-        link(t.outputs["Color"], b.inputs["Base Color"])
+        if tint:  # times the colour that `tinted` gave each corner
+            mix, own = n.new("ShaderNodeMix"), n.new("ShaderNodeVertexColor")
+            mix.data_type, mix.blend_type, own.layer_name = "RGBA", "MULTIPLY", "Tint"
+            mix.inputs["Factor"].default_value = 1
+            link(t.outputs["Color"], mix.inputs["A"])
+            link(own.outputs["Color"], mix.inputs["B"])
+            link(mix.outputs["Result"], b.inputs["Base Color"])
+        else:
+            link(t.outputs["Color"], b.inputs["Base Color"])
         if alpha:
             link(t.outputs["Alpha"], b.inputs["Alpha"])
     if normal:
@@ -75,6 +84,14 @@ def add(group, mesh, mat, matrix=None, smooth=True):
         mesh.shade_smooth()
         mesh.set_sharp_from_angle(angle=math.radians(38))
     groups.setdefault(group, []).append(mesh)
+
+
+def tinted(mesh, colour):
+    """Gives each vertex colour(x, y, z), for a material with `tint`. Call it once in place."""
+    layer = mesh.color_attributes.new("Tint", "FLOAT_COLOR", "POINT")
+    for i, v in enumerate(mesh.vertices):
+        layer.data[i].color = (*colour(*v.co), 1)
+    return mesh
 
 
 def grid(rows, cols, at, uv, close=False):
