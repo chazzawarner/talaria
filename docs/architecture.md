@@ -31,7 +31,7 @@ Three rules hold it together:
 | Part | Now | Next |
 |---|---|---|
 | Problem | Landing; touchdown, docking, landing with attitude and rendezvous, found by their scenario's `schema` in `talaria_lab.problems` | |
-| Guidance | G-FOLD, polynomial; `scvx` for position and attitude together; `hcw` for burns in orbit; Python plugins | Rust, checked against Python; Python plugins stay |
+| Guidance | G-FOLD, polynomial; `scvx` for position and attitude together; `hcw` for burns in orbit; `dsouza` in closed form, for the Moon; Python plugins | Rust, checked against Python; Python plugins stay |
 | Tracker, navigation | Point mass, ideal. Landing with attitude and rendezvous fly open loop | A tracker for attitude; seeded noise |
 | Physics | Basilisk's C++ in Rust, point mass; our analytic plant as its cross-check. Rotation and orbits too, from Rust or Python | |
 | Contact | Basilisk's MuJoCo layer: sprung joints, contact, latches | |

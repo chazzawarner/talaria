@@ -60,6 +60,12 @@ Smaller decisions, all 2026-12-23:
 | Rendezvous flies the plan open loop and accounts for the miss | The plan is linear and gravity is not. Adding the next order must explain 99% of the difference, or the run fails |
 | Guidance of every kind is loaded by one function | Three copies had appeared |
 | MuJoCo's solver runs to 1e-14, not its default 1e-8 | At the default, an uncaught bounce changed angular momentum by 2 parts in a million |
+| The Moon landing follows a real flight, not a paper | Blue Ghost's is the best recorded of recent ones. [What is measured, inferred and chosen](blue-ghost.md) is written down |
+| D'Souza guidance is its own package, without a protocol for plugins | It is one formula called each pulse. A protocol can wait for a second law to swap in |
+| Far flight is one rigid body; legs join for the last metres | Contact needs steps of microseconds, and eleven minutes of them would be wasted |
+| Real and flown clocks are matched at 9.8 m, not at touchdown | The real touchdown signal came an unknown time after contact |
+| Crushed legs are friction, not springs | Honeycomb takes a steady force and does not spring back |
+| The app may draw a real place, and says what it invented | Ground, dust and stones are not in the record. The legend is labelled |
 
 ## Mistakes worth remembering
 
@@ -88,3 +94,7 @@ Smaller decisions, all 2026-12-23:
   wrong. We had only looked at bodies at rest. "No effect" needs a reason, not a failed search.
 - Docking recorded a contact force of 491 N between two craft at rest. No test read that signal; it was
   seen in the app. Every recorded signal needs a test against something else, even one no check uses.
+- The Moon lander flew 0.1 m/s too slow and drifted high. Pulses fired at the start of each window, and
+  navigation read the speed at its end, always the lowest of the cycle. Pulses now sit mid-window.
+- A landing that hit the ground before its last phase crashed the report instead of failing. A planted bug
+  found it: every test until then had reached the end.

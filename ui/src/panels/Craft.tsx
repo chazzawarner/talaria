@@ -1,5 +1,9 @@
+import { lazy, Suspense } from 'react'
 import type { Craft as Body, P, Push, Shape } from '../scene'
 import { Arrow, Lander, Solid, Strut, upright } from './Lander'
+
+/** Its model is megabytes, so it is fetched only when a run needs it. */
+const BlueGhost = lazy(() => import('./BlueGhost').then((m) => ({ default: m.BlueGhost })))
 
 /** One craft at one recorded row, drawn in its own body axes. */
 export function Craft({ craft, k }: { craft: Body; k: number }) {
@@ -11,6 +15,7 @@ export function Craft({ craft, k }: { craft: Body; k: number }) {
 function Look({ shape: s, k, push }: { shape: Shape; k: number; push?: Push }) {
   if (s.kind === 'lander') return <Lander radius={s.radius} height={s.height} push={push} />
   if (s.kind === 'legged') return <Legged shape={s} stroke={s.stroke[k]} push={push} />
+  if (s.kind === 'model') return <Suspense><BlueGhost shape={s} k={k} /></Suspense>
   if (s.kind === 'port') return <Port shape={s} k={k} push={push} />
   return null
 }

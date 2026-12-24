@@ -14,6 +14,8 @@ export type Shape =
   | { kind: 'legged'; radius: number; height: number; soles: number; footprint: number; foot: number; stroke: number[][] }
   /** A long body along x with a docking port, and a ring on the one that carries it. */
   | { kind: 'port'; radius: number; half: number; port: number; ring?: { radius: number; reach: number[]; latched: boolean[] } }
+  /** A modelled lander about its centre of mass: `soles` below it, with its moving parts at each row. */
+  | { kind: 'model'; model: 'blue_ghost'; soles: number; stroke: number[][]; padTilt: number[][]; rcs: number[][]; main: number[] }
   | { kind: 'point' }
 export type Craft = {
   key?: 'chaser' | 'target'
@@ -44,6 +46,8 @@ export type Scene = {
   /** Which way along the third axis is up on screen. */
   up: 1 | -1
   ground?: { slope: number }
+  /** A real place, drawn from its own images and measured heights. */
+  site?: { name: 'blue_ghost_m1'; radius: number; altitude: number[]; firing: (k: number) => number }
   /** A grid through the target where there is no ground. */
   orbitPlane: boolean
   /** Changes of velocity, where they happened. */
@@ -117,6 +121,24 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
         spine: [[0, 0, -soles], [0, 0, height / 2]], tall: soles + height / 2,
       }],
       ground: { slope: ((ground?.slope_deg ?? 0) * Math.PI) / 180 }, ...EXHAUST,
+    }
+  },
+  lunar_landing(r, path) {
+    const { lander: body, place } = r.scenario
+    const n = path.length
+    if (!body?.legs || !place) return
+    const [soles, high] = [body.centre_of_mass_height_m, 2.5]
+    const modelled = body.visual === 'blue_ghost'
+    // The images are of one place. Anywhere else has no ground to show.
+    const there = place.latitude_deg === 18.5623 && place.longitude_deg === 61.8103
+    const rows = <T,>(key: string, none: T) => (r.telemetry[key] as T[] | undefined) ?? Array<T>(n).fill(none)
+    return {
+      craft: [{
+        label: 'Blue Ghost', path, turn: facing(r, 'quaternion'), touching: touches(r),
+        ...(modelled ? { shape: { kind: 'model', model: 'blue_ghost', soles, stroke: rows('stroke_m', []), padTilt: rows('pad_tilt_deg', []), rcs: rows('rcs_share', []), main: rows('main_share', 0) }, spine: [[0, 0, -soles], [0, 0, high - soles]] as [P, P], tall: high } : UNSIZED),
+      }],
+      target: [0, 0, 0], site: there ? { name: 'blue_ghost_m1', radius: place.radius_m, altitude: rows('altitude_m', 0), firing: (k) => Math.max(0, ...rows<number[]>('rcs_share', [])[k]!) } : undefined,
+      ...(modelled ? { pushLabel: 'Exhaust', pushNote: 'Drawn from each engine for the share of time it fired since the row before. Its look is invented: in a vacuum it can hardly be seen' } : {}),
     }
   },
   docking(r) {

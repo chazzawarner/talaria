@@ -10,6 +10,7 @@ nearest registered frame.
 | `mars_local_enu` | No | The ground datum of the scenario, usually the landing target | x east, y north, z up | No |
 | `LVLH_ROTATING` | Yes | The target | Z towards the planet; Y against the orbit's axis; X = Y x Z, along the path for a circle | With the target's orbit |
 | `ICRF` | Yes | The planet the scenario names | Fixed to distant sources | No |
+| `moon_site_enu` | No | The ground at the landing site, at the site's radius | x east, y north, z up, as they are at the site | With the Moon |
 | `target_start_inertial` | No | The target's centre of mass when the run starts | The target's body axes at that moment; x along its docking axis, the way the chaser flies | No |
 
 **`mars_local_enu`** is flat and not tied to a real place: "east" is a name for x. The nearest
@@ -22,6 +23,11 @@ first axis points away from the planet.
 
 **`ICRF`** is where both craft are flown. The orbit's plane is taken as ICRF's X-Y plane: with a point
 mass for a planet, no direction differs from another.
+
+**`moon_site_enu`** is flat: far from the site its x runs above the curved ground. Velocities are those
+seen from the turning Moon. Its nearest registered frame is `SEZ_ROTATING`, with S = -y, E = x, Z = z. To
+reach `ICRF`, the run takes the Moon's pole as ICRF's Z axis, and the site's meridian as X when the run
+starts. The real pole is about 24° away; with a point mass for a Moon it makes no difference.
 
 **`target_start_inertial`** stays put when the target moves off. There is no planet, so it has no
 orientation in the sky and nothing registered to convert to.

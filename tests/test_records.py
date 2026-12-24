@@ -18,6 +18,7 @@ SCENARIOS = {
     "docking": "docking",
     "attitude_landing": "szmuk2018_in_plane",
     "rendezvous": "carter1991_case3",
+    "lunar_landing": "blue_ghost_m1",
 }
 
 

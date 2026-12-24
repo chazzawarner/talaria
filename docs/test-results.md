@@ -249,6 +249,30 @@ is not flown.
 Of 16 bugs planted in the problem, the first tests missed 4; of 20 in the guidance, 7. All are now
 caught.
 
+## Landing on the Moon
+
+`blue_ghost_m1`, Basilisk at 10 ms, then MuJoCo for the last metres. 13 of 13 checks pass.
+
+| | Flown | Limit or real value |
+|---|---|---|
+| Height against the real altimeter, 48 m to 6 m, rms | 0.23 m, worst 0.42 m | 0.5 m rms |
+| Main engine off before contact | 97 s | 100 s, published |
+| Sink rate at contact | 1.05 m/s | 1.5 m/s; the real one was about 0.5 |
+| Drift at contact | 0.08 m/s | 0.3 m/s |
+| Rests from its target | 0.014 m, with perfect navigation | 3 m |
+| Tilt at rest | 1.5°, on ground sloping 1.6° | 6° |
+| Deepest leg crush | 30.5 mm | 110 mm |
+| Propellant used | 524 kg, 67 kg left | |
+| Resting place moves at half the step | 0.15 mm | 5 mm |
+
+The height match is partly by construction: [Blue Ghost](blue-ghost.md#the-guidance-inferred).
+
+**Independent checks.** The guidance law's cost and first acceleration agree with a quadratic program solved
+by Clarabel, and its best time with a search over such programs. A hundred seconds of free fall agrees to 1 mm with
+SciPy integrating the turning frame's own equations.
+
+**Planted bugs caught:** a law 3% weak, one dead thruster, a last phase 12 s short, and a law 20% weak.
+
 ## Mesh convergence, paper case at 78.4 s with 1490 kg dry mass
 
 | Intervals | 50 | 100 | 200 | 400 | 800 |

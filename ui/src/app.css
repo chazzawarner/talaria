@@ -43,7 +43,9 @@ main { display: flex; height: 100%; }
 .picker button[aria-pressed='true'] { color: var(--text); background: var(--hover); }
 
 .trajectory { position: relative; height: 100%; overflow: hidden; }
+.trajectory.space { background: black; color: var(--text); }
 .legend { position: absolute; bottom: var(--space-2); left: var(--space-3); margin: 0; padding: 0; list-style: none; font-size: var(--text-s); color: var(--text-dim); z-index: 2; }
+.space .legend { padding: var(--space-1) var(--space-2); border-radius: var(--radius); color: var(--text); background: color-mix(in srgb, var(--surface) 80%, transparent); }
 .legend li { display: flex; align-items: center; gap: 7px; } .legend .key { width: 16px; }
 .legend .dot { width: 10px; height: 10px; margin: 0 3px; border-radius: 50%; background: var(--flown); }
 .overlay { position: absolute; inset: 0; pointer-events: none; } .overlay .empty strong { font-size: 17px; } .overlay .empty > * { padding: 0 var(--space-2); background: var(--surface); }

@@ -1,5 +1,5 @@
 /* The only place colours, sizes and type are defined. Components use roles, never raw values.
-   data-theme is always set on <html>, by theme.ts. */
+   data-theme is always set on <html>, by theme.ts. A view of space sets its own, which is always dark. */
 :root {
   --font-ui: -apple-system, BlinkMacSystemFont, 'Inter', system-ui, sans-serif;
   --font-code: ui-monospace, 'SF Mono', Menlo, monospace;
@@ -25,7 +25,7 @@
   --signal-end: 14px;
 }
 
-:root[data-theme='dark'] {
+[data-theme='dark'] {
   color-scheme: dark;
   --canvas: #15181d;
   --surface: #1d2127;
@@ -61,7 +61,7 @@
   --craft-dark: #8b929c;
 }
 
-:root[data-theme='light'] {
+[data-theme='light'] {
   color-scheme: light;
   --canvas: #eeeff1;
   --surface: #ffffff;

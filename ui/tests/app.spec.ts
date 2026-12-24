@@ -469,6 +469,7 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
   ['mars_touchdown', 'Passed', ['Position', 'Velocity', 'Leg Stroke', 'Thrust', 'Contact Force', 'Tilt']],
   ['mars_touchdown_tips_over', 'Failed', ['Position', 'Velocity', 'Leg Stroke', 'Thrust', 'Contact Force', 'Tilt']],
   ['szmuk2018_out_of_plane', 'Passed', ['Position', 'Velocity', 'Thrust', 'Tilt', 'Turn Rate', 'Gimbal']],
+  ['blue_ghost_m1', 'Passed', ['Altitude', 'Velocity', 'Thrust', 'RCS Firing', 'Tilt', 'Leg Crush']],
   ['carter1991_case3', 'Passed', ['Position', 'Velocity', 'Burns', 'Error Of Linear Plan']],
 ]
 for (const [name, verdict, plots] of PROBLEMS)

@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'r
 import { Icon } from '../design/Icon'
 import { events } from '../events'
 import { endTime, type RunRecord } from '../record'
-import { jumpEvent, nearest, seek, setSpeed, SPEEDS, togglePlay, useStore } from '../store'
+import { AUTO, jumpEvent, nearest, seek, setSpeed, SPEEDS, togglePlay, useStore } from '../store'
 
 /** The one clock. It sits outside the panels because it drives all of them, whichever are open. */
 export function Playback({ record }: { record: RunRecord }) {
@@ -33,6 +33,7 @@ export function Playback({ record }: { record: RunRecord }) {
       <button type="button" className="icon" onClick={togglePlay} aria-label={playing ? 'Pause' : 'Play'} title={playing ? 'Pause' : 'Play'}><Icon name={playing ? 'pause' : 'play'} /></button>
       <button type="button" className="icon" onClick={() => jumpEvent(1)} aria-label="Next Event" title="Next Event"><Icon name="step-forward" /></button>
       <select aria-label="Playback Speed" value={speed} onChange={(e) => setSpeed(Number(e.target.value))}>
+        <option value={AUTO} title="Slows down where the run was recorded more finely">Auto</option>
         {SPEEDS.map((s) => <option key={s} value={s}>{s}×</option>)}
       </select>
       <span className="clock" data-testid="time">{t.toFixed(2)} s</span>

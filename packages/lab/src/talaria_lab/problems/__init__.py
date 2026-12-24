@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..record import Problem, Record, ScenarioBase
-from . import attitude_landing, docking, rendezvous, touchdown
+from . import attitude_landing, docking, lunar_landing, rendezvous, touchdown
 
 PROBLEMS = {
     p.schema: p
@@ -15,6 +15,7 @@ PROBLEMS = {
         docking.PROBLEM,
         attitude_landing.PROBLEM,
         rendezvous.PROBLEM,
+        lunar_landing.PROBLEM,
     )
 }
 

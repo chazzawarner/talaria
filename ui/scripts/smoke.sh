@@ -9,4 +9,4 @@ trap 'rm -rf "$work"' EXIT
 cp -R "$repo/scenarios" "$repo/assets" "$work"
 cd "$ui"
 npx tauri build --debug --no-bundle
-TALARIA_SMOKE=1 TALARIA_ROOT="$work" UV_PROJECT="$repo" perl -e 'alarm 100; exec @ARGV' src-tauri/target/debug/talaria-ui
+TALARIA_SMOKE=1 TALARIA_ROOT="$work" UV_PROJECT="$repo" perl -e 'alarm 150; exec @ARGV' src-tauri/target/debug/talaria-ui
