@@ -39,6 +39,7 @@ addopts = "-q -n 6 -m 'not example'"
 markers = ["example: flies a whole scenario or repeats a benchmark; run nightly with -m example"]
 
 [tool.coverage.run]
+core = "sysmon" # a quarter less processor time than the default
 source_pkgs = [
     "talaria_basilisk",
     "talaria_contracts",
