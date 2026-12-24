@@ -12,8 +12,30 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
-# macOS only, as the library is for now (docs/open-questions.md).
+# The library is macOS only for now (docs/open-questions.md). Checks that never load it run on
+# Linux, where machines are quicker to get.
 jobs:
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: uv sync --locked --no-install-workspace # Basilisk is not built here
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync mypy packages
+      - run: npm ci
+        working-directory: ui
+      - run: npm run lint
+        working-directory: ui
+      - run: npm test
+        working-directory: ui
+
   library:
     runs-on: macos-26
     timeout-minutes: 45
@@ -27,8 +49,6 @@ jobs:
         with:
           workspaces: packages/basilisk
       - run: uv sync --all-groups --locked
-      - run: uv run ruff check .
-      - run: uv run mypy packages
       - run: uv run pytest --cov --cov-report=xml --cov-report=term
       - run: cargo test
         working-directory: packages/basilisk
@@ -70,8 +90,6 @@ jobs:
             packages/basilisk
       - run: uv sync --locked # the app runs the library, and so do its tests
       - run: npm ci
-      - run: npm run lint
-      - run: npm test
       - run: npm run build # also checks types; the Rust side embeds the result
       - run: cargo test
         working-directory: ui/src-tauri
