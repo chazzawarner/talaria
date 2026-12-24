@@ -8,7 +8,7 @@ import zipfile
 import pytest
 import yaml
 from conftest import ROOT
-from talaria_lab import cli
+from talaria_lab import cli, plugins
 from talaria_lab.problems import PROBLEMS, solve
 from talaria_lab.record import Record, ScenarioBase
 from talaria_lab.verification import Check
@@ -17,6 +17,7 @@ SCENARIOS = {
     "touchdown": "mars_touchdown",
     "docking": "docking",
     "attitude_landing": "szmuk2018_in_plane",
+    "rendezvous": "carter1991_case3",
 }
 
 
@@ -81,3 +82,16 @@ def test_landing_guidance_cannot_be_forced_on_another_problem(capsys):
     path = str(ROOT / "scenarios/mars_touchdown.yaml")
     assert cli.main(["run", path, "--guidance", "gfold"]) == 2
     assert "landing" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("group", ["guidance", "attitude_guidance", "impulsive_guidance"])
+def test_guidance_must_be_installed_and_of_the_right_kind(group):
+    (*_, name) = plugins.names(f"talaria.{group}")
+    with pytest.raises(ValueError, match=f"not installed; available.*{name}"):
+        plugins.load(f"talaria.{group}", "nope", {}, object)
+
+    class Other:
+        pass
+
+    with pytest.raises(TypeError, match="does not implement Other"):
+        plugins.load(f"talaria.{group}", name, {}, Other)

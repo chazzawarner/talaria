@@ -7,6 +7,7 @@ members = [
     "talaria-basilisk",
     "talaria-contracts",
     "talaria-gfold",
+    "talaria-hcw",
     "talaria-lab",
     "talaria-scvx",
     "talaria-workspace",
@@ -997,6 +998,25 @@ requires-dist = [
 ]
 
 [[package]]
+name = "talaria-hcw"
+version = "0.1.0"
+source = { editable = "packages/hcw" }
+dependencies = [
+    { name = "clarabel" },
+    { name = "cvxpy" },
+    { name = "numpy" },
+    { name = "talaria-contracts" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "clarabel", specifier = "==0.11.1" },
+    { name = "cvxpy", specifier = "==1.10.0" },
+    { name = "numpy", specifier = ">=2" },
+    { name = "talaria-contracts", editable = "packages/contracts" },
+]
+
+[[package]]
 name = "talaria-lab"
 version = "0.1.0"
 source = { editable = "packages/lab" }
@@ -1048,6 +1068,7 @@ dependencies = [
     { name = "talaria-basilisk" },
     { name = "talaria-contracts" },
     { name = "talaria-gfold" },
+    { name = "talaria-hcw" },
     { name = "talaria-lab" },
     { name = "talaria-scvx" },
 ]
@@ -1072,6 +1093,7 @@ requires-dist = [
     { name = "talaria-basilisk", editable = "packages/basilisk" },
     { name = "talaria-contracts", editable = "packages/contracts" },
     { name = "talaria-gfold", editable = "packages/gfold" },
+    { name = "talaria-hcw", editable = "packages/hcw" },
     { name = "talaria-lab", editable = "packages/lab" },
     { name = "talaria-scvx", editable = "packages/scvx" },
 ]

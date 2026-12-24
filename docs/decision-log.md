@@ -51,6 +51,10 @@ Smaller decisions, all 2026-12-23:
 | Szmuk's mass-flow constant is 0.05 and its second case starts at speed 4, to the north-west | Neither is printed. Inferred from the flight times and peaks the figures show |
 | Landing with attitude is flown open loop | Any miss is then the plan's or the model's |
 | Frames use the registered SANA name where there is one, and are otherwise defined in [frames](frames.md) | `free_space` said neither where its origin was nor whether it moved with the target. It is now `target_start_inertial` |
+| Rendezvous was built, not dropped | The benchmark already matched, and Basilisk's planet gravity was already there |
+| Rendezvous plans carry a costate | From any costate the lab works out a fuel no plan can beat. Fuel is proved least without trusting the solver |
+| Rendezvous flies the plan open loop and accounts for the miss | The plan is linear and gravity is not. Adding the next order must explain 99% of the difference, or the run fails |
+| Guidance of every kind is loaded by one function | Three copies had appeared |
 | MuJoCo's solver runs to 1e-14, not its default 1e-8 | At the default, an uncaught bounce changed angular momentum by 2 parts in a million |
 
 ## Mistakes worth remembering

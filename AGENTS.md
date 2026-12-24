@@ -4,7 +4,7 @@
   `packages/basilisk/` and `viewer/`.
 - A bug fix starts with a failing test. Try new checks against a planted bug (`docs/verification.md`).
 - Test the viewer headless: `--screenshot` opens no window. Do not open windows from tests.
-- `contracts` imports only numpy. `gfold` and `scvx` never import `lab` or a simulator. Tests enforce both.
+- `contracts` imports only numpy. `gfold`, `scvx` and `hcw` never import `lab` or a simulator. Tests enforce both.
 - Truth reaches flight software only through `ideal_navigation`.
 - Physics belongs to Basilisk. Do not write a Rust integrator or spacecraft model (ADR 10).
 - `packages/basilisk/vendor/` is unmodified upstream source. Change it only with `vendor.sh`.

@@ -9,7 +9,7 @@ import subprocess
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from importlib.metadata import entry_points, version
+from importlib.metadata import version
 from pathlib import Path
 from typing import Any
 
@@ -24,27 +24,24 @@ from talaria_contracts import (
     SimulationBackend,
 )
 
+from . import plugins
 from .config import FixedTime, Scenario, Vehicle, capability, descent_problem, initial_truth
 from .control import Tracker, ideal_navigation
 from .plant import PointMassPlant
 from .record import Record
 from .verification import Check, constraint_checks, propagation_checks
 
+GROUP = "talaria.guidance"
 RUN_SCHEMA = "talaria.run/1"
 SEARCH_GRID, SEARCH_TOL_S, SEARCH_DRY_MASS_FRACTION = 13, 0.05, 0.5
 
 
 def guidance_names() -> list[str]:
-    return sorted(e.name for e in entry_points(group="talaria.guidance"))
+    return plugins.names(GROUP)
 
 
 def make_guidance(name: str, config: dict[str, Any]) -> GuidanceAlgorithm:
-    found = [e for e in entry_points(group="talaria.guidance") if e.name == name]
-    if len(found) != 1:
-        raise ValueError(f"guidance {name!r} is not installed; available: {guidance_names()}")
-    algorithm = found[0].load()(**config)
-    if not isinstance(algorithm, GuidanceAlgorithm):
-        raise TypeError(f"{name!r} does not implement GuidanceAlgorithm")
+    algorithm: GuidanceAlgorithm = plugins.load(GROUP, name, config, GuidanceAlgorithm)
     return algorithm
 
 

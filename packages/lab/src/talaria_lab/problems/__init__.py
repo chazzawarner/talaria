@@ -6,9 +6,17 @@ from collections.abc import Mapping
 from typing import Any
 
 from ..record import Problem, Record, ScenarioBase
-from . import attitude_landing, docking, touchdown
+from . import attitude_landing, docking, rendezvous, touchdown
 
-PROBLEMS = {p.schema: p for p in (touchdown.PROBLEM, docking.PROBLEM, attitude_landing.PROBLEM)}
+PROBLEMS = {
+    p.schema: p
+    for p in (
+        touchdown.PROBLEM,
+        docking.PROBLEM,
+        attitude_landing.PROBLEM,
+        rendezvous.PROBLEM,
+    )
+}
 
 
 def pose(document: Any) -> tuple[Problem, ScenarioBase] | None:

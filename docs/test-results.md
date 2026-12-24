@@ -89,17 +89,39 @@ in the same spike (`--features contact --bin contact`, 1 ms steps, Mars gravity)
 
 About 13 µs per step. The peak force, 88 times weight, reflects MuJoCo's default contact settings.
 
-## Rendezvous benchmark
+## Rendezvous
 
-`uv run python spikes/rendezvous/published_cases.py`, two cases of Carter (1991) as restated in
-[arXiv:1110.3674](https://arxiv.org/abs/1110.3674):
+`carter1991_case1` and `carter1991_case3`: from 1 km ahead to a target 400 km up, in one orbit. Cases
+from Carter (1991) as restated in [arXiv:1110.3674](https://arxiv.org/abs/1110.3674), examples 7 and 8.
+Fuel is the sum of absolute components, in the paper's units:
 
 | Case | Ours | Paper |
 |---|---|---|
 | 1 | 0.10610, equal to 1/(3π) | 0.1061 |
-| 3 | 0.29735 | 0.2964, summed from impulses printed to three figures |
+| 3 | 0.29735 | 0.2964 by the paper's first method, 0.2972 by its second |
 
-Unchanged from 49 to 800 intervals.
+In case 3 the paper prints the burns, not their sum. Ours, on the same 50 times, are the same four:
+0.0392, 0.1095, 0.1095, 0.0392 against 0.0392, 0.109, 0.109, 0.0392. Three-figure rounding allows
+0.001 either way on the sum, and we differ by 0.00095. The second method approaches the answer from
+below and stops 0.05% under ours. **Our figure is the least possible to 1 part in a million**: the
+lab computes a bound no plan can beat, and the plan meets it. HiGHS, a different solver, agrees.
+
+Flown in Basilisk under two-body gravity, which the plan's linear equations only approximate:
+
+| | Case 1 | Case 3 | Limit |
+|---|---|---|---|
+| Misses the target by | 2.813 m | 2.821 m | 10 m |
+| Speed error | 0.009 mm/s | 0.047 mm/s | 10 mm/s |
+| Left unexplained | 1.2 mm | 2.6 mm | 29 mm |
+| Target leaves its circle by | 0.0004 mm | 0.0003 mm | 1 mm |
+| Arrival moves, step halved | 0.0004 mm | 0.0012 mm | 1 mm |
+
+**The difference, explained.** The plan's equations keep only the first term of gravity's expansion
+about the target. Adding the second accounts for 99.9% of the miss. The error grows as the square of
+the distance and what is left as the cube, as dropped second and third terms should. Basilisk agrees
+with SciPy integrating exact two-body gravity in the turning frame within 0.1 mm.
+
+Of 39 bugs planted, the first tests missed 4. All are now caught.
 
 ## Touchdown
 

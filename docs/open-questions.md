@@ -25,7 +25,7 @@
 
 **Architecture**
 
-10. What do landing and rendezvous problems really share?
+10. Answered: [what five problems share](architecture.md#what-five-problems-share).
 11. Bit-identical replay was seen on one machine. The tolerance for others (1e-6) is a guess.
 12. The Linux target is the owner's ThinkPad: x64, 8 CPU threads, 16 GB. Its distribution and GPU are
     not recorded, and nothing has been built on Linux. Deferred.
@@ -46,7 +46,13 @@
     weight as changing from pass to pass, but prints one value. Is that the difference?
 19. The 2% margin was chosen, not derived. It would be better to impose the limits between nodes.
 
+**Rendezvous**
+
+20. The plan misses by 2.8 m from 1 km, all of it from linear gravity. Guidance could plan on the next
+    order, or correct on the way. Which is worth having depends on noise, which we do not model.
+21. A burn is instant. How much would real burns of minutes cost?
+
 **Exchange with other tools**
 
-20. CCSDS orbit and attitude messages need calendar epochs and a time system. Runs count nanoseconds
+22. CCSDS orbit and attitude messages need calendar epochs and a time system. Runs count nanoseconds
     from zero. Worth adding when another tool needs to read a run, not before.

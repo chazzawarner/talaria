@@ -30,9 +30,9 @@ Linux waits. Shape: [architecture](architecture.md). Limits below are proposals 
    propellant running out mid-tick, locating ground contact. Gate: within 1 mm and 1 mm/s of the
    analytic plant, commands replayed open loop. Measured: 1e-11 m.
 
-## Phase 3: problems 2 to 5
+## Phase 3: problems 2 to 5 (done)
 
-One at a time, each to its ["done means"](problems.md#done-means). Touchdown, docking and landing with attitude are done. The Rust
+One at a time, each to its ["done means"](problems.md#done-means). All are done. The Rust
 library grows with them: each piece moves once, against Python.
 
 Landing gains replanning, seeded noise and dispersions along the way. Gates: 1 cm to 1 m of height

@@ -7,6 +7,7 @@ from talaria_contracts import (
     NS_PER_S,
     Capability,
     NavigationState,
+    RelativeNavigation,
     RigidNavigation,
     RigidTruth,
     ThrustCommand,
@@ -41,6 +42,18 @@ def ideal_rigid_navigation(truth: RigidTruth) -> RigidNavigation:
         truth.frame,
         source="ideal",
     )
+
+
+def ideal_relative_navigation(chaser: RigidTruth, target: RigidTruth) -> RelativeNavigation:
+    """The chaser as seen from the target, in LVLH_ROTATING, without error."""
+    r, v = target.position_m, target.velocity_m_s
+    momentum = np.cross(r, v)
+    down, across = -r / np.linalg.norm(r), -momentum / np.linalg.norm(momentum)
+    axes = np.array([np.cross(across, down), across, down])
+    turning = momentum / (r @ r)
+    apart = chaser.position_m - r
+    seen = chaser.velocity_m_s - v - np.cross(turning, apart)
+    return RelativeNavigation(chaser.time_ns, axes @ apart, axes @ seen, source="ideal")
 
 
 class Tracker:

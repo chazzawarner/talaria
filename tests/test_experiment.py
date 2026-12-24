@@ -130,7 +130,7 @@ def test_plant_truth_does_not_leak_into_guidance(scenario):
 
 def test_guidance_package_stands_alone():
     code = (
-        "import sys, talaria_gfold, talaria_scvx\n"
+        "import sys, talaria_gfold, talaria_hcw, talaria_scvx\n"
         "bad = [m for m in sys.modules if m.split('.')[0] in"
         " ('talaria_lab', 'Basilisk', 'mujoco', 'yaml', 'pydantic')]\n"
         "sys.exit(str(bad) if bad else 0)"

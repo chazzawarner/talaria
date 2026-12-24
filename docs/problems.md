@@ -9,11 +9,12 @@ not produce.
 | 2 | **Touchdown.** The last metres: attitude, engine lag, legs on ground | Rotation and contact, through Basilisk and MuJoCo | Resting force, energy, static tipping angle, tripping speed | Done |
 | 3 | **Docking and capture.** Approach, touch and hold a free-floating target | Two moving bodies, joined during a run | Momentum conservation, hand-worked impacts | Done |
 | 4 | **Landing with attitude.** Position and attitude planned together | Non-convex guidance, solved by successive convexification | Szmuk and Açıkmeşe 2018, published parameters | Done |
-| 5 | **Orbital rendezvous.** Meet a target in circular orbit on least fuel | An orbital frame | Carter 1991, two cases | Next; benchmark reproduced |
+| 5 | **Orbital rendezvous.** Meet a target in circular orbit on least fuel | An orbital frame | Carter 1991, two cases | Done |
 
 **Why this order.** Touchdown brings in contact, which docking reuses. Both make the simulator trusted
-before new guidance is judged in it. Rendezvous comes last because it adds least: the owner doubts it
-is worth having, so it is built or dropped with reasons.
+before new guidance is judged in it. Rendezvous comes last because it adds least. The owner
+doubted it; it was built because by then it needed only one new solver and one new problem file, and it
+tests the design on something that is not a landing.
 
 **Left out for now.** Booster recovery needs an aerodynamic model we cannot yet check.
 
@@ -33,4 +34,5 @@ records do not change.
    **Met**, with three of the paper's numbers inferred and more passes than it needs; see
    [results](test-results.md#landing-with-attitude).
 5. **Rendezvous:** both published fuel costs within the paper's rounding; flown in Basilisk's two-body
-   gravity, not the linear model that planned it, with the difference explained.
+   gravity, not the linear model that planned it, with the difference explained. **Met**; see
+   [results](test-results.md#rendezvous).

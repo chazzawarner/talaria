@@ -7,7 +7,6 @@ again, separately. Only then is its thrust flown, open loop, through Basilisk.
 from __future__ import annotations
 
 import math
-from importlib.metadata import entry_points
 from pathlib import Path
 from typing import Annotated, Any, Literal, Self
 
@@ -29,6 +28,7 @@ from talaria_contracts import (
     RigidTruth,
 )
 
+from .. import plugins
 from ..config import Gravity, Positive, Vec3
 from ..control import ideal_rigid_navigation
 from ..record import Problem, Record, ScenarioBase
@@ -122,12 +122,7 @@ class Scenario(ScenarioBase):
 
 
 def make_guidance(name: str, config: dict[str, Any]) -> AttitudeGuidance:
-    found = {e.name: e for e in entry_points(group=GROUP)}
-    if name not in found:
-        raise ValueError(f"guidance {name!r} is not installed; available: {sorted(found)}")
-    algorithm = found[name].load()(**config)
-    if not isinstance(algorithm, AttitudeGuidance):
-        raise TypeError(f"{name!r} does not implement AttitudeGuidance")
+    algorithm: AttitudeGuidance = plugins.load(GROUP, name, config, AttitudeGuidance)
     return algorithm
 
 

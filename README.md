@@ -1,7 +1,8 @@
 # Talaria
 
 A library for posing, running and checking spacecraft guidance problems. So far: Mars powered
-descent, touchdown on legs, docking, and landing with position and attitude planned together. Physics comes from
+descent, touchdown on legs, docking, landing with position and attitude planned together,
+and orbital rendezvous. Physics comes from
 [Basilisk](https://github.com/AVSLab/basilisk), called directly from Rust. Next:
 [more problems](docs/problems.md) ([plan](docs/plan.md)).
 
@@ -55,13 +56,15 @@ Problems after landing take one document: `lab.solve(yaml.safe_load(...))`.
 | `packages/contracts` | Typed states, problem, trajectory, protocols | numpy |
 | `packages/gfold` | The guidance algorithm | contracts, CVXPY, Clarabel |
 | `packages/scvx` | Guidance for position and attitude together | contracts, CVXPY, Clarabel |
+| `packages/hcw` | Guidance for rendezvous in circular orbit | contracts, CVXPY, Clarabel |
 | `packages/basilisk` | Basilisk's dynamics, as a Rust crate and a Python backend | contracts, vendored C++ |
 | `packages/lab` | Schemas, cross-check plant, tracker, baseline, checks, CLI | contracts, basilisk, SciPy, Pydantic |
 | `viewer` | Bevy replay of `run.json` | nothing above |
 | `scenarios`, `assets/vehicles` | Declarative inputs | |
 | `spikes` | Experiments that informed a decision | |
 
-Guidance plugs in through the `talaria.guidance` entry-point group, or `talaria.attitude_guidance` when it plans attitude too. Neither `lab` nor any
+Guidance plugs in through the `talaria.guidance` entry-point group, or `talaria.attitude_guidance`
+when it plans attitude too, or `talaria.impulsive_guidance` when it plans burns in orbit. Neither `lab` nor any
 vehicle file names a guidance package.
 
 ## Documents
