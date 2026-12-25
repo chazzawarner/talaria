@@ -2,6 +2,7 @@
 uneven flight. The real landing that `perseverance` copies is compared at the end, each night."""
 
 import math
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -236,6 +237,66 @@ def test_the_watch_starts_when_it_is_told_to():
         computer.phase = starts
         computer._told(np.full(8, 100.0), seen())
         assert len(computer._seen) == 1
+
+
+def in_phase(name, nav, **changes):
+    """A computer that has just entered this phase, seeing this."""
+    computer = cf.Computer(FLIGHT, known(**changes))
+    computer._enter(name, nav.time_ns / 1e9, nav)
+    return computer
+
+
+def test_askew_it_turns_what_it_carries_back_at_the_rate_of_its_gain():
+    """Torque about the middle of stage and rover together, on the inertia of both: by hand."""
+    off = np.array([0.02, -0.03, 0.04])  # small, about each axis
+    level = Rotation.from_quat(facing_ahead(), scalar_first=True)
+    q = (level * Rotation.from_rotvec(-off)).as_quat(scalar_first=True)
+    kg, rover = 1000.0, 1025.0
+    nav = seen(at=(0, 0, 20), v=(0, 0, -0.75), q=q, mass=kg)
+    each = np.array(in_phase("throttle_down", nav).command(nav).thrust_n)
+    each[[1, 3, 5, 7]] = 0
+    push, turn = given(each)
+    drop = known().rover_at_m
+    turn = turn - np.cross(drop * rover / (kg + rover), push)
+    # Each body's own inertia, and the two as points either side of the middle.
+    x, y, z = drop
+    apart = np.array([[y * y + z * z, -x * y, -x * z], [-x * y, x * x + z * z, -y * z],
+                      [-x * z, -y * z, x * x + y * y]])  # fmt: skip
+    whole = np.diag(STAGE.inertia_kg_m2) * kg / STAGE.mass_kg + known().rover_inertia_kg_m2
+    whole = whole + kg * rover / (kg + rover) * apart
+    np.testing.assert_allclose(turn, whole @ off * FLIGHT.alone.attitude**2, rtol=0.03, atol=3)
+
+
+@pytest.mark.parametrize(
+    "name, carries, sinks",
+    [("deploy", 1025, 0.75), ("ready", 1025, 0.75), ("stop", 0, 0), ("hover", 0, 0)],
+)
+def test_it_lifts_the_rover_until_it_is_down(name, carries, sinks):
+    nav = seen(v=(0, 0, -sinks))
+    before = "stop" if name == "hover" else "throttle_down"
+    computer = in_phase(before, nav)
+    if name in ("ready", "deploy", "stop"):
+        computer._enter(name, 0.0, nav)
+    computer.phase = name
+    computer.starts[name] = 0.0
+    idle = 4 * ENGINES.idle_n * ENGINES.pushes[1, 2] / G  # what the other four give
+    holds = computer.command(nav).effective_mass_kg
+    assert holds == pytest.approx(nav.mass_kg + carries + idle)
+
+
+def test_flying_away_it_gives_the_thrust_it_was_told_to():
+    nav = seen(v=(0, 0, 0))
+    each = np.array(in_phase("burn", nav).command(nav).thrust_n)
+    # Leaning has only begun, so torque is nothing and the four are even.
+    np.testing.assert_allclose(each[FOUR], FLIGHT.fly_away.thrust_n, rtol=1e-3)
+
+
+def test_it_never_asks_to_lean_further_than_it_may():
+    nav = seen(at=(300, -200, 20), v=(20, 0, -10))
+    computer = in_phase("constant_velocity", nav)
+    computer.command(seen(0.5, at=(600, -900, 20), v=(20, 0, -10)))
+    up = Rotation.from_quat(computer.aim.quaternion, scalar_first=True).apply([0, 0, 1])
+    assert math.degrees(math.acos(up[2])) == pytest.approx(FLIGHT.max_lean_deg)
 
 
 def test_it_sees_only_navigation(monkeypatch):
@@ -477,7 +538,7 @@ def test_what_it_reports_can_be_read_off_the_record(landed, log):
     assert r["flew_m"] == pytest.approx(math.hypot(*flew[:2]))
     steady = np.isin(log["phase"], range(cf.NAMES.index("constant_deceleration"), 9))
     box = np.ptp(log["position_m"][steady][:, :2], axis=0).max()
-    assert r["box_m"] == pytest.approx(box, abs=0.05)
+    assert r["box_m"] == pytest.approx(box, abs=0.01)  # it sways 0.1 m/s, a row is 0.06 s
     hangs = phase(log, "ready")
     hangs = hangs[t[hangs] < r["touch_time_s"]]
     assert r["worst_swing_deg"] == pytest.approx(log["swing_deg"][hangs].max(), abs=0.1)
@@ -498,6 +559,32 @@ def test_let_go_the_stage_flies_as_a_thrown_stone(landed, log):
     assert log["position_m"][-1, 2] < 0.95 <= log["position_m"][-2, 2] + 1
 
 
+def test_how_it_touches_is_read_from_the_rover_just_before():
+    run = SimpleNamespace(legs_down=[True] * 4, _tilt_deg=lambda x: sc._Landing._tilt_deg(None, x))
+    tilted = [Rotation.from_euler("x", a, degrees=True).as_quat(scalar_first=True) for a in (9, 5)]
+    stage = seen(at=(1, 2, 8), v=(9, 9, 9), q=tilted[0])
+    rover = seen(at=(1, 2, 0.9), v=(0.3, -0.4, -0.7), q=tilted[1])
+    sc._Landing._touched(run, stage, rover, 12.5)
+    told = dict(time_s=12.5, sink_m_s=0.7, drift_m_s=0.5, tilt_deg=5, stage_height_m=8)
+    assert run.touch == pytest.approx(told)
+    assert run.legs_at_touch
+
+
+def test_the_box_is_as_wide_as_the_stage_strays_each_way_while_it_slows_and_lowers():
+    run = SimpleNamespace(
+        box_m=np.array([[np.inf] * 2, [-np.inf] * 2]), touch=None, worst_swing_deg=0.0,
+        computer=SimpleNamespace(phase=""), swing_deg=lambda: 0.0,
+    )  # fmt: skip
+    places = {
+        "constant_velocity": (50, 50), "constant_deceleration": (0.1, -0.4),
+        "throttle_down": (-0.2, 0.1), "deploy": (0.0, 0.3), "ready": (0.05, 0.6), "stop": (70, 70),
+    }  # fmt: skip
+    for name, (east, north) in places.items():
+        run.computer.phase, run.stage = name, seen(at=(east, north, 9))
+        sc._Landing._watch(run)
+    np.testing.assert_allclose(run.box_m, [[-0.2, -0.4], [0.1, 0.6]])
+
+
 # What goes wrong
 
 
@@ -507,7 +594,9 @@ def test_a_watch_too_eager_takes_letting_go_for_touching_down():
     record = solve(case(flight={"watch": watch}))
     assert record.outcome == "dropped_the_rover" and not record.passed
     assert check(record, "let go: wheels off the ground").value == 6
-    assert check(record, "let go: load left").value > 1000
+    k = phase({k: np.array(v) for k, v in record.telemetry.items()}, "hover")[0]
+    held = sum(record.telemetry["bridle_pull_n"][k - 1])
+    assert check(record, "let go: load left").value == pytest.approx(held, rel=0.1) and held > 1000
     assert not check(record, "touch: sink rate").passed
     assert record.results["cut_s"] < record.results["touch_time_s"]
 
