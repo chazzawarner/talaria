@@ -30,18 +30,19 @@ export type Setting = { path: string; group: string; was: Value } & (Plain | { k
 const GROUPS: Record<string, string> = {
   initial: 'Start', final_time: 'Flight Time', vehicle: 'Vehicle', truth: 'Actual Conditions', constraints: 'Flight Limits',
   final: 'Finish', duration_orbits: 'Flight Time', limits: 'Flight Limits', lander: 'Lander', chaser: 'Chaser', target: 'Target', mechanism: 'Docking Ring', capture_limits: 'Capture Limits',
-  ship: 'Ship', stack: 'Joined Flight', pair: 'Joined Flight', tower: 'Tower', air: 'Air', ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', believed: 'Assumed Target', closing: 'Closing The Arms', stop: 'Joined Flight', control: 'Control', gates: 'Pass Limits',
+  ship: 'Ship', stage: 'Descent Stage', rover: 'Rover', bridles: 'Bridles', stack: 'Joined Flight', pair: 'Joined Flight', tower: 'Tower', air: 'Air', ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', believed: 'Assumed Target', closing: 'Closing The Arms', stop: 'Joined Flight', control: 'Control', gates: 'Pass Limits',
 }
 const LABELS: Record<string, string> = { 'scenario.guidance.gravity_m_s2': 'Assumed Gravity', 'vehicle.engine.isp_s': 'Specific Impulse',
   'scenario.stack.rest_s': 'Time At Rest', 'scenario.pair.rest_s': 'Time At Rest', 'scenario.pair.after_s': 'Time Afterwards', 'scenario.pair.rate_deg_s': 'Turn Rate', 'scenario.pair.acceleration_deg_s2': 'Turn Acceleration', 'scenario.stack.settling_m_s2': 'Settling Push', 'scenario.stack.settle_s': 'Time To Settle', 'scenario.stack.moved_kg': 'Propellant To Move',
   'scenario.stack.ramp_s': 'Time To Open Or Close Valves', 'scenario.stack.after_s': 'Time Afterwards', 'scenario.chaser.afloat': 'Liquid Starts At, 0 Bottom To 1 Top', 'scenario.target.afloat': 'Liquid Starts At, 0 Bottom To 1 Top',
   'scenario.flight.hold_m': 'Hold Position', 'scenario.flight.hold_s': 'Hold Time', 'scenario.flight.final_m': 'Straight Way In From', 'scenario.flight.trigger_m': 'Arms Close From', 'scenario.flight.envelope_m': 'Arms Close Within, Sideways', 'scenario.flight.meeting.renew_s': 'Path Redrawn Every',
-  'scenario.gates.lateral_m_s': 'Lateral Speed', 'scenario.gates.mismatch_deg_s': 'Turning Mismatch', 'scenario.stop.rest_s': 'Time At Rest', 'scenario.stop.steady_s': 'Time Afterwards', 'scenario.target.turned_deg': 'Turned At Start' }
+  'scenario.gates.lateral_m_s': 'Lateral Speed', 'scenario.gates.mismatch_deg_s': 'Turning Mismatch', 'scenario.stop.rest_s': 'Time At Rest', 'scenario.stop.steady_s': 'Time Afterwards', 'scenario.target.turned_deg': 'Turned At Start',
+  'scenario.rover.legs.pivot_m': 'Leg Pivot', 'scenario.rover.eyes_m': 'Bridle Eye', 'scenario.rover.legs.bogie_m': 'Bogie Hinge' }
 /** Drawing hints, which nothing in a run reads, and measurements of a real flight, which are not settings. */
 const HIDDEN = /\.visual$|^scenario\.reference$/
 
 /** Parts of a craft or a flight whose settings would otherwise share a name. */
-const PARTS: Record<string, string> = { forward: 'Fore Flap', aft: 'Aft Flap', engines: 'Engine', pins: 'Pin', fall: 'Fall', flip: 'Flip', capture: 'Capture', meeting: 'Meeting', oxygen: 'Oxygen Tank', methane: 'Methane Tank' }
+const PARTS: Record<string, string> = { forward: 'Fore Flap', aft: 'Aft Flap', engines: 'Engine', pins: 'Pin', fall: 'Fall', flip: 'Flip', capture: 'Capture', meeting: 'Meeting', oxygen: 'Oxygen Tank', methane: 'Methane Tank', warm_up: 'Warm Up', approach: 'Approach', pay_out: 'Pay Out', watch: 'Ground Watch', fly_away: 'Fly Away', alone: 'One Body', hanging: 'Two Bodies' }
 
 const numeric = (s: Schema) => s.type === 'number' || s.type === 'integer'
 const limits = (s: Schema, optional = false): Limits =>
@@ -51,13 +52,13 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
   const out: Setting[] = []
   const frame = files.scenario.frame
   const [ENU, BODY] = [axes(frame), axes('')]
-  const PAIRS: Record<string, string[]> = { lateral_m: BODY.slice(1), aim_error_m: BODY.slice(1), target_m: ENU.slice(0, 2), positions_m: BODY.slice(0, 2), strut_top_m: ['Out', 'Up'], tips_m: ['y', 'Up'] }
+  const PAIRS: Record<string, string[]> = { lateral_m: BODY.slice(1), aim_error_m: BODY.slice(1), target_m: ENU.slice(0, 2), positions_m: BODY.slice(0, 2), strut_top_m: ['Out', 'Up'], tips_m: ['y', 'Up'], pivot_m: ['Ahead', 'Up'], bogie_m: ['Ahead', 'Up'], wheels_ahead_m: ['Front', 'Middle', 'Rear'], impulse: ['Thrust, N', 'Impulse, s'] }
   /** Only these run along the frame's axes. The rest turn about them, or belong to a body. Two numbers
-   *  are a range, except those in PAIRS. */
+   *  are a range. PAIRS names those that are neither. */
   const parts = (key: string, n: number, path: string) =>
     // A landing on a tower is planned the way its arms point.
     files.scenario.tower && path.includes('.phases.') ? ['Along The Arms', 'Across', 'Up'].slice(0, n) :
-    n === 3 ? (/^(position|velocity|gravity|target|wind)_/.test(key) ? ENU : BODY) : n === 2 ? (PAIRS[key] ?? ['From', 'To']) : Array.from({ length: n }, (_, i) => String(i + 1))
+    PAIRS[key]?.length === n ? PAIRS[key] : n === 3 ? (/^(position|velocity|gravity|target|wind)_/.test(key) ? ENU : BODY) : n === 2 ? ['From', 'To'] : Array.from({ length: n }, (_, i) => String(i + 1))
 
   for (const root of ['scenario', 'vehicle'] as const) {
     const [from, top] = [files[root], schema[root]]
@@ -92,10 +93,10 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
           const options = kinds.map((o) => ({ label: label(o.title ?? ''), fields: Object.entries(o.properties!).flatMap(([k, f]) => plain(k, resolve(f)) ?? []) }))
           out.push({ ...naming(key), kind: 'choice', options, path: at, group: where, was })
         } else if (here.properties) walk(was as Tree, here, at, where, PARTS[key] ? `${PARTS[key]} ` : item)
-        else if (here.type === 'array' && here.items) {
-          const member = resolve(here.items)
+        else if (here.type === 'array' && (here.items || here.prefixItems)) {
           for (const [i, v] of (was as unknown as unknown[]).entries()) {
-            const nth = `${item}${naming(key).label.replace(/s$/, '')} ${i + 1}`
+            const member = resolve(here.items ?? here.prefixItems![i]!)
+            const nth = `${key === 'layout' && item === 'Engine ' ? item : `${item}${(LABELS[at] ?? naming(key).label).replace(/s$/, '')} `}${i + 1}`
             const vector = plain(key, member)
             // Those with names of their own, such as the phases of a flight, are groups.
             if (vector) out.push({ ...vector, label: nth, path: `${at}.${i}`, group: where, was: v as Value })

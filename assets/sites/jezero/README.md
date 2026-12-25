@@ -15,7 +15,8 @@ The maps are those made for the landing's own Terrain Relative Navigation.
 
 Credit: Fergason, Galuszka, Hare, Mayer and Redding, U.S. Geological Survey, Astrogeology Science Center. HiRISE
 images: NASA/JPL-Caltech/University of Arizona. Context Camera images: NASA/JPL-Caltech/MSSS. The image mosaic is
-CC0 1.0 and the heights carry no limits on use; terms read on 25 December 2026.
+CC0 1.0 and the heights carry no limits on use. These terms were read as search engines quote the survey's own pages,
+which turn away automated readers.
 
 **Changed:** within 60 m of the rover the measured heights are eased into the flat slope that the simulation lands
 on (1.2° down towards 40° from north). The 1 m heights show 0.5° there, over 12 m.

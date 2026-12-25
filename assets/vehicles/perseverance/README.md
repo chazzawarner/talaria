@@ -28,7 +28,7 @@ The axes are the simulation's: x forward, y left, z up. The parts, each with its
 
 The legs are built down. One `wheel` mesh is shared by all six.
 
-**Published:** the wheels' places and size (NTRS 20140003460 for Curiosity's, 52.5 cm wide for this rover);
+**Published:** the wheels' places and size (NTRS 20140003460 for Curiosity's, 52.5 cm across for this rover);
 the outer engines' lean (22.5°) and the inner ones' (5°); a rover about 3 m long, 2.7 m wide and 2.2 m tall.
 
 **Measured:** where the engines are, from Figure 2 of Sell et al., AAS 13-424, a drawing of Curiosity's stage.

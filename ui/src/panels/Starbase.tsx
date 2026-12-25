@@ -1,13 +1,13 @@
 import { Environment, useGLTF } from '@react-three/drei'
 import { useLoader } from '@react-three/fiber'
 import { useMemo } from 'react'
-import { BackSide, Color, type Mesh, MeshBasicMaterial, ShaderMaterial, SRGBColorSpace, type Texture, TextureLoader, Vector3 } from 'three'
+import { Color, type Mesh, MeshBasicMaterial, SRGBColorSpace, type Texture, TextureLoader, Vector3 } from 'three'
 import mid from '../assets/starship_flight15/mid.webp'
 import near from '../assets/starship_flight15/near.webp'
 import tower from '../assets/starship_flight15/starbase.glb?url'
 import wide from '../assets/starship_flight15/wide.webp'
 import type { P } from '../scene'
-import { Sun } from './Sky'
+import { clear, Sun } from './Sky'
 
 const deg = Math.PI / 180
 /** Half the width of each image, in metres. `assets/sites/starbase/ground.py` cuts them. */
@@ -15,30 +15,11 @@ const IMAGES: [string, number][] = [[wide, 60000], [mid, 3500], [near, 512]]
 /** Where the sun was for the closest image, from the tower's shadow in it, so that shadow is the drawn tower's own. */
 const SUN = new Vector3(Math.cos(31.7 * deg) * Math.sin(120.8 * deg), Math.cos(31.7 * deg) * Math.cos(120.8 * deg), Math.sin(31.7 * deg))
 const [HAZE, BLUE] = [new Color(0.62, 0.72, 0.82), new Color(0.2, 0.38, 0.68)]
+const heavens = () => clear(HAZE, BLUE, SUN)
 /** What the model was built for. The app moves the arms and pads if the scenario puts them elsewhere. */
 const BUILT = { rail: 129, along: 24 }
 /** The first tower, east and north of the second, from OpenStreetMap. How its arms stand is not known, so they are left out. */
 const FIRST: P = [333, -102, 0]
-
-/** A clear sky, paler towards the horizon. */
-const heavens = () => new ShaderMaterial({
-  side: BackSide, depthWrite: false, uniforms: { low: { value: HAZE }, high: { value: BLUE }, sun: { value: SUN } },
-  vertexShader: `#include <common>
-    #include <logdepthbuf_pars_vertex>
-    varying vec3 vWay; void main() { vWay = position; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
-    #include <logdepthbuf_vertex>
-    }`,
-  fragmentShader: `#include <common>
-    #include <logdepthbuf_pars_fragment>
-    uniform vec3 low, high, sun; varying vec3 vWay;
-    void main() {
-    #include <logdepthbuf_fragment>
-      vec3 way = normalize(vWay); float up = max(way.z, 0.0);
-      vec3 sky = mix(low, high, 1.0 - exp(-4.0 * up)) + vec3(1.0, 0.9, 0.75) * 0.25 * pow(max(dot(way, sun), 0.0), 24.0);
-      gl_FragColor = vec4(sky, 1.0);
-    #include <colorspace_fragment>
-    }`,
-})
 
 /** An image that fades out at its edges, over the coarser one below it. */
 function faded(map: Texture) {

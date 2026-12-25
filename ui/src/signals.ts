@@ -1,5 +1,6 @@
 /** Turns recorded telemetry into plots. This file is the only place that knows signal names; a signal it
  *  has never seen is still offered, under its recorded name. */
+import { titled } from './format'
 import type { Rows, RunRecord, Telemetry } from './record'
 import { axes, naming } from './units'
 
@@ -34,6 +35,10 @@ type Known = Pick<Signal, 'underLabel' | 'held' | 'note' | 'aside'> & { /** Show
 const BODY = axes('')
 const [MAX, MIN] = ['Max', 'Min'].map((label) => (value?: number | null): Limit[] => (value == null ? [] : [{ label, value }])) as [(v?: number | null) => Limit[], (v?: number | null) => Limit[]]
 const ARMS = ['Capture 1 Shoulder', 'Capture 1 Elbow', 'Capture 1 Finger', 'Capture 2 Shoulder', 'Capture 2 Elbow', 'Capture 2 Finger', 'Blocker 1', 'Blocker 2']
+const ENGINES = ['Front Left Outer', 'Front Left Inner', 'Front Right Outer', 'Front Right Inner', 'Rear Left Outer', 'Rear Left Inner', 'Rear Right Outer', 'Rear Right Inner']
+const BRIDLES = ['Front', 'Left', 'Right']
+/** What a record of two craft that only names one of them says of the other. */
+const STAGE = /^(position_m|velocity_m_s|quaternion|omega_rad_s|mass_kg)$/
 const thrustLimits = (r: RunRecord) => [...MIN(engine(r)?.min_thrust_n), ...MAX(engine(r)?.max_thrust_n)]
 export const engine = (r: RunRecord) => (r.vehicle ?? r.scenario.lander)?.engine as { min_thrust_n: number; max_thrust_n: number; max_gimbal_deg?: number } | undefined
 
@@ -121,6 +126,18 @@ const KNOWN: Record<string, Known> = {
   held: { label: 'Held', unit: 'yes = 1' },
   hooked: { label: 'Hooks Closed', unit: 'yes = 1' },
   latched: { label: 'Latched', unit: 'yes = 1' },
+  order_n: { label: 'Thrust Orders', parts: ENGINES, held: true, note: 'To each engine: front and rear, left and right, and on each side the outer one first' },
+  'sky_crane.thrust_n': { label: 'Engine Thrust', parts: ENGINES, note: 'Of each engine. It follows its order at a limited rate', limits: (r) => MAX(r.scenario.stage?.engines?.most_n) },
+  effective_mass_kg: { label: 'Mass Held Up', note: 'The upward thrust asked for, over gravity. The rover is taken to be down once its average falls below the line', limits: (r) => { const v = r.scenario.flight?.watch?.mean_kg; return v ? [{ label: 'Down Below', value: v }] : [] } },
+  lean_deg: { label: 'Lean', note: "Of the stage's axis from vertical", limits: (r) => MAX(r.scenario.flight?.max_lean_deg) },
+  'sky_crane.attitude_error_deg': { label: 'Attitude Error', note: 'How far the stage is turned from where it should point' },
+  rover_tilt_deg: { label: 'Tilt', note: 'Of the rover from vertical', limits: (r) => [{ label: 'Max At Rest', value: r.scenario.gates?.tilt_deg }].filter((l) => l.value != null) },
+  swing_deg: { label: 'Swing', note: 'Of the rover under the stage, from straight down. It is 0 until the rover is let go', limits: (r) => MAX(r.scenario.gates?.swing_deg) },
+  leg_deg: { label: 'Leg Joints', parts: ['Left Rocker', 'Left Front', 'Left Rear', 'Left Bogie', 'Right Rocker', 'Right Front', 'Right Rear', 'Right Bogie'], note: 'Of each part from where it was folded. Lowering the front counts as positive', aside: true },
+  wheels_down: { label: 'Wheels On The Ground', unit: 'touching = 1', parts: ['Left Front', 'Left Middle', 'Left Rear', 'Right Front', 'Right Middle', 'Right Rear'] },
+  bridle_out_m: { label: 'Bridle Paid Out', parts: BRIDLES },
+  bridle_pull_n: { label: 'Bridle Pull', parts: BRIDLES, note: 'A bridle can pull and cannot push' },
+  bridles_cut: { label: 'Bridles Cut', unit: 'yes = 1' },
   momentum_n_s: { label: 'Momentum', aside: true },
   angular_momentum_n_m_s: { label: 'Angular Momentum', aside: true },
   delta_v_m_s: { label: 'Burns' },
@@ -143,16 +160,17 @@ const FIRST: Record<string, string[]> = {
   orbital_refuelling: ['range_m', 'closing_m_s', 'chaser_propellant_kg', 'target_propellant_kg', 'flow_kg_s', 'attitude_error_deg'],
   orbital_capture: ['gap_m', 'turning_deg_s', 'lateral_m', 'arm_deg', 'arm_load_n', 'thruster_share'],
   tower_catch: ['above_arms_m', 'velocity_m_s', 'pitch_deg', 'throttle', 'flap_deg', 'arm_travel_m'],
+  sky_crane: ['rover_position_m', 'velocity_m_s', 'lean_deg', 'thrust_n', 'effective_mass_kg', 'bridle_pull_n'],
   rendezvous: ['position_m', 'velocity_m_s', 'delta_v_m_s', 'minus_linear_m'],
 }
 
 /** Two craft share a table: chaser_position_m is the Position of the Chaser. */
 function lookUp(problem: string, key: string): { known?: Known; of?: string } {
-  const known = KNOWN[`${problem}.${key}`] ?? KNOWN[key]
-  if (known) return { known }
-  const [, of, rest] = /^(chaser|target)_(.+)$/.exec(key) ?? []
+  const [, of, rest] = /^(chaser|target|rover)_(.+)$/.exec(key) ?? (problem === 'sky_crane' && STAGE.test(key) ? ['', 'stage', key] : [])
+  const known = KNOWN[`${problem}.${key}`] ?? (of === 'stage' ? undefined : KNOWN[key])
+  if (known) return of === 'rover' ? { known: { ...known, label: `Rover ${known.label}` }, of } : { known }
   const own = rest && KNOWN[rest]
-  return own ? { known: { ...own, label: `${of === 'chaser' ? 'Chaser' : 'Target'} ${own.label}` }, of } : {}
+  return own ? { known: { ...own, label: `${titled(of!)} ${own.label}` }, of } : {}
 }
 
 const columns = (rows: Rows): number[][] => {
@@ -172,7 +190,7 @@ const DERIVED: { key: string; label: string; unit: string; from: string; part?: 
   { key: 'throttle', label: 'Throttle', unit: '%', from: 'applied_force_n', held: true, only: (r) => !!engine(r), why: "Recorded force as a share of the engine's maximum", of: (c, r) => size(c).map((f) => (100 * f) / engine(r)!.max_thrust_n) },
   { key: 'tilt', label: 'Tilt', unit: '°', from: 'applied_force_n', held: true, only: (r) => !r.telemetry.quaternion, why: 'Angle between the recorded force and vertical. The run records no attitude', of: (_, r) => pointing(r).map((p) => lean(p[2])) },
   // The third part of the body's z axis in world axes, from its quaternion.
-  { key: 'tilt', label: 'Tilt', unit: '°', from: 'quaternion', only: (r) => r.frame.endsWith('_enu'), why: "Angle between the recorded body axis and vertical", of: ([, x, y]) => x!.map((v, i) => lean(1 - 2 * (v * v + y![i]! ** 2))),
+  { key: 'tilt', label: 'Tilt', unit: '°', from: 'quaternion', only: (r) => r.frame.endsWith('_enu') && !r.telemetry.lean_deg, why: "Angle between the recorded body axis and vertical", of: ([, x, y]) => x!.map((v, i) => lean(1 - 2 * (v * v + y![i]! ** 2))),
     limits: (r) => [...MAX(r.scenario.limits?.max_tilt_deg), ...(r.scenario.gates?.rest_tilt_deg ? [{ label: 'Max At Rest', value: r.scenario.gates.rest_tilt_deg }] : [])] },
   { key: 'turn_rate', label: 'Turn Rate', unit: '°/s', from: 'omega_rad_s', why: 'Size of the recorded turn rates', of: (c) => size(c).map(degrees), limits: (r) => MAX(r.scenario.limits?.max_rate_deg_s) },
   { key: 'gimbal', label: 'Gimbal', unit: '°', from: 'thrust_n', held: true, only: (r) => r.problem === 'attitude_landing', why: "Angle between the recorded thrust and the body's axis", of: ([x, y, z]) => x!.map((v, i) => degrees(Math.atan2(Math.hypot(v, y![i]!), z![i]!))), limits: (r) => MAX(engine(r)?.max_gimbal_deg) },
@@ -205,7 +223,7 @@ export function signals(r: RunRecord): Signal[] {
     const of = (cols: number[][]) => [d.of(cols, r)]
     const limits = d.limits?.(r)
     out.push({
-      key: d.key, label: d.label, unit: d.unit, parts: [d.part ?? 'Size'], values: of(source.values), held: d.held, derived: d.why, limits: limits?.length ? limits : undefined, shown: !!first?.includes(d.key),
+      key: d.key, of: source.of, label: source.of ? `${titled(source.of)} ${d.label}` : d.label, unit: d.unit, parts: [d.part ?? 'Size'], values: of(source.values), held: d.held, derived: d.why, limits: limits?.length ? limits : undefined, shown: !!first?.includes(d.key),
       under: source.under && (d.key === 'thrust' || d.key === 'speed') ? of(source.under) : undefined, underLabel: source.underLabel,
       planned: plan(d.from, (rows) => of(columns(rows))),
     })

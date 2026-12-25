@@ -82,7 +82,7 @@ def even(a, scale):
 
 
 # Colours of the ground in the rover's first pictures, by eye: dark to light. The images are grey.
-DARK, LIGHT = np.array([0.24, 0.15, 0.095]), np.array([0.83, 0.62, 0.43])
+DARK, LIGHT = np.array([0.32, 0.205, 0.13]), np.array([0.95, 0.73, 0.52])
 
 
 def save(name, tone):
