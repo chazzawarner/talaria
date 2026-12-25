@@ -14,8 +14,9 @@ export type Drawing = {
   craft: Craft[]
   glideHalfAngleDeg?: number
   tiltDeg?: number
-  /** Falls away towards +x. */
+  /** Falls away towards +x, unless `downhill` says how far round from there. */
   slope?: number
+  downhill?: number
   /** How far off the docking axis the ports may meet. */
   capture?: { from: P; to: P; radius: number }
   corridor?: Scene['corridor']
@@ -59,7 +60,7 @@ export function drawingOf(r: RunRecord): Drawing | undefined {
     arrival: moving(end?.velocity_m_s ?? s.target?.velocity_m_s),
     glideHalfAngleDeg: scene.glideHalfAngleDeg,
     tiltDeg: s.limits?.max_tilt_deg ?? s.constraints?.max_tilt_deg ?? undefined,
-    slope: scene.ground?.slope,
+    slope: scene.ground?.slope, downhill: scene.ground?.downhill,
     capture: ports ? { from, to: [from[0] - s.initial.range_m, 0, 0], radius: s.capture_limits.lateral_m } : undefined,
     corridor: scene.corridor,
     world: s.place?.radius_m,

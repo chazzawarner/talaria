@@ -771,3 +771,136 @@ Written by `docs/fields.py` from the code that checks these files. [Interfaces](
 | `reference.source` | text | needed |  |
 | `reference.altitude` | list of 2 numbers, each > 0 | needed | When the altitude shown changed, and the altitude at which it does. |
 | `reference.first_engine_s` | number > 0 | needed | Before the last engine stopped. |
+
+## Sky Crane
+
+`talaria.sky_crane/1`
+
+| Field | Accepts | If left out | Meaning |
+|---|---|---|---|
+| `gravity_m_s2` | number > 0 | needed |  |
+| `stage` | a group | needed |  |
+| `stage.visual` | `sky_crane` |  | How to draw it; the dynamics ignore it. |
+| `stage.dry_mass_kg` | number > 0 | needed | With no propellant. |
+| `stage.propellant_kg` | number > 0 | needed | In its tanks at the start. |
+| `stage.inertia_kg_m2` | 3 numbers, each > 0 | needed | At the start; falls in step with mass. |
+| `stage.height_m` | number > 0 | needed | Its centre of mass over the rover's wheels, legs down, while joined. |
+| `stage.engines` | a group | needed | Its throttled engines. Fixed to the stage, each with a throttle of its own. |
+| `stage.engines.least_n` | number > 0 | needed | As told, when it is in use. |
+| `stage.engines.most_n` | number > 0 | needed |  |
+| `stage.engines.idle_n` | number ≥ 0 | needed | When it is not, but still lit. |
+| `stage.engines.slew_n_s` | number > 0 | needed | How fast its thrust changes. |
+| `stage.engines.impulse` | list of 2 numbers, each > 0 | needed | Thrust N, Isp s. |
+| `stage.engines.layout[]` | a list | needed |  |
+| `stage.engines.layout[].position_m` | 3 numbers | needed | From the stage's centre of mass, in its axes. |
+| `stage.engines.layout[].exhaust` | 3 numbers | needed | Which way its exhaust leaves; any length. |
+| `stage.engines.layout[].lowers` | true or false | needed | Still burning while the rover is lowered. |
+| `rover` | a group | needed |  |
+| `rover.visual` | `perseverance` |  |  |
+| `rover.mass_kg` | number > 0 | needed | Legs and wheels included. |
+| `rover.body_inertia_kg_m2` | 3 numbers, each > 0 | needed | Without them. |
+| `rover.body_height_m` | number > 0 | needed | Of the body's centre of mass, above the ground it stands on. |
+| `rover.body_size_m` | 3 numbers | needed | The box that touches the ground if it tips over. |
+| `rover.eyes_m` | 3 numbers, each 3 numbers | needed | Where the bridles are tied, above the same ground. |
+| `rover.legs` | a group | needed | Left and right are alike. Places are ahead of the rover's middle wheels, and above the ground they would stand on. |
+| `rover.legs.pivot_m` | 2 numbers, each number, > 0 | needed | Of the rocker, on the body's side. |
+| `rover.legs.bogie_m` | 2 numbers, each number, > 0 | needed | Where the pair of rear wheels hinges. |
+| `rover.legs.wheels_ahead_m` | 3 numbers | needed | Front, middle, rear. |
+| `rover.legs.wheels_out_m` | number > 0 | needed | From the middle line. |
+| `rover.legs.wheel_radius_m` | number > 0 | needed | To the tread. |
+| `rover.legs.wheel_width_m` | number > 0 | needed | Along its axle. |
+| `rover.legs.rocker_kg` | number > 0 | needed | At the pivot. |
+| `rover.legs.front_kg` | number > 0 | needed | Each part is a rod, and carries its wheels. |
+| `rover.legs.rear_kg` | number > 0 | needed | From the pivot to the bogie. |
+| `rover.legs.bogie_kg` | number > 0 | needed | From the middle wheel to the rear one. |
+| `rover.legs.wheel_kg` | number > 0 | needed | Each. |
+| `rover.legs.stowed_deg` | number > 0, < 90 | needed | How far up each folds. |
+| `rover.legs.spring_n_m_rad` | number > 0 | needed | What brings them down, with their own weight. |
+| `rover.legs.damping_n_m_s_rad` | number > 0 | needed | Of the same hinges. |
+| `bridles` | a group | needed | Three alike, from one point at the stage's centre of mass. |
+| `bridles.stiffness_n` | number > 0 | needed | Of a metre of one. |
+| `bridles.damping_n_s` | number ≥ 0 | needed | The same. |
+| `ground` | a group | needed |  |
+| `ground.slope_deg` | number ≥ 0, < 45 | needed | Of the flat ground under the rover. |
+| `ground.downhill_deg` | number ≥ 0, < 360 | needed | From north. |
+| `ground.friction` | number > 0 | needed | Between wheels and ground. |
+| `ground.stage_falls_at_m` | number | `0.0` | Height of the ground where the stage comes down, from here. |
+| `initial` | a group | needed | Of the stage's centre of mass. Angles are heading of its front, then pitch, then roll. |
+| `initial.position_m` | 3 numbers | needed |  |
+| `initial.velocity_m_s` | 3 numbers | needed |  |
+| `initial.heading_deg` | number ≥ 0, < 360 | needed |  |
+| `initial.pitch_deg` | number | `0.0` | Front down. |
+| `initial.roll_deg` | number | `0.0` | Left side up. |
+| `initial.turning_deg_s` | 3 numbers | `[0.0, 0.0, 0.0]` |  |
+| `flight` | a group | needed |  |
+| `flight.period_us` | whole number > 0 | needed | Between two orders. |
+| `flight.heading_deg` | number ≥ 0, < 360 | needed | Of the rover's front, from north. |
+| `flight.free_fall_s` | number > 0 | needed | Before any engine is lit. |
+| `flight.warm_up` | a group | needed | Engines lit, not yet steering. |
+| `flight.warm_up.thrust_n` | number > 0 | needed | Each engine, whatever the attitude. |
+| `flight.warm_up.duration_s` | number > 0 | needed | Of the warm-up. |
+| `flight.turn_s` | number > 0 | needed | To the attitude the divert starts with. |
+| `flight.approach` | a group | needed | The divert. The divert: to straight above the target, sinking steadily. |
+| `flight.approach.duration_s` | number > 0 | needed | Of the divert. |
+| `flight.approach.height_m` | number > 0 | needed | At its end. |
+| `flight.approach.sink_m_s` | number > 0 | needed | At its end. |
+| `flight.deceleration_m_s2` | number > 0 | needed | While slowing to lower the rover. |
+| `flight.lowering_from_m` | number > 0 | needed | Where four engines take over. |
+| `flight.lowering_sink_m_s` | number > 0 | needed | From there until the rover is down. |
+| `flight.settle_s` | number > 0 | needed | On four engines, before the rover is let go. |
+| `flight.pay_out` | a group | needed |  |
+| `flight.pay_out.lowered_m` | number > 0 | needed | How much further below the stage the rover ends. |
+| `flight.pay_out.duration_s` | number > 0 | needed | Of paying out. |
+| `flight.pay_out.gathering_s` | number ≥ 0 | needed | Speed, at the start of that. |
+| `flight.pay_out.slowing_s` | number > 0 | needed | At its end. |
+| `flight.pay_out.legs_after_s` | number ≥ 0 | needed | From the rover's release to that of its legs. |
+| `flight.deploy_s` | number > 0 | needed | From letting go to watching for the ground. |
+| `flight.watch` | a group | needed | The rover is down when, over a while, the thrust asked for holds up too little mass, and has settled. |
+| `flight.watch.starts` | `ready` or `deploy` | `ready` |  |
+| `flight.watch.window_s` | number > 0 | needed | How long it looks back. |
+| `flight.watch.mean_kg` | number > 0 | needed | Below this, and. |
+| `flight.watch.spread_kg` | number > 0 | needed | With a standard deviation below this. |
+| `flight.fly_away` | a group | needed |  |
+| `flight.fly_away.stop_s` | number > 0 | needed | Holding still over the rover, until the bridles are cut. |
+| `flight.fly_away.hover_s` | number > 0 | needed | And after. |
+| `flight.fly_away.lean_deg` | number > 0, < 90 | needed |  |
+| `flight.fly_away.turn_s` | number > 0 | needed | To lean over. |
+| `flight.fly_away.burn_s` | number > 0 | needed | That included. |
+| `flight.fly_away.thrust_n` | number > 0 | needed | Each engine, nothing correcting it. |
+| `flight.fly_away.bearing_deg` | number ≥ 0, < 360 | needed | Which way, from north. |
+| `flight.alone` | a group | needed | One body, with or without the rover. Each in radians a second. Every loop is critically damped. |
+| `flight.alone.attitude` | number > 0 | needed | Turning. |
+| `flight.alone.height` | number > 0 | needed | Up and down. |
+| `flight.alone.steering` | number > 0 | needed | Along the ground, by leaning. |
+| `flight.hanging` | a group | needed | Two, with ropes between them. Each in radians a second. Every loop is critically damped. |
+| `flight.hanging.attitude` | number > 0 | needed | Turning. |
+| `flight.hanging.height` | number > 0 | needed | Up and down. |
+| `flight.hanging.steering` | number > 0 | needed | Along the ground, by leaning. |
+| `flight.max_lean_deg` | number > 0, < 80 | needed | It never asks for more. |
+| `truth` | a group |  |  |
+| `truth.steps` | whole number > 0, ≤ 50 | `4` | In each control period, while flying,. |
+| `truth.hanging_steps` | whole number > 0, ≤ 200 | `10` | While ropes are out,. |
+| `truth.contact_steps` | whole number > 0, ≤ 500 | `20` | And near the ground. |
+| `truth.throttle_steps` | whole number > 0, ≤ 20 | `1` | How often thrust follows its order. |
+| `truth.extra_thrust_n` | number | `0.0` | From each engine in use. The flight software is not told. |
+| `truth.give_up_s` | number > 0 | `180.0` |  |
+| `gates` | a group |  | What a landing asks for. |
+| `gates.sink_m_s` | number > 0 | `0.75` |  |
+| `gates.sink_off_m_s` | number > 0 | `0.1` |  |
+| `gates.drift_m_s` | number > 0 | `0.3` |  |
+| `gates.box_m` | number > 0 | `0.3` | Wide, east and north, that the stage keeps to once it slows. |
+| `gates.swing_deg` | number > 0 | `1.0` |  |
+| `gates.tilt_deg` | number > 0 | `30.0` |  |
+| `gates.left_in_bridles_n` | number > 0 | `50.0` | When they are cut. |
+| `gates.dragged_m` | number > 0 | `0.1` | The rover, from then on. |
+| `gates.flies_m` | number > 0 | `150.0` |  |
+| `reference` | a group |  | The real landing, on a clock that starts with the run. |
+| `reference.source` | text | needed |  |
+| `reference.track` | list of 4 numbers, each number, ≥ 0 | needed | Seconds, then east, north and up of the stage's centre of mass. |
+| `reference.track_rms_m` | number > 0 | needed | The most this flight may differ. |
+| `reference.used_kg` | number > 0 | needed | Propellant, from the start to the bridles cut. |
+| `reference.used_off` | number > 0 | needed | Share of it. |
+| `reference.sensed_s` | number > 0 | needed | From the first wheel down to the ground being noticed. |
+| `reference.sensed_off_s` | number > 0 | needed |  |
+| `reference.flew_m` | number > 0 | needed | The stage, from the rover to where it fell. |
+| `reference.flew_off` | number > 0 | needed | Share of it. |

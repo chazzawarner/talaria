@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react'
-import { Color, type DirectionalLight, Object3D, Vector3 } from 'three'
+import { BackSide, Color, type DirectionalLight, Object3D, ShaderMaterial, Vector3 } from 'three'
 import type { P } from '../scene'
 
 /** The same numbers every time, so what is drawn by chance never moves. */
@@ -33,3 +33,23 @@ export function Stars() {
   }, [])
   return <points frustumCulled={false}><bufferGeometry><bufferAttribute attach="attributes-position" args={[at, 3]} /></bufferGeometry><pointsMaterial color={new Color(0.32, 0.33, 0.36)} size={1.4} sizeAttenuation={false} /></points>
 }
+
+/** A clear sky, paler towards the horizon and round the sun. */
+export const clear = (low: Color, high: Color, sun: Vector3, glow = new Color(0.25, 0.225, 0.1875)) => new ShaderMaterial({
+  side: BackSide, depthWrite: false, uniforms: { low: { value: low }, high: { value: high }, sun: { value: sun }, glow: { value: glow } },
+  vertexShader: `#include <common>
+    #include <logdepthbuf_pars_vertex>
+    varying vec3 vWay; void main() { vWay = position; vec4 mvPosition = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mvPosition;
+    #include <logdepthbuf_vertex>
+    }`,
+  fragmentShader: `#include <common>
+    #include <logdepthbuf_pars_fragment>
+    uniform vec3 low, high, sun, glow; varying vec3 vWay;
+    void main() {
+    #include <logdepthbuf_fragment>
+      vec3 way = normalize(vWay); float up = max(way.z, 0.0);
+      vec3 sky = mix(low, high, 1.0 - exp(-4.0 * up)) + glow * pow(max(dot(way, sun), 0.0), 24.0);
+      gl_FragColor = vec4(sky, 1.0);
+    #include <colorspace_fragment>
+    }`,
+})

@@ -16,6 +16,7 @@ not produce.
 | 9 | **Filling a Starship in orbit.** One meets another, docks, settles and moves 100 t across | Liquid that moves in and between craft, two craft flown as one | None has flown. Euler's turbine equation, Centaur's settling times, loosely | Done |
 | 10 | **Artemis III.** Orion docks with a Starship that sways, and one of them turns the pair | A target that does not hold still, one craft steering both, loads through closed hooks | None has flown. NASA's plan and studies, the docking standard's limits, sums by hand | Done |
 | 11 | **Catching PROBA-1.** ClearSpace-1 matches a tumble, closes four arms and stops the pair | A target that tumbles freely, jointed arms, a grip without a latch | None has flown. The 3°/s it is designed for, Euler's equations, sums by hand | Done |
+| 12 | **Landing Perseverance.** Mars 2020's descent stage diverts, lowers the rover on bridles, feels it touch, lets go and flies away | Ropes that are paid out and cut, two craft flown as one and then apart, a landing sensed from thrust alone | The real landing: NAIF's reconstructed path, JPL's fuel, times and distances | Done |
 
 **Why this order.** Touchdown brings in contact, which docking reuses. Both make the simulator trusted
 before new guidance is judged in it. Rendezvous comes last because it adds least. The owner
@@ -60,3 +61,6 @@ records do not change.
 11. **Catching PROBA-1:** the servicer meets a 3°/s tumble inside every gate, touches nothing until the target is caged, holds it without a latch
     or a slip, and stops the pair; a faster tumble is lost, for the reason a sum by hand gives. **Met**, with nothing real to compare with; see
     [ClearSpace-1](clearspace-1.md).
+12. **Landing Perseverance:** the rover is put down on its wheels at the ordered speed, the stage notices from its thrust alone, cuts slack
+    bridles and falls clear; path, propellant, time to notice and distance flown are near the real ones; a watch that listens too soon
+    drops the rover. **Met**, partly by construction, with perfect navigation and no wind; see [Perseverance](perseverance.md).

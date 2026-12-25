@@ -109,6 +109,16 @@ Smaller decisions, all 2026-12-23:
 | The force on the target is taken from how its motion changes, less gravity | Contacts looked at between steps missed up to 30% of a knock |
 | Momentum is judged against all the speed between the two, not the closing speed alone | Two craft that circle each other have much more of it. The share allowed, a millionth, is unchanged |
 | A catch that jams fails a check of its own, hooks not behind the target | The run failed with every check green, and the app could not say why |
+| Ropes are ours, `cpp/ropes.h` | Basilisk has no rope or tendon. MuJoCo's own can only be a spring and damper: the damper pushes a slack rope and drags on one being paid out. We take its length, rate and direction, and give back a pull that is never below zero. Compared with a hanging weight's period and a fall caught by a spring, by hand |
+| A scene is always read at the present time | It was read as if at time zero. In orbit that took gravity from where the planet was at the start, and the load in a latch was read up to a third wrong in a test of two craft, against a sum by hand. Recorded lock loads in refuelling were off by up to 270 N in 5,000. No flight, outcome or other check changes: only readings used it |
+| Attitude of the descent stage uses `steering_torque`, as the others do, not Basilisk's `mrpFeedback` or `mrpPD` | Those have one gain for all three axes. By their documentation only: they are not in the part of Basilisk we vendor, so they were not tried |
+| Lift and torque are shared among engines by `Share`, least squares within limits | Looked at `forceTorqueThrForceMapping`, again by its documentation. It raises all thrusts until none is negative. It knows no upper limit, and no least thrust of an engine that must stay lit |
+| The sky crane is a problem of its own, with both craft in one file | The stage flies with the rover, then above it, then alone, and it is one flight. No earlier problem changes its craft so |
+| The stage flies fixed phases with a polynomial divert, not G-FOLD | That is how the real one flies. G-FOLD gives the least propellant to hold it against |
+| The box on the way down is judged by its width | It was first judged from the target, and failed. The paper gives a width of 30 cm. This was changed after a flight had failed, so it is written here |
+| `ground.stage_falls_at_m` sets the height of the ground where the stage falls | One slope through the landing site put it below the crater's real floor. A map of the ground would be better, and nothing else needs one |
+| Jezero's pictures are drawn only when a scenario has the site's own slope. Otherwise it is a sloping grid | A picture of a real place on another slope would be wrong |
+| Throttles stay in the lab's Python | Stepping them 2 or 4 times in a control period changes the propellant by 4 g and the time to notice the ground not at all |
 | The scenario meant to fail starts 10 m out | From 100 m the climb settles the tanker's liquid by itself, and it passed |
 | Diagrams are draw.io files in `docs/diagrams`, drawn by `export.sh` into light and dark SVGs (2026-12-24) | Owner's choice. Anyone can edit them, and GitHub shows the SVGs without a plugin |
 | Mathematics is LaTeX, as GitHub renders it (2026-12-24) | Owner's choice. It works in the repository and the wiki |
@@ -215,3 +225,5 @@ Smaller decisions, all 2026-12-23:
   was no conflict to see. The type checker found it. After a merge, run everything, and read what both sides had touched.
 - The Craft page took any modelled craft for Blue Ghost, the only one there was when it was written, and would have stopped on all the
   others. No test of either branch could show it. It came out by opening every kind of craft on every page.
+- A fault in reading loads in orbit was first put down as 6 parts in 100,000 and left alone, so that earlier results would not change. That was
+  the change in a few peaks. Between them it was 5%. Measure a fault where it is largest, against a sum by hand, before deciding to leave it.
