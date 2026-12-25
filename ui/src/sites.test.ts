@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { drawingOf } from './problem'
 import { events } from './events'
 import { parseRecord } from './record'
-import { atEdge, type P, sceneOf } from './scene'
+import { type P, sceneOf } from './scene'
 import { aimPoint, landingSites, place } from './sites'
 
 const text = (name: string) => readFileSync(`tests/fixtures/${readdirSync('tests/fixtures').find((f) => f.startsWith(name))}`, 'utf8')
@@ -75,13 +75,4 @@ test('a run from before corridors were recorded has none drawn', () => {
   const d = JSON.parse(text('docking-'))
   delete d.scenario.control.corridor
   expect(sceneOf(parseRecord(JSON.stringify(d)))!.corridor).toBeUndefined()
-})
-
-test('a changed site out of the picture is held at its edge, on the side it is on', () => {
-  const size = { width: 600, height: 760 }
-  expect(atEdge([300, 700], false, size)).toBeUndefined()
-  expect(atEdge([300, 2000], false, size)).toEqual({ at: [300, 736], turn: Math.PI / 2 })
-  expect(atEdge([900, 380], false, size)).toEqual({ at: [465, 380], turn: 0 })
-  expect(atEdge([300, -500], true, size)!.at).toEqual([300, 736]) // Behind the camera, up is down.
-  expect(atEdge([0, 3000], false, size)!.at[0]).toBeGreaterThanOrEqual(264) // Clear of the legend.
 })

@@ -8,7 +8,7 @@ import { Icon } from '../design/Icon'
 import { token, useTheme } from '../design/theme'
 import { precise, titled } from '../format'
 import type { RunRecord } from '../record'
-import { atEdge, type P, type Scene, sceneOf } from '../scene'
+import { type P, type Scene, sceneOf } from '../scene'
 import { signals, stateOf } from '../signals'
 import { hover, seek, useStore } from '../store'
 import { axes } from '../units'
@@ -290,7 +290,7 @@ function Labels({ record: r, scene, layer }: { record: RunRecord; scene: Scene; 
   const aim = scene.aim?.(k)
   return (
     <div className="labels" ref={layer} data-testid="viewport-time" data-time={r.time[k]}>
-      {sites?.map((s, i) => { const last = i === sites.length - 1; return <Label key={s.k} at={s.at} kind={!last ? 'target before' : i ? 'target site held' : 'target site'}>{last && i > 0 && `Site Moved ${s.moved.toFixed(0)} m`}</Label> })}
+      {sites?.map((s, i) => { const last = i === sites.length - 1; return <Label key={s.k} at={s.at} kind={last ? 'target site' : 'target before'}>{last && i > 0 && `Site Moved ${s.moved.toFixed(0)} m`}</Label> })}
       {aim && <Label at={aim} kind="aim" />}
       {!sites && scene.target && (point || !now || k < r.time.length - 1) && <Label at={scene.target} kind="target">{point && 'Target'}</Label>}
       {!path.length && scene.start && <Label at={scene.start} kind="start">Start</Label>}
@@ -329,13 +329,7 @@ export function Place({ layer, gizmo, tall = 0 }: { tall?: number; layer: RefObj
     camera.updateMatrixWorld()
     for (const el of layer.current?.children ?? []) {
       const p = new Vector3(...((el as HTMLElement).dataset.at!.split(',').map(Number) as P)).project(camera)
-      let [x, y] = [((p.x + 1) / 2) * size.width, ((1 - p.y) / 2) * size.height]
-      if (el.classList.contains('held')) {
-        const edge = atEdge([x, y], p.z > 1, size)
-        el.classList.toggle('edge', !!edge)
-        if (edge) { [x, y] = edge.at; (el as HTMLElement).style.setProperty('--turn', `${edge.turn}rad`) }
-      }
-      ;(el as HTMLElement).style.transform = `translate(${x}px, ${y}px)`
+      ;(el as HTMLElement).style.transform = `translate(${((p.x + 1) / 2) * size.width}px, ${((1 - p.y) / 2) * size.height}px)`
       if (el.classList.contains('now')) {
         // Drawn to scale the lander is a speck from far off, so a dot marks it until it can be seen.
         const away = camera.position.distanceTo(new Vector3(...((el as HTMLElement).dataset.at!.split(',').map(Number) as P)))

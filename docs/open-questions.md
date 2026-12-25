@@ -82,3 +82,8 @@
     radar and inertial unit give? Every percentage a campaign reports depends on them.
 33. Noise is independent from one reading to the next. Real sensors drift, and drop out.
 34. Only descents can have navigation errors. The other problems see the truth.
+
+**Changing the landing site**
+
+35. How should guidance choose a new site in a Mars descent? A plan that ends anywhere but the target is refused today, so it cannot. The
+    problem would have to say which sites are allowed, and the check would accept a plan ending at any of them. The app already shows a move.

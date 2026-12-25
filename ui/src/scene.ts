@@ -225,16 +225,3 @@ export function sceneOf(r: RunRecord): Scene | undefined {
     centre: lo.map((v, i) => (v + hi[i]!) / 2) as P, size: Math.max(1, tall * 1.5, ...hi.map((v, i) => v - lo[i]!)), top: hi[2]!,
   }
 }
-
-/** Room for the buttons above, for the words to the right, and for the legend in the corner. */
-const EDGE = { left: 24, right: 135, top: 60, bottom: 24, legend: [264, 190] }
-/** Where to hold a label whose place is out of the picture, and which way that place is. */
-export function atEdge([x, y]: [number, number], behind: boolean, { width: w, height: h }: { width: number; height: number }): { at: [number, number]; turn: number } | undefined {
-  if (!behind && x >= 0 && x <= w && y >= 0 && y <= h) return
-  const sign = behind ? -1 : 1 // What is behind the camera projects to the opposite side.
-  const [dx, dy] = [(x - w / 2) * sign, (y - h / 2) * sign]
-  const reach = Math.min(dx ? (dx < 0 ? w / 2 - EDGE.left : w / 2 - EDGE.right) / Math.abs(dx) : Infinity, dy ? (dy < 0 ? h / 2 - EDGE.top : h / 2 - EDGE.bottom) / Math.abs(dy) : Infinity)
-  const at: [number, number] = [w / 2 + dx * reach, h / 2 + dy * reach]
-  if (at[0] < EDGE.legend[0]! && at[1] > h - EDGE.legend[1]!) at[0] = Math.min(EDGE.legend[0]!, w - EDGE.right)
-  return { at, turn: Math.atan2(dy, dx) }
-}

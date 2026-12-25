@@ -102,7 +102,6 @@ button.event:hover { color: var(--text); }
 .label-3d.target i { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--text-dim); }
 /* Where it will land, where it was going to, and what it is heading for. */
 .label-3d.site { color: var(--text); } .label-3d.site i, .mark.site { width: 13px; height: 13px; border-radius: 50%; border: 2.5px solid var(--limit); }
-.label-3d.edge i { width: 12px; height: 12px; border: 0; border-radius: 0; background: var(--limit); clip-path: polygon(0 0, 100% 50%, 0 100%); transform: translate(-50%, -50%) rotate(var(--turn)); }
 .label-3d.before i, .mark.before { width: 11px; height: 11px; border-radius: 50%; border: 1.5px dashed var(--text-dim); }
 .label-3d.aim i, .mark.aim { width: 9px; height: 9px; border: 2px solid var(--limit); } .label-3d.aim i { transform: translate(-50%, -50%) rotate(45deg); }
 .mark { flex: none; box-sizing: border-box; margin: 0 2px; } .mark.aim { transform: rotate(45deg); }
