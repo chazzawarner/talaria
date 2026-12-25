@@ -526,6 +526,55 @@ at most and not 6,993, against 20,000 allowed.
 
 **Earlier runs** of the other 18 scenarios give the same results and telemetry, to the last bit, as the branch this one was merged with.
 
+## Our controllers against Basilisk's
+
+2026-12-25. Four modules of Basilisk's flight software, compiled unmodified from the commit we vendor, flown in place of ours. The harness was a
+throwaway one, and is not in the repository.
+
+**Attitude.** `mrpPD`, and `mrpFeedback` without its integral term, give our torque to 2 parts in 10,000 for an even body and small errors.
+On an uneven body they differ, as each has one gain for all three axes. It was set from the largest inertia, then from the smallest.
+
+| Scenario | Ours | Theirs, largest | Theirs, smallest |
+|---|---|---|---|
+| Blue Ghost, propellant (kg) | 524.09 | 524.10 | 524.09 |
+| Crew Dragon (kg) | 38.6 | 38.6 | 37.4, **2 checks fail** |
+| Refuelling (kg) | 8,123 | 8,123 | 8,141 |
+| Artemis III, Orion and Starship (kg) | 10.9, 51.5 | 11.2, 76.8 | 10.7, 45.0 |
+| ClearSpace-1 (kg) | 0.244 | 0.244 | 0.244 |
+| Perseverance, powered flight (kg) | 302.37 | 302.36 | 302.37 |
+| Starship | caught | **not at rest**, 9.2° of lean at contact | **misses the arms** |
+
+Unless marked, every check passes. Starship also rolls more slowly than it pitches by choice, which one gain cannot do.
+
+**Thrusters.** Ours finds nearly the least propellant. Theirs takes the smallest thrusts, then adds the same to all until none is negative.
+
+| Propellant (kg) | Ours | `forceTorqueThrForceMapping` and `thrFiringRemainder` | Ours with `thrFiringRemainder` |
+|---|---|---|---|
+| Crew Dragon | 38.6 | 60.5 | 39.7 |
+| Refuelling | 8,123 | 23,050 | 8,160 |
+| Artemis III, Orion and Starship | 10.9, 51.5 | 18.3, 90.8 | 11.4, 54.4 |
+| ClearSpace-1 | 0.244 | 0.403 | 0.243 |
+
+All of these pass. Blue Ghost's engines all push up, and there the mapping fails: asked for 600 N and a small turn, it gives the turn and 35 N.
+
+**A fault in the mapping.** Take two thrusters on the x axis, both pushing along z, which can turn a craft about y but not about x. Asked to turn about y it
+does nothing. Asked to turn about x it turns about y. It drops the rows of its matrix that are all zero, but not the matching parts of the request.
+
+## How often engines and flaps are stepped
+
+2026-12-25. The lab moves throttles, swivels and flaps towards what was ordered, every 10 ms, in a control period of 20 ms.
+
+| Starship, stepped every | 10 ms | 5 ms | 2 ms |
+|---|---|---|---|
+| Along the arms from the catch (m) | 0.769 | 0.758 | 0.755 |
+| Sink rate at contact (m/s) | 1.263 | 1.270 | 1.274 |
+| Peak load on the arms, in weights | 1.570 | 1.618 | 1.614 |
+| Propellant (kg) | 15,261 | 15,255 | 15,256 |
+| Engine out: angle left after the flip | 15.2° | 15.3° | 15.3° |
+
+Outcomes and failed checks are the same. The physics is stepped as often, so this bounds the two together. For Perseverance, 2 or 4 times as often changes
+the propellant by 4 g. Other craft have engines that are only on or off.
+
 ## A thousand landings
 
 2026-12-24. `talaria campaign campaigns/mars_descent.yaml --runs 1000`: the nominal descent with noisy navigation, a new plan

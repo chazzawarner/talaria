@@ -126,7 +126,7 @@ Added for this scenario:
 **Against [ADR 11](adr/0011-basilisk-boundary.md):**
 
 - Ropes are a force of ours. They keep the rules, and a second sum checks each run.
-- Throttles are stepped in Python, as in the other scenarios. That is still the open item, and this scenario does not need it moved.
+- Throttles are stepped in Python, as in the other scenarios. [Measured](test-results.md#how-often-engines-and-flaps-are-stepped), and it does not matter here.
 - The winch and the latches are ordered by the lab once a period. A winch with a motor and a brake of its own would belong in Basilisk.
 
 **Still missing:**

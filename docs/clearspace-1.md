@@ -131,7 +131,7 @@ it is 171 N or 199 N as the contact step is 2 ms or 0.5 ms. Read it as a size, n
 
 **Against [the rule on physics](adr/0011-basilisk-boundary.md): one small strain.** Basilisk and MuJoCo move everything, contact and friction too. An arm's motor is
 MuJoCo's spring and damper, and our lab moves the point where the spring rests, every 20 ms, so that it never pulls beyond its torque.
-Between those moments the limit is not held exactly. MuJoCo can limit a motor itself, and that belongs with the ADR's open item on throttles and flaps.
+Between those moments the limit is not held exactly. MuJoCo can limit a motor itself, and that belongs with what the ADR says of throttles and flaps.
 No force of ours was added.
 
 **What is still missing.**

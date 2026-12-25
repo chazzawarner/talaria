@@ -128,8 +128,8 @@
 
 **Flight software**
 
-58. Do Basilisk's attitude control (`mrpFeedback`, `mrpPD`) and thruster allocation (`forceTorqueThrForceMapping`,
-    `thrFiringRemainder`) do as well as ours? If so, use them. If not, say why in the decision log.
+58. Answered: no better, and Starship is not caught with Basilisk's. The [decision log](decision-log.md) says why ours stay. How should a craft cancel
+    a steady torque it was not told of? Ours cannot; `mrpFeedback` can.
 
 **ClearSpace-1 catching PROBA-1**
 

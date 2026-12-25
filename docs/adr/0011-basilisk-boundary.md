@@ -71,17 +71,18 @@ That would still be a Basilisk module, not an integrator of our own.
 | Ropes, `cpp/ropes.h` | Ours, by the rules. Basilisk has no rope. MuJoCo's gives the length and direction; its own pull would also push a slack rope and drag on one being paid out |
 | Latches regripped after a mass changes, `Grips` | A repair |
 | Pushes from thrusters and engines | Worked out by the lab, held for one control period, moved by Basilisk |
-| How fast throttles, swivels and flaps follow orders | **Not yet settled.** The lab steps these in Python. They are simple limits on rate, but they are states, so by this rule they belong in Basilisk. Move them when one needs to react within a control period |
+| How fast throttles, swivels and flaps follow orders | Limits on rate, stepped by the lab in Python. They are states, so by this rule they belong in Basilisk. They stay while stepping them more often changes nothing that matters, as [measured](../test-results.md#how-often-engines-and-flaps-are-stepped). Move them when one has to react within a control period |
 | `analytic` backend | Flies landings without Basilisk. An exception, kept only as a cross-check and to replay old records |
 
 | Flight software | |
 |---|---|
 | Guidance: G-FOLD, SCvx, HCW, D'Souza, Starship's flip, the approach to a port | Ours, by rule 1 |
-| Attitude control, written separately for docking, the Moon and Starship | **Rule 2 not yet met.** Compare with `mrpFeedback` and `mrpPD` |
-| Thruster allocation and pulses, `thrusters.py` and `lunar_flight.py` | **Rule 2 not yet met.** Compare with `forceTorqueThrForceMapping` and `thrFiringRemainder`. By its documentation, the second also carries over what a pulse could not deliver |
+| Attitude control, written separately for docking, the Moon and Starship | Ours. `mrpFeedback` and `mrpPD` have one gain for all three axes, and Starship is not caught with it: [measured](../test-results.md#our-controllers-against-basilisks) |
+| Thruster allocation and pulses, `thrusters.py`, `lunar_flight.py` and `crane_flight.py` | Ours. `forceTorqueThrForceMapping` burns 1.6 to 2.8 times the propellant, and gives wrong answers for engines that all point one way. `thrFiringRemainder` works, and gains nothing: [measured](../test-results.md#our-controllers-against-basilisks) |
 | Navigation | Perfect, and ours. Look at Basilisk's sensor models and filters first when it stops being perfect |
 
-The four Basilisk modules named are plain C, as some we already compile are, so they should link the same way. This has not been tried.
+The four Basilisk modules named are plain C, and were compiled unmodified. They do not link as the simulation does: each includes message code that
+Basilisk's Python build generates, so we would have to write or generate that as well.
 
 ## Why
 
