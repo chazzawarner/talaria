@@ -8,7 +8,7 @@ import { Icon } from '../design/Icon'
 import { token, useTheme } from '../design/theme'
 import { precise, titled } from '../format'
 import type { RunRecord } from '../record'
-import { type P, type Scene, sceneOf } from '../scene'
+import { atEdge, type P, type Scene, sceneOf } from '../scene'
 import { signals, stateOf } from '../signals'
 import { hover, seek, useStore } from '../store'
 import { axes } from '../units'
@@ -67,6 +67,8 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
           {scene.ground && <group rotation={[0, scene.ground.slope, 0]}><Grid size={scene.size} /><NearGround /></group>}
           {scene.orbitPlane && <group rotation={[Math.PI / 2, 0, 0]}><Grid size={scene.size * 1.4} /></group>}
           {scene.glideHalfAngleDeg !== undefined && <GlideSlope angle={scene.glideHalfAngleDeg} size={scene.size} top={scene.top} />}
+          {scene.corridor && <CorridorNow of={scene.corridor} />}
+          {flown && scene.sites && <Sites scene={scene} />}
           {flown && <Flight scene={scene} />}
           <Place layer={layer} gizmo={gizmo} tall={scene.craft[0]!.tall} />
           <Picker pick={pick} scene={scene} />
@@ -85,6 +87,11 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
           {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
         </>}
         {scene.glideHalfAngleDeg !== undefined && <li><MeshIcon color="limit" />Glide Slope</li>}
+        {scene.corridor && <li title="The chaser closes in only while the middle of its ring is inside"><MeshIcon color="limit" />Approach Corridor</li>}
+        {flown && scene.aim && <li title="The place in space this phase of the flight is heading for"><i className="mark aim" />Aim Point</li>}
+        {flown && scene.sites && <li><i className="mark site" />Landing Site</li>}
+        {flown && scene.sites && scene.sites.length > 1 && <li title="Where it was going to land before guidance moved it"><i className="mark before" />Earlier Landing Site</li>}
+        {flown && scene.landing && <li title="It must come to rest inside this"><svg className="swatch" viewBox="0 0 16 12" aria-hidden><ellipse className="outline" cx="8" cy="6" rx="7" ry="4.5" /></svg>Landing Circle, {precise(scene.landing.radius)} m</li>}
         {site && <li title="NASA's Lunar Reconnaissance Orbiter Camera images and heights of the real place. Stones and pits under a metre are too small for them and are invented, and so is the dust. Images: NASA/GSFC/Arizona State University"><MeshIcon color="text-dim" />Mare Crisium <Tag>Fine Detail Invented</Tag></li>}
         {scene.orbitPlane && <li><MeshIcon color="text-faint" />Orbit Plane</li>}
       </ul>
@@ -104,6 +111,7 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
     </div>
   )
 }
+const CorridorNow = ({ of }: { of: NonNullable<Scene['corridor']> }) => <Corridor of={of} k={useStore((s) => s.k)} />
 type Hit = { k: number; craft?: string }
 type Pick = (x: number, y: number) => Hit | undefined
 
@@ -233,6 +241,39 @@ export function GlideSlope({ angle, size, top, lit }: { angle: number; size: num
   </>
 }
 
+/** The cone a craft must be inside to come closer, on the port it opens from. It opens along -x. */
+export function Corridor({ of: c, k, lit }: { of: NonNullable<Scene['corridor']>; k: number; lit?: boolean }) {
+  const { rings, sides } = useMemo(() => {
+    const on = (x: number, i: number, n: number): P => { const [w, a] = [c.radius + c.slope * x, (2 * Math.PI * i) / n]; return [c.from[0] - x, c.from[1] + w * Math.cos(a), c.from[2] + w * Math.sin(a)] }
+    return { rings: [0, 0.25, 0.5, 0.75, 1].map((f) => Array.from({ length: 49 }, (_, i) => on(f * c.long, i, 48))), sides: Array.from({ length: 12 }, (_, i) => [on(0, i, 12), on(c.long, i, 12)]).flat() }
+  }, [c])
+  const at = c.on.path[k]
+  if (!at) return null
+  const color = token(lit ? 'focus' : 'limit')
+  return <group position={at} quaternion={c.on.turn(k)}>
+    {rings.map((points, i) => <Line key={i} points={points} color={color} lineWidth={lit ? 2.4 : 1.4} transparent opacity={lit ? 1 : 0.75} />)}
+    <Line points={sides} segments color={color} lineWidth={lit ? 1.6 : 1} transparent opacity={lit ? 0.8 : 0.4} />
+  </group>
+}
+
+/** Where it is to land now, how near it must come, and the way the site has moved. */
+function Sites({ scene }: { scene: Scene }) {
+  const k = useStore((s) => s.k)
+  const canvas = useThree((s) => s.gl.domElement)
+  const sites = scene.sites!.filter((s) => s.k <= k)
+  const { at } = sites.at(-1)!
+  const { landing } = scene
+  const circle = useMemo(() => landing && Array.from({ length: 65 }, (_, i): P => {
+    const [x, y] = [landing.radius * Math.cos((i * Math.PI) / 32), landing.radius * Math.sin((i * Math.PI) / 32)]
+    return [at[0] + x, at[1] + y, at[2] + (at[0] + x) * landing.rises[0] + (at[1] + y) * landing.rises[1] + 0.03]
+  }), [landing, at])
+  const color = token('limit', canvas)
+  return <>
+    {circle && <Line points={circle} color={color} lineWidth={2} transparent depthTest={false} renderOrder={4} />}
+    {sites.slice(1).map((s, i) => <Line key={s.k} points={[sites[i]!.at, s.at]} color={color} lineWidth={2} dashed dashSize={s.moved / 16} gapSize={s.moved / 24} transparent depthTest={false} renderOrder={4} />)}
+  </>
+}
+
 /** Labels are ordinary page elements above the canvas. Each carries its position in the scene. */
 export const Label = ({ at, kind, children }: { at: P; kind: string; children?: ReactNode }) => (
   <span className={`label-3d ${kind}`} data-at={at.join()}><i>{kind === 'end' && <Icon name="cross" />}</i>{children}</span>
@@ -245,9 +286,13 @@ function Labels({ record: r, scene, layer }: { record: RunRecord; scene: Scene; 
   const over = useStore((s) => s.hover)
   const ghost = over === undefined || over === k ? undefined : path[over]
   const point = shape.kind === 'point'
+  const sites = scene.sites?.filter((s) => s.k <= k)
+  const aim = scene.aim?.(k)
   return (
     <div className="labels" ref={layer} data-testid="viewport-time" data-time={r.time[k]}>
-      {scene.target && (point || !now || k < r.time.length - 1) && <Label at={scene.target} kind="target">{point && 'Target'}</Label>}
+      {sites?.map((s, i) => { const last = i === sites.length - 1; return <Label key={s.k} at={s.at} kind={!last ? 'target before' : i ? 'target site held' : 'target site'}>{last && i > 0 && `Site Moved ${s.moved.toFixed(0)} m`}</Label> })}
+      {aim && <Label at={aim} kind="aim" />}
+      {!sites && scene.target && (point || !now || k < r.time.length - 1) && <Label at={scene.target} kind="target">{point && 'Target'}</Label>}
       {!path.length && scene.start && <Label at={scene.start} kind="start">Start</Label>}
       {!r.verdict.passed && path.length > 0 && <Label at={path.at(-1)!} kind="end" />}
       {ghost && <Label at={ghost} kind="ghost" />}
@@ -284,7 +329,13 @@ export function Place({ layer, gizmo, tall = 0 }: { tall?: number; layer: RefObj
     camera.updateMatrixWorld()
     for (const el of layer.current?.children ?? []) {
       const p = new Vector3(...((el as HTMLElement).dataset.at!.split(',').map(Number) as P)).project(camera)
-      ;(el as HTMLElement).style.transform = `translate(${((p.x + 1) / 2) * size.width}px, ${((1 - p.y) / 2) * size.height}px)`
+      let [x, y] = [((p.x + 1) / 2) * size.width, ((1 - p.y) / 2) * size.height]
+      if (el.classList.contains('held')) {
+        const edge = atEdge([x, y], p.z > 1, size)
+        el.classList.toggle('edge', !!edge)
+        if (edge) { [x, y] = edge.at; (el as HTMLElement).style.setProperty('--turn', `${edge.turn}rad`) }
+      }
+      ;(el as HTMLElement).style.transform = `translate(${x}px, ${y}px)`
       if (el.classList.contains('now')) {
         // Drawn to scale the lander is a speck from far off, so a dot marks it until it can be seen.
         const away = camera.position.distanceTo(new Vector3(...((el as HTMLElement).dataset.at!.split(',').map(Number) as P)))

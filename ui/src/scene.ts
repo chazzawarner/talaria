@@ -3,6 +3,7 @@
 import { Quaternion, Vector3 } from 'three'
 import type { RunRecord } from './record'
 import { engine, pointing, vectors } from './signals'
+import { aimPoint, landingSites, type Site } from './sites'
 
 export type P = [number, number, number]
 /** Exhaust or a burn: which way it leaves, and how long to draw it, from 0 to 1. */
@@ -57,6 +58,14 @@ export type Scene = {
   pushLabel?: string
   pushNote?: string
   glideHalfAngleDeg?: number
+  /** Where it was meant to land, and each change of that. It is marked in place of the target. */
+  sites?: Site[]
+  /** How far from there it may come down, and how the ground lies: metres up for each metre east and north. */
+  landing?: { radius: number; rises: [number, number] }
+  /** The place in space it is heading for. */
+  aim?: (k: number) => P | undefined
+  /** A cone from a craft's port that another must be inside to come closer. */
+  corridor?: { on: Craft; from: P; radius: number; slope: number; long: number }
 }
 
 /** Where the stand-in lander's nozzle swivels and where it ends, as shares of its height. */
@@ -94,6 +103,9 @@ const plansOf = (r: RunRecord, from: (p?: number[]) => P | undefined): Pick<Scen
   return { plan: [], plans: { paths: r.plans.map((p) => p.path.map((q) => from(q)!)), at: (k) => starts.findLastIndex((s) => s <= started[k]! + 1e-9) } }
 }
 
+/** Only when there was a change: otherwise the target says it. */
+const moving = (r: RunRecord) => { const s = landingSites(r); return s.length > 1 ? s : undefined }
+
 type Parts = Pick<Scene, 'craft'> & Partial<Scene>
 const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) => P | undefined) => Parts | undefined> = {
   landing(r, path, from) {
@@ -107,7 +119,7 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
         // Ground contact ends this kind of run, so only the last row can be touching.
         touching: (k) => k === path.length - 1 && path[k]![2] < 0.05,
       }],
-      ...plansOf(r, from), start: from(r.scenario.initial?.position_m), target: [0, 0, 0], ground: { slope: 0 },
+      ...plansOf(r, from), sites: moving(r), start: from(r.scenario.initial?.position_m), target: [0, 0, 0], ground: { slope: 0 },
       glideHalfAngleDeg: r.scenario.constraints?.glide_slope_half_angle_deg ?? undefined, ...EXHAUST,
     }
   },
@@ -151,6 +163,7 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
         label: 'Blue Ghost', path, turn: facing(r, 'quaternion'), touching: touches(r),
         ...(modelled ? { shape: { kind: 'model', model: 'blue_ghost', soles, stroke: rows('stroke_m', []), padTilt: rows('pad_tilt_deg', []), rcs: rows('rcs_share', []), main: rows('main_share', 0) }, spine: [[0, 0, -soles], [0, 0, high - soles]] as [P, P], tall: high } : UNSIZED),
       }],
+      sites: landingSites(r), aim: (k) => aimPoint(r, k), landing: { radius: r.scenario.gates.miss_m, rises: [r.scenario.ground.rises_east, r.scenario.ground.rises_north] },
       target: [0, 0, 0], site: there ? { name: 'blue_ghost_m1', radius: place.radius_m, altitude: rows('altitude_m', 0), firing: (k) => Math.max(0, ...rows<number[]>('rcs_share', [])[k]!) } : undefined,
       ...(modelled ? { pushLabel: 'Exhaust', pushNote: 'Drawn from each engine for the share of time it fired since the row before. Its look is invented: in a vacuum it can hardly be seen' } : {}),
     }
@@ -166,13 +179,17 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
       const half = visual.body_length_m / 2
       return { shape: { kind: 'port', radius: visual.body_radius_m, half, port, ring }, spine: [[-half, 0, 0], [half, 0, 0]], tall: half * 2 }
     }
-    return {
-      craft: [
+    const craft: Craft[] = [
         { key: 'chaser', label: 'Chaser', path: paths[0], turn: facing(r, 'chaser_quaternion'),
           push: (k) => { const f = force?.[k]; return f && opposite(f, Math.hypot(...f) * (chaser.max_force_n / Math.max(...f.map(Math.abs)))) },
           ...look(chaser.visual, chaser.port_m, { radius: ring.ring_radius_m, reach: stroke.map((s) => chaser.port_m + ring.travel_m - s), latched: (r.telemetry.latched as boolean[]) ?? [] }) },
         { key: 'target', label: 'Target', path: paths[1], turn: facing(r, 'target_quaternion'), ...look(target.visual, -target.port_m) },
-      ],
+    ]
+    const { corridor, aim_error_m: off = [0, 0] } = r.scenario.control
+    return {
+      craft,
+      // Where the chaser takes the port to be, which is what it steers by.
+      ...(corridor && { corridor: { on: craft[1]!, from: [-target.port_m, ...off] as P, radius: corridor.radius_m, slope: corridor.slope, long: r.scenario.initial.range_m * 1.1 } }),
       pushLabel: 'Exhaust', pushNote: "Leaves opposite to the thrusters' recorded force. Its length is their share of the most they can do",
     }
   },
@@ -207,4 +224,17 @@ export function sceneOf(r: RunRecord): Scene | undefined {
     pushLabel: parts.craft[0]!.shape.kind === 'point' && !parts.burns ? undefined : parts.pushLabel,
     centre: lo.map((v, i) => (v + hi[i]!) / 2) as P, size: Math.max(1, tall * 1.5, ...hi.map((v, i) => v - lo[i]!)), top: hi[2]!,
   }
+}
+
+/** Room for the buttons above, for the words to the right, and for the legend in the corner. */
+const EDGE = { left: 24, right: 135, top: 60, bottom: 24, legend: [264, 190] }
+/** Where to hold a label whose place is out of the picture, and which way that place is. */
+export function atEdge([x, y]: [number, number], behind: boolean, { width: w, height: h }: { width: number; height: number }): { at: [number, number]; turn: number } | undefined {
+  if (!behind && x >= 0 && x <= w && y >= 0 && y <= h) return
+  const sign = behind ? -1 : 1 // What is behind the camera projects to the opposite side.
+  const [dx, dy] = [(x - w / 2) * sign, (y - h / 2) * sign]
+  const reach = Math.min(dx ? (dx < 0 ? w / 2 - EDGE.left : w / 2 - EDGE.right) / Math.abs(dx) : Infinity, dy ? (dy < 0 ? h / 2 - EDGE.top : h / 2 - EDGE.bottom) / Math.abs(dy) : Infinity)
+  const at: [number, number] = [w / 2 + dx * reach, h / 2 + dy * reach]
+  if (at[0] < EDGE.legend[0]! && at[1] > h - EDGE.legend[1]!) at[0] = Math.min(EDGE.legend[0]!, w - EDGE.right)
+  return { at, turn: Math.atan2(dy, dx) }
 }

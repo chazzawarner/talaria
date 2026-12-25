@@ -17,7 +17,15 @@ SECTIONS = {
     "Build On It": ["make-your-own", "interfaces", "scenario-fields"],
     "Evidence": ["test-results", "verification", "math/pdg"],
 }
-LEFT_OUT = {"handoff", "adr", "plan.md", "decision-log.md", "open-questions.md", "design-review.md"}
+LEFT_OUT = {
+    "handoff",
+    "adr",
+    "plan.md",
+    "decision-log.md",
+    "open-questions.md",
+    "design-review.md",
+    "keep-out-zones.md",
+}
 
 
 def title(path: Path) -> str:

@@ -7,7 +7,7 @@ import { type Drawing, STANDS_FOR } from '../problem'
 import type { P } from '../scene'
 import { Craft } from './Craft'
 import { Arrow } from './Lander'
-import { GlideSlope, Grid, Label, MeshIcon, NoWebGL, Place } from './Trajectory'
+import { Corridor, GlideSlope, Grid, Label, MeshIcon, NoWebGL, Place } from './Trajectory'
 
 type Thing = keyof typeof STANDS_FOR
 
@@ -85,6 +85,7 @@ export function ProblemScene({ of: d, lit: paths }: { of: Drawing; lit: string[]
           {d.glideHalfAngleDeg !== undefined && <GlideSlope angle={d.glideHalfAngleDeg} size={d.size} top={d.start[2]} lit={lit('glide')} />}
           {d.tiltDeg !== undefined && <Cone at={d.start} angle={d.tiltDeg} long={d.size * 0.16} lit={lit('tilt')} />}
           {d.capture && <Tube {...d.capture} lit={lit('capture')} />}
+          {d.corridor && <Corridor of={d.corridor} k={0} lit={lit('corridor')} />}
           {d.velocity && arrow(d.start, d.velocity, 'velocity')}
           {d.arrival && d.target && arrow(d.target, d.arrival, 'arrival')}
           {d.craft.map((c) => <Craft key={c.label} craft={{ ...c, push: undefined }} k={0} />)}
@@ -95,6 +96,7 @@ export function ProblemScene({ of: d, lit: paths }: { of: Drawing; lit: string[]
         {moves && <li title="Which way, not how fast">{key(d.velocity ? 'velocity' : 'arrival')}Velocity</li>}
         {d.glideHalfAngleDeg !== undefined && <li>{mesh('glide')}Glide Slope</li>}
         {d.tiltDeg !== undefined && <li>{mesh('tilt')}Most Tilt</li>}
+        {d.corridor && <li>{mesh('corridor')}Approach Corridor</li>}
         {d.capture && <li>{mesh('capture')}Most Sideways Offset</li>}
         {d.orbitPlane && <li><MeshIcon color="text-faint" />Orbit Plane</li>}
       </ul>

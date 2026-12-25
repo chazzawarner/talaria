@@ -228,6 +228,50 @@ test('the plan moves when guidance changes it', async ({ page }) => {
   await shot(page, 'plan-seventh')
 })
 
+test('a change of landing site is marked, and the legend stays the same', async ({ page }) => {
+  await start(page)
+  await open(page, '^blue_ghost_m1 ')
+  const legend = page.locator('.trajectory .legend').first()
+  const said = await legend.locator('li').allTextContents()
+  expect(said).toEqual(expect.arrayContaining(['Aim Point', 'Landing Site', 'Earlier Landing Site', 'Landing Circle, 3 m']))
+  const [now, before] = [page.locator('.label-3d.site'), page.locator('.label-3d.before')]
+  await expect(now).toHaveCount(1)
+  await expect(now).toHaveText('')
+  await expect(before).toHaveCount(0)
+  const moves = page.locator('[data-event="New Landing Site"]')
+  await expect(moves).toHaveCount(2)
+  for (const [i, text] of ['Site Moved 90 m', 'Site Moved 28 m'].entries()) {
+    await moves.nth(i).dispatchEvent('click') // These two are 20 s apart on a line of 12 minutes.
+    await expect(now).toHaveText(text)
+    await expect(before).toHaveCount(i + 1)
+    expect(await legend.locator('li').allTextContents()).toEqual(said)
+    await page.waitForTimeout(1500) // The Moon is megabytes.
+    await expect(now).toHaveClass(/edge/) // The camera is with the lander, and the site far below it.
+    await expect(now).toBeInViewport()
+    await shot(page, `site-${i + 1}`)
+    await page.getByRole('button', { name: 'Reset' }).click()
+    await expect(now).not.toHaveClass(/edge/)
+    await shot(page, `site-${i + 1}-far`)
+    await page.getByRole('button', { name: 'Follow' }).click()
+  }
+  await page.locator('[data-event="First Contact"]').dispatchEvent('click')
+  await page.waitForTimeout(500)
+  await shot(page, 'site-landed')
+})
+
+test('the docking corridor is drawn in the flight and in the problem', async ({ page }) => {
+  await start(page)
+  await open(page, '^docking ')
+  await expect(page.locator('.trajectory .legend').first()).toContainText('Approach Corridor')
+  await page.waitForTimeout(400)
+  await shot(page, 'corridor')
+  await tab(page, 'problem')
+  await page.getByRole('button', { name: /Closes In While In The Corridor/ }).click()
+  await expect(page.locator('.given tr.on')).toHaveCount(2)
+  await page.waitForTimeout(400)
+  await shot(page, 'corridor-problem')
+})
+
 test('ellipses are drawn where the numbers say', async ({ page }) => {
   await start(page)
   await campaign(page)

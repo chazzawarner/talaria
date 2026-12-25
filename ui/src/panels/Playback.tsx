@@ -61,7 +61,7 @@ function Events({ record, x, right }: { record: RunRecord; x: (t: number) => num
     const about = `${e.label}, ${e.time.toFixed(2)} s. ${e.detail}`
     const props = { className: `event ${before ? 'before' : ''}`, style: { left: at }, title: about, 'data-event': e.label }
     const inside = <><i />{fits && <span>{e.label}</span>}</>
-    return e.row === undefined ? <span key={e.label} {...props}>{inside}</span>
-      : <button type="button" key={e.label} aria-label={`Go to ${about}`} onPointerDown={(p) => p.stopPropagation()} onClick={() => seek(e.row!)} {...props}>{inside}</button>
+    return e.row === undefined ? <span key={`${e.label} ${e.time}`} {...props}>{inside}</span>
+      : <button type="button" key={`${e.label} ${e.time}`} aria-label={`Go to ${about}`} onPointerDown={(p) => p.stopPropagation()} onClick={() => seek(e.row!)} {...props}>{inside}</button>
   })
 }

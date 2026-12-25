@@ -2,7 +2,7 @@
  *  flown is in it, only the state the run began from. */
 import { Vector3 } from 'three'
 import type { RunRecord } from './record'
-import { type Craft, type P, sceneOf } from './scene'
+import { type Craft, type P, type Scene, sceneOf } from './scene'
 
 export type Drawing = {
   start: P
@@ -18,6 +18,7 @@ export type Drawing = {
   slope?: number
   /** How far off the docking axis the ports may meet. */
   capture?: { from: P; to: P; radius: number }
+  corridor?: Scene['corridor']
   /** A round world with its surface at the origin. */
   world?: number
   orbitPlane: boolean
@@ -28,7 +29,7 @@ export type Drawing = {
 /** Which settings each thing drawn stands for, so that choosing a line of the problem marks it. */
 export const STANDS_FOR = {
   start: /initial\.(position|altitude|downrange|range|lateral|clearance)/, velocity: /initial\.(velocity|speed)/, target: /(target|final)\.position/, arrival: /(target|final)\.velocity/,
-  glide: /glide_slope/, tilt: /\.(limits|constraints)\.max_tilt/, slope: /ground\.slope/, capture: /capture_limits\.lateral_m$/,
+  glide: /glide_slope/, tilt: /\.(limits|constraints)\.max_tilt/, slope: /ground\.slope/, capture: /capture_limits\.lateral_m$/, corridor: /corridor\.(radius|slope)/,
 }
 
 export function drawingOf(r: RunRecord): Drawing | undefined {
@@ -56,6 +57,7 @@ export function drawingOf(r: RunRecord): Drawing | undefined {
     tiltDeg: s.limits?.max_tilt_deg ?? s.constraints?.max_tilt_deg ?? undefined,
     slope: scene.ground?.slope,
     capture: ports ? { from, to: [from[0] - s.initial.range_m, 0, 0], radius: s.capture_limits.lateral_m } : undefined,
+    corridor: scene.corridor,
     world: s.place?.radius_m,
     centre: lo.map((v, i) => (v + hi[i]!) / 2) as P,
     size: Math.max(1, ...craft.map((c) => c.tall * 1.5), ...hi.map((v, i) => v - lo[i]!)),

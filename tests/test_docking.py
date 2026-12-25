@@ -224,6 +224,19 @@ def test_closes_in_only_when_lined_up():
     assert forward["pointing away"] == pytest.approx(0, abs=1e-9)
 
 
+def test_the_corridor_is_the_scenarios_to_set():
+    """On its edge: just inside it closes in, just outside it waits."""
+    d = head_on()
+    d["control"]["corridor"] = dict(radius_m=0.2, slope=0.5)
+    s = dk.Scenario.model_validate(d)
+    port = -s.target.port_m
+    away = 4.0
+    x = port - away - s.chaser.port_m - s.mechanism.travel_m
+    for off, closes in ((2.19, True), (2.21, False)):
+        force, _ = dk.Approach(s).command(state(position=(x, 0, off)), state())
+        assert (force[0] > 0.05) == closes
+
+
 def test_a_ring_that_drives_itself_is_caught(monkeypatch):
     honest = dk._model
     monkeypatch.setattr(

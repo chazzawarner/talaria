@@ -51,4 +51,6 @@ the largest run opens within 1 s. It has replaced the Bevy viewer.
 
 ## Later
 
+[Keep-out zones](keep-out-zones.md) in rendezvous: proposed, not started.
+
 Noise and feedback for landing with attitude and rendezvous, the app on a real Linux desktop, booster recovery, hardware in the loop.

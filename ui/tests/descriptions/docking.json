@@ -41,6 +41,23 @@
    ]
   },
   {
+   "role": "control",
+   "name": "Closes in while in the corridor",
+   "latex": "\\lVert r_{yz} \\rVert < b + \\kappa\\, d",
+   "uses": [
+    "b",
+    "\\kappa"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "And while pointing at it",
+   "latex": "\\lVert \\alpha \\rVert < \\alpha_c",
+   "uses": [
+    "\\alpha_c"
+   ]
+  },
+  {
    "role": "start",
    "name": "Distance",
    "latex": "x(0) = d_0",
@@ -177,6 +194,27 @@
    "meaning": "Closing speed aimed for",
    "path": "scenario.control.contact_speed_m_s",
    "value": 0.075,
+   "source": null
+  },
+  {
+   "latex": "b",
+   "meaning": "Corridor radius at the port",
+   "path": "scenario.control.corridor.radius_m",
+   "value": 0.05,
+   "source": null
+  },
+  {
+   "latex": "\\kappa",
+   "meaning": "Corridor slope",
+   "path": "scenario.control.corridor.slope",
+   "value": 0.1,
+   "source": null
+  },
+  {
+   "latex": "\\alpha_c",
+   "meaning": "Most lean to close in",
+   "path": "scenario.control.corridor.lean_deg",
+   "value": 3.0,
    "source": null
   },
   {

@@ -101,6 +101,15 @@ class Start(_Model):
     target_rate_deg_s: Vec3 = (0.0, 0.0, 0.0)
 
 
+class Corridor(_Model):
+    """A cone that opens from the target's port, about its docking axis. The chaser closes in only
+    while the middle of its ring is inside, and holds its distance otherwise."""
+
+    radius_m: Positive = 0.05  # at the port
+    slope: NonNegative = 0.1  # metres wider for each metre away
+    lean_deg: Positive = 3.0  # most it may be turned from the target and still close in
+
+
 class Flight(_Model):
     period_ms: Annotated[int, Field(gt=0)] = 100  # time between commands
     contact_speed_m_s: Positive  # to touch at
@@ -109,6 +118,7 @@ class Flight(_Model):
     # What a real sensor would get wrong: where the port is, and which way it faces.
     aim_error_m: tuple[Finite, Finite] = (0.0, 0.0)
     aim_error_deg: Vec3 = (0.0, 0.0, 0.0)
+    corridor: Corridor = Corridor()
 
 
 class Truth(_Model):
@@ -244,7 +254,6 @@ def capture_checks(at: Relative, limits: Limits) -> list[Check]:
 class Approach:
     """Flies down the docking axis, slowing to the contact speed, and only while lined up."""
 
-    CORRIDOR_M, CORRIDOR_SLOPE, CORRIDOR_DEG = 0.05, 0.1, 3.0
     SLOWS_FROM_M = 1.0
 
     def __init__(self, s: Scenario):
@@ -255,7 +264,8 @@ class Approach:
 
     def command(self, own: RigidNavigation, target: RigidNavigation) -> tuple[Vector, Vector]:
         """Force and torque in the chaser's axes."""
-        config, turn, turn_t = self._config, _attitude(own), _attitude(target)
+        config, corridor = self._config, self._config.corridor
+        turn, turn_t = _attitude(own), _attitude(target)
         axis = turn_t.apply([1.0, 0.0, 0.0])
         port = target.position_m + turn_t.apply(self._port)
         gap = port - own.position_m - turn.apply(self._face)
@@ -264,8 +274,8 @@ class Approach:
         lean = (turn.inv() * turn_t * self._aim).as_rotvec()
 
         lined_up = (
-            float(np.linalg.norm(lateral)) < self.CORRIDOR_M + self.CORRIDOR_SLOPE * away
-            and np.degrees(np.linalg.norm(lean)) < self.CORRIDOR_DEG
+            float(np.linalg.norm(lateral)) < corridor.radius_m + corridor.slope * away
+            and np.degrees(np.linalg.norm(lean)) < corridor.lean_deg
         )
         w = config.bandwidth_rad_s
         closing = config.contact_speed_m_s + w / 2 * max(away - self.SLOWS_FROM_M, 0.0)
@@ -586,6 +596,18 @@ ABOUT = About(
             ("k", "c", r"s_{\text{max}}"),
         ),
         Equation("control", "Closing speed", r"v_x \to v_c", ("v_c",)),
+        Equation(
+            "control",
+            "Closes in while in the corridor",
+            r"\lVert r_{yz} \rVert < b + \kappa\, d",
+            ("b", r"\kappa"),
+        ),
+        Equation(
+            "control",
+            "And while pointing at it",
+            r"\lVert \alpha \rVert < \alpha_c",
+            (r"\alpha_c",),
+        ),
         Equation("start", "Distance", "x(0) = d_0", ("d_0",)),
         Equation("start", "Sideways offset", r"r_{yz}(0) = r_{yz,0}", (r"r_{yz,0}",)),
         Equation("start", "Chaser attitude", r"\alpha(0) = \alpha_0", (r"\alpha_0",)),
@@ -641,6 +663,9 @@ ABOUT = About(
         Symbol("c", "Ring damping", "scenario.mechanism.damping_n_s_m"),
         Symbol(r"s_{\text{max}}", "Ring travel", "scenario.mechanism.travel_m"),
         Symbol("v_c", "Closing speed aimed for", "scenario.control.contact_speed_m_s"),
+        Symbol("b", "Corridor radius at the port", "scenario.control.corridor.radius_m"),
+        Symbol(r"\kappa", "Corridor slope", "scenario.control.corridor.slope"),
+        Symbol(r"\alpha_c", "Most lean to close in", "scenario.control.corridor.lean_deg"),
         Symbol("d_0", "Starting distance", "scenario.initial.range_m"),
         Symbol(r"r_{yz,0}", "Starting sideways offset", "scenario.initial.lateral_m"),
         Symbol(r"\alpha_0", "Starting chaser tilt", "scenario.initial.chaser_tilt_deg"),

@@ -90,6 +90,8 @@ Smaller decisions, all 2026-12-23:
 | The Craft page is a tree of parts tied to the model, moved by the flight or by hand | Owner's choice. Sliders stop at the scenario's limits, and only what is recorded is marked. Where a number came from is in its hover and in `describe` |
 | The app shows names and numbers, not sentences | Owner's choice. Goals and evidence are printed by `describe` |
 | Legends do not change during a flight | Owner's choice. A legend that changes has to be read again |
+| The docking corridor is the scenario's to set | It was fixed in the code, so nobody could see or change it. The old values are the defaults, and the flight is the same bit for bit |
+| A change of landing site is marked on the timeline and in the picture, with the distance | Owner's choice. The app compares the sites recorded; guidance need not announce it. Only Moon landings can change it: a Mars plan that ends anywhere but the target is refused |
 | The app draws equations as MathML | WebKit and Chromium lay it out themselves, so no fonts are shipped |
 | The list of input fields is written from the code, and a test compares them | A hand-written one would be wrong within a week |
 | No node-graph editor yet | A scenario is a flat file with about 20 values. Worth it when people must choose how parts connect: see [open question 31](open-questions.md) |

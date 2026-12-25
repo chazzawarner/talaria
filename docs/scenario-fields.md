@@ -175,6 +175,10 @@ Written by `docs/fields.py` from the code that checks these files. [Interfaces](
 | `control.bandwidth_rad_s` | number > 0 | `0.3` |  |
 | `control.aim_error_m` | 2 numbers | `[0.0, 0.0]` | What a real sensor would get wrong: where the port is, and which way it faces. |
 | `control.aim_error_deg` | 3 numbers | `[0.0, 0.0, 0.0]` |  |
+| `control.corridor` | a group |  | A cone that opens from the target's port, about its docking axis. The chaser closes in only while the middle of its ring is inside, and holds its distance otherwise. |
+| `control.corridor.radius_m` | number > 0 | `0.05` | At the port. |
+| `control.corridor.slope` | number ≥ 0 | `0.1` | Metres wider for each metre away. |
+| `control.corridor.lean_deg` | number > 0 | `3.0` | Most it may be turned from the target and still close in. |
 | `truth` | a group |  |  |
 | `truth.step_us` | whole number > 0, ≤ 10000 | `5000` | Of the simulation. |
 | `truth.settle_s` | number > 0 | `60.0` | Flown on after first contact. |

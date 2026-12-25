@@ -11,6 +11,7 @@ import nearImage from '../assets/blue_ghost_m1/near.webp'
 import wideHeights from '../assets/blue_ghost_m1/wide.i16?url'
 import wideImage from '../assets/blue_ghost_m1/wide.webp'
 import type { P } from '../scene'
+import { place } from '../sites'
 
 /** Each patch: west, east, south and north edges in metres along the surface, posts each way, and the unit
  *  heights are stored in. `assets/sites/blue_ghost_m1/terrain.py` makes them. */
@@ -22,13 +23,6 @@ const PATCHES = [
 ]
 const HEIGHTS = [closeHeights, nearHeights, midHeights, wideHeights]
 const IMAGES = [closeImage, nearImage, midImage, wideImage]
-
-/** From distances along the curved surface, and height, to the site's own flat axes. */
-function place(east: number, north: number, height: number, radius: number): P {
-  const [lon, lat, r] = [east / radius, north / radius, radius + height]
-  // The last is r cos(lat) cos(lon) - radius, without losing the small difference of two large numbers.
-  return [r * Math.cos(lat) * Math.sin(lon), r * Math.sin(lat), height - r * (2 * Math.sin(lat / 2) ** 2 + 2 * Math.cos(lat) * Math.sin(lon / 2) ** 2)]
-}
 
 function surface({ edges: [w, e, s, n], posts: [across, down], unit }: Patch, heights: Int16Array, radius: number, hole?: Patch, wideEdges = false) {
   const [dx, dy] = [(e - w) / (across - 1), (n - s) / (down - 1)]
