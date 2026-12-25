@@ -1,0 +1,79 @@
+schema: talaria.sky_crane/1
+name: perseverance_let_go_too_soon
+description: >-
+  The same landing, but the watch for the ground starts as the rover is let go, and averages over
+  0.5 s in place of 1.5 s. Meant to fail: letting go looks the same to it as touching down.
+  docs/perseverance.md says why.
+frame: mars_local_enu # origin on the ground at the landing site
+gravity_m_s2: 3.715
+stage:
+  visual: sky_crane
+  dry_mass_kg: 688.2
+  propellant_kg: 383.3 # 397.27 loaded, less 13.95 used before
+  inertia_kg_m2: [620, 500, 1000]
+  height_m: 1.9
+  engines:
+    least_n: 330
+    most_n: 3200
+    idle_n: 30
+    slew_n_s: 17000
+    impulse: [[30, 150], [150, 190], [300, 205], [700, 216], [1200, 220.5], [1500, 222.3], [2150, 224.5], [2950, 226.5], [3250, 227.3]]
+    layout: # front, rear; the outer of each pair is canted 22.5 degrees, the inner 5
+      - {position_m: [1.06, 1.4, -0.6], exhaust: [0, 0.3827, -0.9239], lowers: true}
+      - {position_m: [0.82, 1.4, -0.6], exhaust: [0, 0.0872, -0.9962], lowers: false}
+      - {position_m: [1.06, -1.4, -0.6], exhaust: [0, -0.3827, -0.9239], lowers: true}
+      - {position_m: [0.82, -1.4, -0.6], exhaust: [0, -0.0872, -0.9962], lowers: false}
+      - {position_m: [-1.06, 1.4, -0.6], exhaust: [0, 0.3827, -0.9239], lowers: true}
+      - {position_m: [-0.82, 1.4, -0.6], exhaust: [0, 0.0872, -0.9962], lowers: false}
+      - {position_m: [-1.06, -1.4, -0.6], exhaust: [0, -0.3827, -0.9239], lowers: true}
+      - {position_m: [-0.82, -1.4, -0.6], exhaust: [0, -0.0872, -0.9962], lowers: false}
+rover:
+  visual: perseverance
+  mass_kg: 1025
+  body_inertia_kg_m2: [200, 440, 550]
+  body_height_m: 0.85
+  body_size_m: [2.0, 1.3, 0.5]
+  eyes_m: [[0.6, 0, 1.1], [-0.3, 0.52, 1.1], [-0.3, -0.52, 1.1]]
+  legs:
+    pivot_m: [0.1, 0.85]
+    bogie_m: [-0.55, 0.55]
+    wheels_ahead_m: [1.165, 0, -1.095]
+    wheels_out_m: 1.0625
+    wheel_radius_m: 0.2625
+    wheel_width_m: 0.33
+    rocker_kg: 10
+    front_kg: 20
+    rear_kg: 10
+    bogie_kg: 15
+    wheel_kg: 15
+    stowed_deg: 35
+    spring_n_m_rad: 300
+    damping_n_m_s_rad: 600
+bridles: {stiffness_n: 1.0e+6, damping_n_s: 3400}
+ground: {slope_deg: 1.2, downhill_deg: 40, friction: 0.7}
+initial:
+  position_m: [-609.2, 452.5, 2166.5]
+  velocity_m_s: [11.93, -2.73, -80.41]
+  heading_deg: 129.3
+  pitch_deg: 3.7
+  roll_deg: 14.1
+  turning_deg_s: [4.3, -5.5, -1.9]
+flight:
+  period_us: 15625 # 64 a second
+  heading_deg: 135.6
+  free_fall_s: 0.96875
+  warm_up: {thrust_n: 670, duration_s: 0.21875}
+  turn_s: 1.078125
+  approach: {duration_s: 29.71875, height_m: 254.0, sink_m_s: 32.3}
+  deceleration_m_s2: 5.42
+  lowering_from_m: 22.4
+  lowering_sink_m_s: 0.75
+  settle_s: 2.53125
+  pay_out: {lowered_m: 7.172, duration_s: 6.2, gathering_s: 0.3, slowing_s: 0.5, legs_after_s: 1.5}
+  deploy_s: 8.96875
+  watch: {starts: deploy, window_s: 0.5, mean_kg: 1300, spread_kg: 800}
+  fly_away: {stop_s: 0.59375, hover_s: 0.9375, lean_deg: 45, turn_s: 1.5, burn_s: 6.0, thrust_n: 1890, bearing_deg: 315.6}
+  alone: {attitude: 2.6, height: 2.5, steering: 0.42}
+  hanging: {attitude: 3.1, height: 1.3, steering: 0.19}
+  max_lean_deg: 45
+truth: {extra_thrust_n: 95}

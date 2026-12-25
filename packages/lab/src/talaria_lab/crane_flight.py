@@ -1,5 +1,5 @@
-"""Flight software for a stage that lands a rover on ropes: falls, diverts, slows, hovers down, lowers
-the rover, feels it touch, lets go and flies away.
+"""Flight software for a stage that lands a rover on ropes: falls, diverts, slows, sinks steadily,
+lowers the rover, feels it touch, lets go and flies away.
 
 It sees navigation of the stage and its own orders, nothing else. No sensor tells it that the rover
 is down: it infers that from how little thrust it takes to keep sinking at the same speed.
@@ -270,6 +270,7 @@ class Computer:
         self.starts: dict[str, float] = {}
         self._plan: Plan | None = None
         self._leg = Point(np.zeros(3), np.zeros(3), np.zeros(3), np.zeros(3))
+        self._from = 0.0  # when that leg was laid down
         self._turn: Turn | None = None
         self._share: dict[tuple[bool, bool, int], Share] = {}
         self._seen: deque[float] = deque(
@@ -337,8 +338,8 @@ class Computer:
             over = np.array([math.sin(b), math.cos(b), 0.0])
             to_q = self._facing(math.sin(lean) * over + math.cos(lean) * UP)
             self._turn = Turn(t, c.fly_away.turn_s, nav.quaternion, to_q)
-        # A leg is laid down when it starts.
-        self._from = t if phase not in (HOVER,) else self._from
+        if phase != HOVER:  # which goes on with the leg of the phase before
+            self._from = t
 
     def _along_leg(self, t: float) -> Point:
         s, leg = t - self._from, self._leg

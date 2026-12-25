@@ -21,9 +21,19 @@ from talaria_contracts import MARS_LOCAL_ENU, NS_PER_S, RigidTruth
 from ..config import Finite, NonNegative, Positive, Vec3
 from ..control import ideal_rigid_navigation
 from ..crane_flight import (
-    APPROACH, BURN, COAST, CONSTANT_VELOCITY, DEPLOY, HOVER, NAMES, READY, STOP,
-    Computer, Engines, Flight, Known, Orders,
-)  # fmt: skip
+    BURN,
+    CONSTANT_VELOCITY,
+    DEPLOY,
+    HOVER,
+    NAMES,
+    READY,
+    STOP,
+    Computer,
+    Engines,
+    Flight,
+    Known,
+    Orders,
+)
 from ..proximity import joined
 from ..record import Problem, Record, ScenarioBase
 from ..turning import cross, matrix
@@ -38,6 +48,7 @@ WHEELS = tuple(f"wheel_{at}_{side}" for side in SIDES for at in ("front", "middl
 JOINTS = tuple(f"{part}_{side}" for side in SIDES for part in ("rocker", "front", "rear", "bogie"))
 ROCKER_ROUND_M2 = 0.3  # inertia over mass of a rocker, which both halves of a leg are locked to
 FLOOR_M = 60.0  # the ground that can be touched is a square slab, this wide
+SETTLES_S = 2.0  # steps stay short for this long after the rover is down and let go
 SHORT_FROM_M = 0.6  # steps are short from this far above the ground
 ROW_PERIODS = 4  # one row in so many control periods, and every period near the ground
 
@@ -302,10 +313,10 @@ def _model(s: Scenario, position: Vector, turn: Rotation) -> str:
         front, middle, rear = (np.array([x, y, r]) for x in g.wheels_ahead_m)
         nothing = np.zeros(3)
         past, k = 0.3, g.spring_n_m_rad  # the springs still press once the legs are down
-        tilt = math.radians(30)
+        tilt, lump = math.radians(30), ROCKER_ROUND_M2 * g.rocker_kg
         legs += f"""<body name="rocker_{side}" pos="{_numbers(pivot - high)}">
       {hinge(f"rocker_{side}", -tilt, tilt, share=0.01)}
-      <inertial pos="0 0 0" mass="{g.rocker_kg!r}" diaginertia="{_numbers([ROCKER_ROUND_M2 * g.rocker_kg] * 3)}"/>
+      <inertial pos="0 0 0" mass="{g.rocker_kg!r}" diaginertia="{_numbers([lump] * 3)}"/>
       <body name="front_{side}" {_pose(-fold)}>
         {hinge(f"front_{side}", -0.05, fold, fold + past, k)}
         {_inertial(_rod(g.front_kg, nothing, front - pivot), nothing)}
@@ -471,7 +482,7 @@ class _Landing:
         self.throttles = Throttles(stage.engines, s.truth.extra_thrust_n)
         self.flow_kg_s = 0.0
         self._own_mass_kg = stage.mass_kg  # our own sum
-        self.mass_gap_kg = 0.0
+        self.mass_gap_kg = self.alone_gap_m_s = 0.0
         self.legs_down = [False] * 4
         self.released_ns: int | None = None
         self.legs_free = False
@@ -509,7 +520,7 @@ class _Landing:
     def _rover_momentum(self) -> Vector:
         """Of the rover, legs and all."""
         t = self.scene.totals()
-        return np.array(t.momentum_n_s) - self.stage.mass_kg * self.stage.velocity_m_s
+        return np.asarray(t.momentum_n_s - self.stage.mass_kg * self.stage.velocity_m_s)
 
     def rover_middle(self) -> Vector:
         """Its centre of mass, legs and all."""
@@ -540,7 +551,7 @@ class _Landing:
         return self.paid_at_first + self.pays * share, rate
 
     def pulls(self) -> Vector:
-        """What each bridle pulls the rover with, one a row, from where its ends are. Our own sum."""
+        """What each bridle pulls the rover with, one a row, from where its ends are: our sum."""
         if self.cut_s is not None:
             return np.zeros((3, 3))
         paid, rate = self.paid()
@@ -635,22 +646,26 @@ class _Landing:
                 if self._own_mass_kg - self.flow_kg_s * dt < s.stage.dry_mass_kg:
                     self.outcome = "out_of_propellant"
                     return
-                if self.touch is None:
+                one_body = self.touch is None and self.cut_s is None
+                if one_body:
                     self.books.renew()
+                gains = self._gains()
                 self._advance(scene.time_ns + period_ns // slices, close)
                 self._own_mass_kg -= self.flow_kg_s * dt
                 self.mass_gap_kg = max(
                     self.mass_gap_kg, abs(self._own_mass_kg - self.stage.mass_kg)
                 )
-                if self.touch is None:
+                if one_body and self.touch is None:
                     self.books.add(dt)
+                if self.touch is None:
                     self._weigh(dt)
+                self._follow_alone((gains + self._gains()) / 2 * dt)
             clear = self._clearance_m()
             if not close and clear < SHORT_FROM_M:
                 close = True
                 scene.set_step(self._step_ns(s.truth.contact_steps))
-            if self.cut_s is not None and self.time_s - self.cut_s > 2.0 and close:
-                close = False
+            if self.cut_s is not None and self.touch is not None:
+                close = close and self.time_s - max(self.cut_s, self.touch["time_s"]) < SETTLES_S
             self._watch()
             if self._repeat is not None and self.touch is not None:
                 return
@@ -658,6 +673,21 @@ class _Landing:
                 self.outcome = "flown_away" if self.cut_s is not None else "stage_hit_the_ground"
                 self._note(orders)
                 return
+
+    def _gains(self) -> Vector:
+        """The acceleration that its engines and gravity give the stage when nothing hangs on it."""
+        push = self.throttles.thrust_n @ self.s.stage.engines.pushes
+        turned = matrix(self.stage.quaternion) @ push / self.stage.mass_kg
+        return np.asarray(turned - self.s.gravity_m_s2 * UP)
+
+    def _follow_alone(self, gained_m_s: Vector) -> None:
+        """What speed the stage should have once it has let go, added up without the scene."""
+        if self.cut_s is None:
+            self._alone_m_s = self.stage.velocity_m_s
+            return
+        self._alone_m_s = self._alone_m_s + gained_m_s
+        off = float(np.linalg.norm(self.stage.velocity_m_s - self._alone_m_s))
+        self.alone_gap_m_s = max(self.alone_gap_m_s, off)
 
     def _push(self, told_n: Vector, dt: float) -> None:
         self.throttles.follow(told_n, dt)
@@ -668,7 +698,7 @@ class _Landing:
         self.scene.burn("stage", self.flow_kg_s)
 
     def _advance(self, until_ns: int, close: bool) -> None:
-        """To the end of this stretch. Near the ground it looks for the first touch at every step."""
+        """To the end of this stretch. Near the ground it looks for the first touch every step."""
         scene = self.scene
         look = close and self.touch is None
         while scene.time_ns < until_ns:
@@ -838,6 +868,8 @@ def execute(s: Scenario) -> Record:
         worst_swing_deg=run.worst_swing_deg,
     )
     record.checks += [
+        Check("books: speed of the stage alone not accounted for", run.alone_gap_m_s,
+              MOMENTUM_TOL_M_S, "m/s"),
         Check("let go: wheels off the ground", 6.0 - down, 0.0, ""),
         Check("let go: load left in the bridles", float(run.left_n), gates.left_in_bridles_n, "N"),
         Check("vertical flight: width of the box it keeps to", results["box_m"], gates.box_m, "m"),
@@ -939,4 +971,3 @@ def plot(record: Record, path: Path) -> None:
 
 
 PROBLEM = Problem("sky_crane", Scenario, execute, plot)
-__all__ = ["APPROACH", "COAST", "PROBLEM", "Scenario"]
