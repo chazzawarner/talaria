@@ -63,12 +63,9 @@ test('choosing a limit marks its symbols and its shape, and a symbol its lines',
 })
 
 for (const name of ['blue_ghost_m1', 'docking', 'szmuk2018', 'mars_touchdown', 'carter1991', 'crew_dragon_demo2', 'starship_flight15', 'starship_refuelling', 'artemis_iii_docking', 'clearspace_1_proba_1']) {
-  test(`the problem of ${name} can be read and its craft seen`, async ({ page, browserName }) => {
+  test(`the problem of ${name} can be read and its craft seen`, async ({ page }) => {
     const heavy = /^(blue_ghost|crew_dragon|starship|artemis|clearspace)/.test(name) // Their models are megabytes.
-    if (heavy && process.platform === 'linux') {
-      test.skip(browserName === 'chromium' && name !== 'blue_ghost_m1', 'too slow without a graphics card')
-      test.setTimeout(180_000)
-    }
+    if (heavy && process.platform === 'linux') test.setTimeout(180_000)
     await start(page)
     await open(page, `^${name}\\S* (?!.*Failed)`)
     await tab(page, 'problem')
