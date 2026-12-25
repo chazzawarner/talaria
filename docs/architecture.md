@@ -4,21 +4,13 @@
 
 ## One run
 
-    scenario + vehicle files
-            |
-        [ problem ]                       what must be achieved, and the limits
-            |
-        [ guidance ] ---- plan ----> [ checks on the plan ]     a failed plan is not flown
-                                              |
-            +---------------------------------+
-            v
-        [ tracker ] -- thrust command --> [ physics ]
-            ^                                 |
-            +-------- [ navigation ] <-- true state
-                                              |
-                                      [ checks on the flight ]
-                                              |
-                                        [ run record ] ---> export, UI, replay
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/one-run-dark.svg">
+  <img src="images/one-run-light.svg" alt="One run: a scenario becomes a problem, guidance plans it, checks pass the plan, the tracker flies it in Basilisk with only navigation feeding back, and the checked flight is recorded">
+</picture>
+
+This is a landing. Touchdown and docking plan nothing, and two problems fly open loop: see
+[below](#now-and-next).
 
 Three rules hold it together:
 
@@ -53,6 +45,13 @@ The three open-loop or contact loops look alike and are short; merging them can 
 What had to change: `contracts` became several files; landing's record, which assumed a vehicle and a
 tracker, could not be reused, so there are two formats; and Basilisk's rotation and orbits had to be
 reachable from Python.
+
+## What uses what
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/packages-dark.svg">
+  <img src="images/packages-light.svg" alt="The command line, scripts and app use lab; lab finds gfold, scvx and hcw by name and imports dsouza, basilisk and contracts">
+</picture>
 
 ## MuJoCo
 

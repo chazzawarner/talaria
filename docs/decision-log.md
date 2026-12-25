@@ -68,6 +68,9 @@ Smaller decisions, all 2026-12-23:
 | Crushed legs are friction, not springs | Honeycomb takes a steady force and does not spring back |
 | The app may draw a real place, and says what it invented | Ground, dust and stones are not in the record. The legend is labelled |
 | The Moon landing's half-step check repeats the first flight's pulses | Its flight software rounds pulses to whole ticks, so a hair's difference made it another flight, 28 mm away |
+| Diagrams are draw.io files in `docs/diagrams`, drawn by `export.sh` into light and dark SVGs (2026-12-24) | Owner's choice. Anyone can edit them, and GitHub shows the SVGs without a plugin |
+| Mathematics is LaTeX, as GitHub renders it (2026-12-24) | Owner's choice. It works in the repository and the wiki |
+| The wiki and the README leave out the plan, open questions and decision records (2026-12-24) | Owner's choice. They are for people working on Talaria, and stay in `docs/` |
 
 ## Mistakes worth remembering
 
