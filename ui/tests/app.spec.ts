@@ -53,6 +53,18 @@ async function rate(page: Page, seconds: number, play: () => Promise<void>, paus
   return (last[1] - first[1]) / (last[0] - first[0])
 }
 
+// If Chromium falls back to SwiftShader, every test still passes, only far more slowly.
+test('Chromium on Linux does not draw with SwiftShader', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium' || process.platform !== 'linux', 'only Chromium on Linux is told what to draw with')
+  const renderer = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    const info = gl?.getExtension('WEBGL_debug_renderer_info')
+    return info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'no WebGL'
+  })
+  console.log(`Chromium draws with ${renderer}`)
+  expect(renderer).toContain('llvmpipe')
+})
+
 test('a passing run says so once and draws', async ({ page }) => {
   await start(page)
   expect(await alarms(page)).toBe(0)
@@ -505,13 +517,9 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
   ['carter1991_case3', 'Passed', ['Position', 'Velocity', 'Burns', 'Error Of Linear Plan']],
 ]
 for (const [name, verdict, plots] of PROBLEMS)
-  test(`${name} opens, draws and plays`, async ({ page, browserName }) => {
-    // Without a graphics card each frame of a real place and a modelled craft takes seconds. Chromium spends most of its
-    // time on them. WebKit draws them on Linux too, and is what the app uses.
-    if (/^(blue_ghost|crew_dragon|starship|artemis|clearspace|perseverance)/.test(name) && process.platform === 'linux') {
-      test.skip(browserName === 'chromium', 'too slow without a graphics card')
-      test.setTimeout(180_000)
-    }
+  test(`${name} opens, draws and plays`, async ({ page }) => {
+    // Without a graphics card each frame of a real place and a modelled craft is slow to draw.
+    if (/^(blue_ghost|crew_dragon|starship|artemis|clearspace|perseverance)/.test(name) && process.platform === 'linux') test.setTimeout(180_000)
     await start(page)
     await open(page, `^${name} `)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)

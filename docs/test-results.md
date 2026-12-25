@@ -644,3 +644,10 @@ Touchdown speed in m/s, limit 0.5. The two mismatches are 3% thrust and 1% gravi
 
 Noise, dispersions and replanning for anything but descent; sensors that drift or drop out; real solver delays; other machines;
 real-time execution.
+
+**Mesa in Chromium on Linux, 2026-12-25.** Chromium had drawn with SwiftShader, so the heavy 3D scenes were
+skipped there. Asked for Mesa (`--use-angle=gl-egl`), it quietly stayed on SwiftShader until the machine had
+Mesa's EGL (`libegl1`, `libegl-mesa0`); a test now checks which one draws. With nothing skipped, the 68 tests
+of that day passed on GitHub in 2.4 min with Mesa against 6.0 min with SwiftShader, one run of each. A test
+opening a heavy problem took 19 to 36 s against 52 s to 1.9 min, of a limit of 3 min. With the heavy ones
+skipped the job's tests had taken 53 s.
