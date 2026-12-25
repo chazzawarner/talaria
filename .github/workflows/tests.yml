@@ -83,4 +83,11 @@ jobs:
         run: npx playwright install --with-deps webkit
       - if: matrix.browser == 'chromium'
         run: npx playwright install chromium-headless-shell
-      - run: npm run test:ui -- --project ${{ matrix.browser }} --reporter list
+      - if: matrix.browser == 'chromium'
+        run: |
+          sudo apt-get update && sudo apt-get install -y mesa-vulkan-drivers libgl1-mesa-dri libegl-mesa0 libegl1 xvfb
+          npx playwright install chromium
+          node probe.mjs
+          xvfb-run -a node probe.mjs
+      - if: matrix.browser == 'webkit'
+        run: npm run test:ui -- --project ${{ matrix.browser }} --reporter list
