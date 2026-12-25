@@ -1,0 +1,743 @@
+{
+ "schema": "talaria.description/2",
+ "problem": "orbital_refuelling",
+ "name": "starship_refuelling",
+ "description": "One Starship fills another in Earth orbit: from 100 m below, through docking and settling, to 100 t moved. Planned, not flown. docs/starship-refuelling.md says what is published, measured, inferred and chosen.",
+ "goal": "Dock one ship to the side of another like it, lock the two, push so that the liquid lies over the outlets, and move propellant from tank to tank.",
+ "equations": [
+  {
+   "role": "dynamics",
+   "name": "Each craft",
+   "latex": "\\ddot r = -\\frac{\\mu\\, r}{\\lVert r \\rVert^3} + \\frac{F_u + F_{\\text{contact}}}{m}",
+   "uses": [
+    "\\mu"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Probes",
+   "latex": "F_s = -k\\,s - c\\,\\dot s",
+   "uses": [
+    "k",
+    "c"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Tanks",
+   "latex": "\\dot m_{\\text{giver}} = -\\dot m_{\\text{taker}} = -w",
+   "uses": [
+    "w"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Oxygen to methane",
+   "latex": "m_{O_2} / m_{CH_4} = \\varrho",
+   "uses": [
+    "\\varrho"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Position",
+   "latex": "a = \\omega_c^2\\, e + 2\\,\\omega_c\\, \\dot e",
+   "uses": [
+    "\\omega_c"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Attitude",
+   "latex": "\\dot\\omega = \\omega_a^2\\, \\theta + 2\\,\\omega_a\\, \\dot\\theta",
+   "uses": [
+    "\\omega_a"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Settling push",
+   "latex": "a_z = a_s",
+   "uses": [
+    "a_s"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Valves open after",
+   "latex": "t_{\\text{open}} = t_s",
+   "uses": [
+    "t_s"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Each thruster",
+   "latex": "T_i \\in \\{0,\\, T_{\\text{jet}}\\}",
+   "uses": [
+    "T_{\\text{jet}}"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Each pulse",
+   "latex": "t_{\\text{on}} \\in \\{0,\\, \\tau,\\, 2\\tau,\\, \\dots\\}",
+   "uses": [
+    "\\tau"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Probe stroke",
+   "latex": "\\lvert s \\rvert \\le s_{\\text{max}}",
+   "uses": [
+    "s_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Orbit",
+   "latex": "\\lVert r(0) \\rVert = a_0",
+   "uses": [
+    "a_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Propellant to give from",
+   "latex": "m_c(0) = m_{c,0}",
+   "uses": [
+    "m_{c,0}"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Propellant to add to",
+   "latex": "m_t(0) = m_{t,0}",
+   "uses": [
+    "m_{t,0}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Closing speed",
+   "latex": "v_x \\in [v_{\\text{min}}, v_{\\text{max}}]",
+   "uses": [
+    "[v_{\\text{min}}, v_{\\text{max}}]"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Sideways speed",
+   "latex": "\\lVert v_{yz} \\rVert \\le u_{\\text{max}}",
+   "uses": [
+    "u_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Sideways offset",
+   "latex": "\\lVert r_{yz} \\rVert \\le r_{\\text{max}}",
+   "uses": [
+    "r_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Pitch and yaw",
+   "latex": "\\lVert \\alpha_{yz} \\rVert \\le \\alpha_{\\text{max}}",
+   "uses": [
+    "\\alpha_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Roll",
+   "latex": "\\lvert \\alpha_x \\rvert \\le \\rho_{\\text{max}}",
+   "uses": [
+    "\\rho_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Load on probes and locks",
+   "latex": "F \\le F_{\\text{max}}",
+   "uses": [
+    "F_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Propellant moved",
+   "latex": "\\int w\\, dt = \\Delta m",
+   "uses": [
+    "\\Delta m"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Outlets covered while open",
+   "latex": "h_{\\text{outlet}} > 0",
+   "uses": []
+  }
+ ],
+ "symbols": [
+  {
+   "latex": "\\mu",
+   "meaning": "The planet's pull",
+   "path": "scenario.orbit.mu_m3_s2",
+   "value": 398600441800000.0,
+   "source": null
+  },
+  {
+   "latex": "a_0",
+   "meaning": "Radius of the orbit",
+   "path": "scenario.orbit.radius_m",
+   "value": 6728000.0,
+   "source": null
+  },
+  {
+   "latex": "m_{c,0}",
+   "meaning": "Tanker's propellant",
+   "path": "scenario.chaser.propellant_kg",
+   "value": 120000.0,
+   "source": null
+  },
+  {
+   "latex": "m_{t,0}",
+   "meaning": "Target's propellant",
+   "path": "scenario.target.propellant_kg",
+   "value": 20000.0,
+   "source": null
+  },
+  {
+   "latex": "\\varrho",
+   "meaning": "Mixture ratio",
+   "path": "scenario.ship.mixture_ratio",
+   "value": 3.6,
+   "source": null
+  },
+  {
+   "latex": "T_{\\text{jet}}",
+   "meaning": "Each thruster",
+   "path": "scenario.ship.thrusters.thrust_n",
+   "value": 2500.0,
+   "source": null
+  },
+  {
+   "latex": "\\tau",
+   "meaning": "Shortest pulse",
+   "path": "scenario.ship.thrusters.tick_ms",
+   "value": 20,
+   "source": null
+  },
+  {
+   "latex": "\\omega_c",
+   "meaning": "Position bandwidth",
+   "path": "scenario.flight.bandwidth_rad_s",
+   "value": 0.05,
+   "source": null
+  },
+  {
+   "latex": "\\omega_a",
+   "meaning": "Attitude bandwidth",
+   "path": "scenario.flight.attitude_bandwidth_rad_s",
+   "value": 0.05,
+   "source": null
+  },
+  {
+   "latex": "k",
+   "meaning": "Probe frame stiffness",
+   "path": "scenario.mechanism.stiffness_n_m",
+   "value": 34000.0,
+   "source": null
+  },
+  {
+   "latex": "c",
+   "meaning": "Probe frame damping",
+   "path": "scenario.mechanism.damping_n_s_m",
+   "value": 96000.0,
+   "source": null
+  },
+  {
+   "latex": "s_{\\text{max}}",
+   "meaning": "Probe travel",
+   "path": "scenario.mechanism.travel_m",
+   "value": 0.3,
+   "source": null
+  },
+  {
+   "latex": "[v_{\\text{min}}, v_{\\text{max}}]",
+   "meaning": "Closing speed allowed",
+   "path": "scenario.capture_limits.closing_m_s",
+   "value": [
+    0.02,
+    0.1
+   ],
+   "source": null
+  },
+  {
+   "latex": "u_{\\text{max}}",
+   "meaning": "Most sideways speed",
+   "path": "scenario.capture_limits.lateral_m_s",
+   "value": 0.04,
+   "source": null
+  },
+  {
+   "latex": "r_{\\text{max}}",
+   "meaning": "Most sideways offset",
+   "path": "scenario.capture_limits.lateral_m",
+   "value": 0.2,
+   "source": null
+  },
+  {
+   "latex": "\\alpha_{\\text{max}}",
+   "meaning": "Most pitch and yaw",
+   "path": "scenario.capture_limits.pitch_yaw_deg",
+   "value": 1.0,
+   "source": null
+  },
+  {
+   "latex": "\\rho_{\\text{max}}",
+   "meaning": "Most roll",
+   "path": "scenario.capture_limits.roll_deg",
+   "value": 1.0,
+   "source": null
+  },
+  {
+   "latex": "F_{\\text{max}}",
+   "meaning": "Most load on probes and locks",
+   "path": "scenario.mechanism.peak_load_n",
+   "value": 20000.0,
+   "source": null
+  },
+  {
+   "latex": "a_s",
+   "meaning": "Settling push",
+   "path": "scenario.stack.settling_m_s2",
+   "value": 0.0098,
+   "source": null
+  },
+  {
+   "latex": "t_s",
+   "meaning": "Settling time",
+   "path": "scenario.stack.settle_s",
+   "value": 180.0,
+   "source": null
+  },
+  {
+   "latex": "w",
+   "meaning": "Flow",
+   "path": "scenario.stack.flow_kg_s",
+   "value": 100.0,
+   "source": null
+  },
+  {
+   "latex": "\\Delta m",
+   "meaning": "Propellant to move",
+   "path": "scenario.stack.moved_kg",
+   "value": 100000.0,
+   "source": null
+  }
+ ],
+ "evidence": [
+  "No flight has done this, so nothing is compared with one",
+  "Mass and momentum, with the thrusters, the tide and the liquid in the pipes added up apart from the simulator",
+  "The same orders flown at half the time step"
+ ],
+ "craft": [
+  {
+   "name": "ship",
+   "values": [
+    {
+     "path": "scenario.ship.dry_mass_kg",
+     "value": 154000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.inertia_kg_m2",
+     "value": [
+      41500000.0,
+      41500000.0,
+      3200000.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.centre_of_mass_m",
+     "value": 20.8,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.oxygen.bottom_m",
+     "value": 6.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.oxygen.top_m",
+     "value": 21.5,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.oxygen.radius_m",
+     "value": 4.5,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.oxygen.density_kg_m3",
+     "value": 1141.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.methane.bottom_m",
+     "value": 21.5,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.methane.top_m",
+     "value": 32.9,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.methane.radius_m",
+     "value": 4.5,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.methane.density_kg_m3",
+     "value": 423.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.mixture_ratio",
+     "value": 3.6,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.thrust_n",
+     "value": 2500.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.isp_s",
+     "value": 70.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.window_ms",
+     "value": 500,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.tick_ms",
+     "value": 20,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.0.position_m",
+     "value": [
+      0.0,
+      4.5,
+      10.5
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.0.exhaust",
+     "value": [
+      0.707,
+      0.707,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.1.position_m",
+     "value": [
+      0.0,
+      4.5,
+      10.5
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.1.exhaust",
+     "value": [
+      -0.707,
+      0.707,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.2.position_m",
+     "value": [
+      0.0,
+      4.5,
+      10.5
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.2.exhaust",
+     "value": [
+      0.0,
+      0.174,
+      0.985
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.3.position_m",
+     "value": [
+      0.0,
+      -4.5,
+      10.5
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.3.exhaust",
+     "value": [
+      0.707,
+      -0.707,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.4.position_m",
+     "value": [
+      0.0,
+      -4.5,
+      10.5
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.4.exhaust",
+     "value": [
+      -0.707,
+      -0.707,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.5.position_m",
+     "value": [
+      0.0,
+      -4.5,
+      10.5
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.5.exhaust",
+     "value": [
+      0.0,
+      -0.174,
+      0.985
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.6.position_m",
+     "value": [
+      0.0,
+      4.5,
+      -14.8
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.6.exhaust",
+     "value": [
+      0.707,
+      0.707,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.7.position_m",
+     "value": [
+      0.0,
+      4.5,
+      -14.8
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.7.exhaust",
+     "value": [
+      -0.707,
+      0.707,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.8.position_m",
+     "value": [
+      0.0,
+      4.5,
+      -14.8
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.8.exhaust",
+     "value": [
+      0.0,
+      0.174,
+      -0.985
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.9.position_m",
+     "value": [
+      0.0,
+      -4.5,
+      -14.8
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.9.exhaust",
+     "value": [
+      0.707,
+      -0.707,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.10.position_m",
+     "value": [
+      0.0,
+      -4.5,
+      -14.8
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.10.exhaust",
+     "value": [
+      -0.707,
+      -0.707,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.11.position_m",
+     "value": [
+      0.0,
+      -4.5,
+      -14.8
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.thrusters.layout.11.exhaust",
+     "value": [
+      0.0,
+      -0.174,
+      -0.985
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.visual",
+     "value": "starship",
+     "source": null
+    },
+    {
+     "path": "scenario.ship.port_m",
+     "value": 4.85,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.connection_m",
+     "value": 3.0,
+     "source": null
+    }
+   ]
+  },
+  {
+   "name": "mechanism",
+   "values": [
+    {
+     "path": "scenario.mechanism.tips_m",
+     "value": [
+      [
+       2.89,
+       34.5
+      ],
+      [
+       -2.89,
+       34.5
+      ],
+      [
+       1.83,
+       2.55
+      ],
+      [
+       -1.83,
+       2.55
+      ]
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.mechanism.mass_kg",
+     "value": 1000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.mechanism.inertia_kg_m2",
+     "value": 500000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.mechanism.travel_m",
+     "value": 0.3,
+     "source": null
+    },
+    {
+     "path": "scenario.mechanism.stiffness_n_m",
+     "value": 34000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.mechanism.damping_n_s_m",
+     "value": 96000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.mechanism.tilt_stiffness_n_m_rad",
+     "value": 8000000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.mechanism.tilt_damping_n_m_s_rad",
+     "value": 23000000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.mechanism.lock_s",
+     "value": 60.0,
+     "source": null
+    },
+    {
+     "path": "scenario.mechanism.peak_load_n",
+     "value": 20000.0,
+     "source": null
+    }
+   ]
+  }
+ ],
+ "calculated": {}
+}

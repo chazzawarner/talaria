@@ -13,21 +13,13 @@
 
 ## One run
 
-    scenario + vehicle files
-            |
-        [ problem ]                       what must be achieved, and the limits
-            |
-        [ guidance ] ---- plan ----> [ checks on the plan ]     a failed plan is not flown
-                                              |
-            +---------------------------------+
-            v
-        [ tracker ] -- thrust command --> [ physics ]
-            ^                                 |
-            +-------- [ navigation ] <-- true state
-                                              |
-                                      [ checks on the flight ]
-                                              |
-                                        [ run record ] ---> export, UI, replay
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/one-run-dark.svg">
+  <img src="images/one-run-light.svg" alt="One run: a scenario becomes a problem, guidance plans it, checks pass the plan, the tracker flies it in Basilisk with only navigation feeding back, and the checked flight is recorded">
+</picture>
+
+This is a landing. Touchdown and docking plan nothing, and two problems fly open loop: see
+[below](#now-and-next).
 
 Three rules hold it together:
 
@@ -40,12 +32,14 @@ Three rules hold it together:
 | Part | Now | Next |
 |---|---|---|
 | Problem | Landing; touchdown, docking, landing with attitude, rendezvous, a Moon landing, docking and catching in orbit, found by their scenario's `schema` in `talaria_lab.problems` | |
-| Guidance | G-FOLD, polynomial; `scvx` for position and attitude together; `hcw` for burns in orbit; `dsouza` in closed form, for the Moon; Python plugins | Rust, checked against Python; Python plugins stay |
-| Tracker, navigation | Point mass, ideal. Landing with attitude and rendezvous fly open loop. Docking and catching in orbit hold position and attitude through pulsed thrusters | Seeded noise |
+| Guidance | G-FOLD, polynomial, asked again in flight if the scenario says so; `scvx` for position and attitude together; `hcw` for burns in orbit; `dsouza` in closed form, for the Moon; Python plugins | Rust, checked against Python; Python plugins stay |
+| Tracker, navigation | Point mass, ideal or with seeded errors. Landing with attitude and rendezvous fly open loop. Docking and catching in orbit hold position and attitude through pulsed thrusters | A tracker for attitude; noise for the other problems |
 | Physics | Basilisk's C++ in Rust, point mass; our analytic plant as its cross-check. Rotation and orbits too, from Rust or Python | |
 | Contact | Basilisk's MuJoCo layer: sprung and driven joints, contact, latches, friction that holds, in orbit too | |
-| Checks | Built for landing | Common checks plus each problem's own: see [verification](verification.md) |
+| Checks | Each problem's own, in every run. `talaria verify` adds [formal ones](../formal/README.md) where they apply | Formal checks for problems besides descent: see [verification](verification.md) |
+| Campaigns | Any problem, any number varied, in parallel: pass rate, intervals, landing zone | |
 | Record | `run.json` and export zip. Landing has its own format; the rest share `talaria.record/1` | |
+| Explaining | Each problem states its goal and equations, and each file the source of its numbers, for `describe` and the app | |
 | UI | [Tauri and React](adr/0008-workstation-frontend.md), reading records only | |
 
 ## What five problems share
@@ -62,6 +56,19 @@ The three open-loop or contact loops look alike and are short; merging them can 
 What had to change: `contracts` became several files; landing's record, which assumed a vehicle and a
 tracker, could not be reused, so there are two formats; and Basilisk's rotation and orbits had to be
 reachable from Python.
+
+## Planning again in flight
+
+When to plan again, and from where, belongs to guidance. `executive.py` only asks it, once a control period, whether it has a new
+plan. It takes one that starts before the present plan ends and passes every check. Otherwise the lander keeps the plan it
+has, which stays valid to its own end. A [TLA+ model](../formal/tla/Replanning.tla) covers any plan offered at any time.
+
+## What uses what
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/packages-dark.svg">
+  <img src="images/packages-light.svg" alt="The command line, scripts and app use lab; lab finds gfold, scvx and hcw by name and imports dsouza, basilisk and contracts">
+</picture>
 
 ## MuJoCo
 

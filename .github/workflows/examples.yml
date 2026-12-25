@@ -24,3 +24,21 @@ jobs:
           workspaces: packages/basilisk
       - uses: ./.github/actions/library
       - run: uv run pytest -m example
+
+  proofs:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: packages/basilisk
+      - uses: ./.github/actions/library
+      - run: uv run talaria verify --setup
+      - name: Build the proofs, which must rest on Lean's own axioms alone
+        working-directory: formal/proofs
+        run: |
+          export ELAN_HOME="$HOME/.cache/talaria/elan" PATH="$HOME/.cache/talaria/elan/bin:$PATH"
+          lake exe cache get
+          lake build | tee build.log
+          grep "'Talaria.check_sound' depends on axioms: \[propext, Classical.choice, Quot.sound\]" build.log

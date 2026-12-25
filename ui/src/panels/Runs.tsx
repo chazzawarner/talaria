@@ -1,7 +1,7 @@
 import { Button, Empty, Verdict } from '../design/components'
 import { titled } from '../format'
 import { judge } from '../record'
-import { compose, openRun, useStore } from '../store'
+import { compose, openCampaign, openRun, useStore } from '../store'
 
 const when = (utc: string | null) =>
   utc && new Date(utc).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }).replace(/\s/g, '\u00a0') // Breaks before the date, never inside it.
@@ -29,6 +29,19 @@ export function Runs() {
           )
         })}
       </ul>
+      {!!listing?.campaigns.length && <>
+        <div className="sidebar-head"><h2>Campaigns</h2></div>
+        <ul aria-label="Recorded campaigns">
+          {listing.campaigns.map((c) => (
+            <li key={c.id}>
+              <button type="button" className="run" aria-current={c.id === open} title={c.id} onClick={() => openCampaign(c.id)}>
+                <span className="run-name">{c.name}</span>
+                <span className="dim">{c.error ? 'Unreadable' : `${c.passed} of ${c.runs} Passed`}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </>}
     </aside>
   )
 }

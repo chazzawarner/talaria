@@ -10,16 +10,17 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import ConfigDict, Field
 
+from .sources import Sourced, unsourced
 from .verification import Check
 
 RECORD_SCHEMA = "talaria.record/1"
 
 
-class ScenarioBase(BaseModel):
+class ScenarioBase(Sourced):
     """One file describes the whole experiment."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
@@ -66,8 +67,44 @@ class Record:
 
     @property
     def directory_name(self) -> str:
-        inputs = json.dumps(self.document["scenario"], sort_keys=True)
+        inputs = json.dumps(unsourced(self.document["scenario"]), sort_keys=True)
         return f"{self.scenario.name}-{hashlib.sha256(inputs.encode()).hexdigest()[:8]}"
+
+
+@dataclass(frozen=True)
+class Symbol:
+    latex: str
+    meaning: str
+    path: str  # to its value, such as scenario.initial.position_m
+
+
+Role = Literal["minimise", "over", "dynamics", "control", "limits", "start", "end", "succeeds"]
+
+
+@dataclass(frozen=True)
+class Equation:
+    """One line of a problem, in LaTeX, and its place in the standard form: minimise a cost, over
+    what may be chosen, subject to the rest. A problem that only flies a craft and judges it has no
+    cost, and `succeeds` in place of `end`."""
+
+    role: Role
+    name: str
+    latex: str
+    # The symbols in it whose values the scenario gives, as each Symbol writes them. If one is left
+    # unset, as a glide slope can be, this line is no part of that scenario's problem.
+    uses: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class About:
+    """What a problem says of itself to people."""
+
+    goal: str
+    equations: tuple[Equation, ...] = ()
+    symbols: tuple[Symbol, ...] = ()
+    evidence: tuple[str, ...] = ()  # what its answers are compared with
+    craft: tuple[str, ...] = ()  # the parts of the scenario that describe one
+    sums: Callable[[dict[str, Any]], dict[str, float]] | None = None  # units in the names
 
 
 @dataclass(frozen=True)
@@ -78,6 +115,7 @@ class Problem:
     scenario: type[ScenarioBase]
     execute: Callable[[Any], Record]
     plot: Callable[[Record, Path], None]
+    about: About | None = None
 
     @property
     def schema(self) -> str:

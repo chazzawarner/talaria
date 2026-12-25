@@ -3,6 +3,7 @@
 import { Quaternion, Vector3 } from 'three'
 import type { RunRecord } from './record'
 import { engine, pointing, vectors } from './signals'
+import { aimPoint, landingSites, type Site } from './sites'
 
 export type P = [number, number, number]
 /** Exhaust or a burn: which way it leaves, and how long to draw it, from 0 to 1. */
@@ -68,6 +69,8 @@ export type Scene = {
   craft: Craft[]
   plan: P[]
   planDots: P[]
+  /** Plans changed in flight, and which one was being flown at a row. They stand in for `plan`. */
+  plans?: { paths: P[][]; at: (k: number) => number }
   start?: P
   target?: P
   centre: P
@@ -95,6 +98,14 @@ export type Scene = {
   /** Where a craft is drawn with a mark once it has latched. */
   latchNote?: string
   glideHalfAngleDeg?: number
+  /** Where it was meant to land, and each change of that. It is marked in place of the target. */
+  sites?: Site[]
+  /** How far from there it may come down, and how the ground lies: metres up for each metre east and north. */
+  landing?: { radius: number; rises: [number, number] }
+  /** The place in space it is heading for. */
+  aim?: (k: number) => P | undefined
+  /** A cone from a craft's port that another must be inside to come closer. */
+  corridor?: { on: Craft; from: P; radius: number; slope: number; long: number }
 }
 
 const [X, Y] = [new Vector3(1, 0, 0), new Vector3(0, 1, 0)]
@@ -104,6 +115,8 @@ export const swivelled = (swivel: number[] | undefined, engine: number) =>
   new Quaternion().setFromAxisAngle(Y, radians(swivel?.[2 * engine + 1])).multiply(new Quaternion().setFromAxisAngle(X, radians(swivel?.[2 * engine])))
 /** How a flap is turned by its recorded fold. */
 export const folded = (hinge: P, fold?: number) => new Quaternion().setFromAxisAngle(new Vector3(...hinge), radians(fold))
+/** Where the stand-in lander's nozzle swivels and where it ends, as shares of its height. */
+export const STAND_IN = { top: 0.42, end: 0.2 }
 
 const STILL = new Quaternion()
 const UP = new Vector3(0, 0, 1)
@@ -128,6 +141,18 @@ const lander = (visual?: { body_radius_m: number; body_height_m: number }): Look
   return { shape: { kind: 'lander', radius, height }, spine: [[0, 0, 0], [0, 0, height]], tall: height }
 }
 
+/** One plan is drawn as it was tracked. Several are drawn whole, each on its own. */
+const plansOf = (r: RunRecord, from: (p?: number[]) => P | undefined): Pick<Scene, 'plan' | 'plans'> => {
+  const started = r.telemetry.plan_start_s as number[] | undefined
+  if (!r.plans || !started) return { plan: (vectors(r.telemetry, 'reference_position_m') ?? []).map((p) => from(p)!) }
+  const starts = r.plans.map((p) => p.start)
+  // The last metres straight down belong to no plan of guidance's, so the last one stays.
+  return { plan: [], plans: { paths: r.plans.map((p) => p.path.map((q) => from(q)!)), at: (k) => starts.findLastIndex((s) => s <= started[k]! + 1e-9) } }
+}
+
+/** Only when there was a change: otherwise the target says it. */
+const moving = (r: RunRecord) => { const s = landingSites(r); return s.length > 1 ? s : undefined }
+
 type Parts = Pick<Scene, 'craft'> & Partial<Scene>
 const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) => P | undefined) => Parts | undefined> = {
   landing(r, path, from) {
@@ -141,7 +166,7 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
         // Ground contact ends this kind of run, so only the last row can be touching.
         touching: (k) => k === path.length - 1 && path[k]![2] < 0.05,
       }],
-      plan: (vectors(r.telemetry, 'reference_position_m') ?? []).map((p) => from(p)!), start: from(r.scenario.initial?.position_m), target: [0, 0, 0], ground: { slope: 0 },
+      ...plansOf(r, from), sites: moving(r), start: from(r.scenario.initial?.position_m), target: [0, 0, 0], ground: { slope: 0 },
       glideHalfAngleDeg: r.scenario.constraints?.glide_slope_half_angle_deg ?? undefined, ...EXHAUST,
     }
   },
@@ -185,6 +210,7 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
         label: 'Blue Ghost', path, turn: facing(r, 'quaternion'), touching: touches(r),
         ...(modelled ? { shape: { kind: 'model', model: 'blue_ghost', soles, stroke: rows('stroke_m', []), padTilt: rows('pad_tilt_deg', []), rcs: rows('rcs_share', []), main: rows('main_share', 0) }, spine: [[0, 0, -soles], [0, 0, high - soles]] as [P, P], tall: high } : UNSIZED),
       }],
+      sites: landingSites(r), aim: (k) => aimPoint(r, k), landing: { radius: r.scenario.gates.miss_m, rises: [r.scenario.ground.rises_east, r.scenario.ground.rises_north] },
       target: [0, 0, 0], site: there ? { name: 'blue_ghost_m1', radius: place.radius_m, altitude: rows('altitude_m', 0), firing: (k) => Math.max(0, ...rows<number[]>('rcs_share', [])[k]!) } : undefined,
       ...(modelled ? { pushLabel: 'Exhaust', pushNote: 'Drawn from each engine for the share of time it fired since the row before. Its look is invented: in a vacuum it can hardly be seen' } : {}),
     }
@@ -200,13 +226,17 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
       const half = visual.body_length_m / 2
       return { shape: { kind: 'port', radius: visual.body_radius_m, half, port, ring }, spine: [[-half, 0, 0], [half, 0, 0]], girth: 0.3, tall: half * 2 }
     }
-    return {
-      craft: [
+    const craft: Craft[] = [
         { key: 'chaser', label: 'Chaser', path: paths[0], turn: facing(r, 'chaser_quaternion'),
           push: (k) => { const f = force?.[k]; return f && opposite(f, Math.hypot(...f) * (chaser.max_force_n / Math.max(...f.map(Math.abs)))) },
           ...look(chaser.visual, chaser.port_m, { radius: ring.ring_radius_m, reach: stroke.map((s) => chaser.port_m + ring.travel_m - s), latched: (r.telemetry.latched as boolean[]) ?? [] }) },
         { key: 'target', label: 'Target', path: paths[1], turn: facing(r, 'target_quaternion'), ...look(target.visual, -target.port_m) },
-      ],
+    ]
+    const { corridor, aim_error_m: off = [0, 0] } = r.scenario.control
+    return {
+      craft,
+      // Where the chaser takes the port to be, which is what it steers by.
+      ...(corridor && { corridor: { on: craft[1]!, from: [-target.port_m, ...off] as P, radius: corridor.radius_m, slope: corridor.slope, long: r.scenario.initial.range_m * 1.1 } }),
       pushLabel: 'Exhaust', pushNote: "Leaves opposite to the thrusters' recorded force. Its length is their share of the most they can do",
     }
   },

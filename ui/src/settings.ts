@@ -30,7 +30,7 @@ export type Setting = { path: string; group: string; was: Value } & (Plain | { k
 const GROUPS: Record<string, string> = {
   initial: 'Start', final_time: 'Flight Time', vehicle: 'Vehicle', truth: 'Actual Conditions', constraints: 'Flight Limits',
   final: 'Finish', duration_orbits: 'Flight Time', limits: 'Flight Limits', lander: 'Lander', chaser: 'Chaser', target: 'Target', mechanism: 'Docking Ring', capture_limits: 'Capture Limits',
-  ship: 'Ship', stack: 'Joined Flight', pair: 'Joined Flight', tower: 'Tower', air: 'Air', ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', believed: 'Assumed Target', closing: 'Closing The Arms', stop: 'Joined Flight', control: 'Control', gates: 'Pass Limits',
+  ship: 'Ship', stack: 'Joined Flight', pair: 'Joined Flight', tower: 'Tower', air: 'Air', ground: 'Ground', orbit: 'Orbit', guidance: 'Guidance', navigation: 'Navigation Errors', final_descent: 'Final Descent', believed: 'Assumed Target', closing: 'Closing The Arms', stop: 'Joined Flight', control: 'Control', gates: 'Pass Limits',
 }
 const LABELS: Record<string, string> = { 'scenario.guidance.gravity_m_s2': 'Assumed Gravity', 'vehicle.engine.isp_s': 'Specific Impulse',
   'scenario.stack.rest_s': 'Time At Rest', 'scenario.pair.rest_s': 'Time At Rest', 'scenario.pair.after_s': 'Time Afterwards', 'scenario.pair.rate_deg_s': 'Turn Rate', 'scenario.pair.acceleration_deg_s2': 'Turn Acceleration', 'scenario.stack.settling_m_s2': 'Settling Push', 'scenario.stack.settle_s': 'Time To Settle', 'scenario.stack.moved_kg': 'Propellant To Move',
@@ -78,13 +78,13 @@ export function settings({ files, schema }: ScenarioFile, algorithm: string): Se
       for (const [key, raw] of Object.entries(s.properties ?? {})) {
         const at = `${path}.${key}`
         if (HIDDEN.test(at)) continue
-        // A part that may be left out has settings once the scenario has it.
-        const parts = raw.anyOf?.filter((o) => o.type !== 'null').map(resolve)
-        const optional = raw.anyOf && parts?.length === 1 && parts[0]!.properties
-        if (optional && !value[key]) continue
-        const here = optional ? parts[0]! : resolve(raw)
         const where = group ?? (key === 'mechanism' && files.scenario.stack ? 'Docking Probes' : GROUPS[key]) ?? label(key)
         const was = value[key] as Value
+        const some = resolve(raw).anyOf?.map(resolve).filter((o) => o.type !== 'null')
+        // A part a scenario may leave out, such as navigation errors, can be changed only where it is there.
+        const part = some?.length === 1 && some[0]!.properties ? some[0]! : undefined
+        if (part && !was) continue
+        const here = part ?? resolve(raw)
         const one = plain(key, here, at)
         if (one) { out.push({ ...one, label: item + (LABELS[at] ?? one.label), path: at, group: where, was }); continue }
         const kinds = here.anyOf?.map(resolve)

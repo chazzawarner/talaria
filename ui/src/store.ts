@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { api } from './api'
 import type { Listing } from './bindings/Listing'
+import { parseCampaign, type Campaign } from './campaign'
 import { events } from './events'
 import { endTime, parseRecord, type RunRecord } from './record'
 import type { Changes, Value } from './settings'
@@ -15,6 +16,10 @@ type State = {
   id?: string
   record?: RunRecord
   openError?: string
+  /** The open campaign, shown in place of a run. */
+  campaign?: Campaign
+  /** Why one of its runs could not be flown again. */
+  memberError?: string
   /** The recorded row every panel shows. The only notion of "now" in the interface. */
   k: number
   /** The row under the pointer, marked in every panel. It never changes what is open at `k`. */
@@ -55,7 +60,7 @@ async function show(id: string | undefined, read: () => Promise<string>) {
   } catch (e) {
     next = { id, record: undefined, openError: e instanceof Error ? e.message : String(e) }
   }
-  if (mine === opening) set({ ...next, speed: speedFor(get().record, next.record, get().speed), k: 0, hover: undefined, playing: false })
+  if (mine === opening) set({ ...next, speed: speedFor(get().record, next.record, get().speed), campaign: undefined, memberError: undefined, k: 0, hover: undefined, playing: false })
 }
 /** Shows recorded rows at a steady rate, so it slows down where the run was recorded more finely. */
 export const AUTO = 0
@@ -72,6 +77,37 @@ export const openRun = (id: string) => show(id, () => api.open(id))
 export async function pickRun() {
   const file = await api.pick().catch((e: unknown) => ({ error: e }))
   if (file !== null) await show(undefined, async () => { if (typeof file !== 'string') throw file.error; return file })
+}
+
+export async function openCampaign(id: string) {
+  const mine = ++opening
+  asked = undefined
+  let next: Partial<State>
+  try {
+    next = { campaign: parseCampaign(await api.campaign(id)), openError: undefined }
+  } catch (e) {
+    next = { campaign: undefined, openError: e instanceof Error ? e.message : String(e) }
+  }
+  if (mine === opening) set({ ...next, id, record: undefined, memberError: undefined, k: 0, hover: undefined, playing: false })
+}
+
+/** Flies one run of the open campaign again, on its own, and opens its record. */
+export async function openMember(index: number) {
+  const { id, campaign, job } = get()
+  if (!id || !campaign || job.state === 'running') return
+  const mine = opening
+  set({ job: { state: 'running', scenario: `${campaign.name}, run ${index}`, since: Date.now() }, memberError: undefined })
+  let problem: string | undefined
+  try {
+    const done = await api.member(id, index)
+    // Someone who has opened something else meanwhile keeps it.
+    if (done.id && mine === opening) await openRun(done.id)
+    if (!done.id) problem = done.output
+  } catch (e) {
+    problem = String(e)
+  }
+  set({ job: { state: 'idle' }, ...(get().campaign === campaign && { memberError: problem }) })
+  await refresh()
 }
 
 let listings = 0

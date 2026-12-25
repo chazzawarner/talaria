@@ -1,6 +1,7 @@
 import { invoke } from '@tauri-apps/api/core'
 import { api } from './api'
-import { openRun, runScenario, useStore } from './store'
+import { addPanel } from './dock'
+import { openCampaign, openMember, openRun, runScenario, useStore } from './store'
 
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -29,6 +30,20 @@ export async function smoke() {
       expect('  a 3D view opened', !!document.querySelector('.trajectory canvas'))
       const plots = document.querySelectorAll('.strip canvas').length
       expect(`  ${plots} plots`, s.record?.time.length ? plots >= 4 : plots === 0)
+    }
+    // The library answers for the craft and the problem, and the new panels draw what it says.
+    for (const [panel, drawn] of [['problem', '.equations math'], ['craft', '.craft-view .part']] as const) {
+      addPanel(panel)
+      for (let i = 0; i < 50 && !document.querySelector(drawn); i++) await pause(100)
+      expect(`${panel} panel`, !!document.querySelector(drawn))
+    }
+    for (const c of (await api.list()).campaigns) {
+      await openCampaign(c.id)
+      await pause(300)
+      const dots = document.querySelectorAll('.campaign [role=img] .landed, .campaign [role=img] .missed').length
+      expect(`campaign ${c.name}: ${c.passed} of ${c.runs} passed, ${dots} landings drawn`, c.runs > 0 && dots === c.runs)
+      await openMember(3)
+      expect(`  run 3 of it: ${useStore.getState().record?.verdict.reason ?? useStore.getState().memberError}`, !!useStore.getState().record && !useStore.getState().campaign)
     }
     // The edited run goes through the window itself: open it, weaken the engine, press Run.
     useStore.setState({ draft: { scenario: 'mars_descent_min_fuel.yaml', edits: { 'scenario.truth.thrust_scale': 0.8 } }, composing: true })

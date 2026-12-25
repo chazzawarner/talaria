@@ -31,7 +31,7 @@ from talaria_contracts import (
 from .. import plugins
 from ..config import Gravity, Positive, Vec3
 from ..control import ideal_rigid_navigation
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..verification import LENGTH_TOL_M, MASS_TOL_KG, THRUST_TOL_FRACTION, TILT_TOL_DEG, Check
 
 Array = NDArray[np.float64]
@@ -55,7 +55,7 @@ class Engine(_Model):
     min_thrust_n: Positive
     max_thrust_n: Positive
     isp_s: Positive
-    max_gimbal_deg: Annotated[float, Field(gt=0, lt=90)]
+    max_gimbal_deg: Annotated[float, Field(gt=0, lt=90)]  # how far it swings from the body's axis
     below_centre_m: Positive  # from the centre of mass down to where the thrust acts
 
     @model_validator(mode="after")
@@ -81,9 +81,10 @@ class Lander(_Model):
 
 
 class Limits(_Model):
+    # stay inside a cone above the target, this far from vertical
     glide_slope_half_angle_deg: Annotated[float, Field(gt=0, lt=90)] | None = None
-    max_tilt_deg: Annotated[float, Field(gt=0, lt=180)] | None = None
-    max_rate_deg_s: Positive | None = None
+    max_tilt_deg: Annotated[float, Field(gt=0, lt=180)] | None = None  # of the body, from upright
+    max_rate_deg_s: Positive | None = None  # fastest it may turn
 
 
 class Start(_Model):
@@ -99,15 +100,15 @@ class Target(_Model):
 
 
 class Guidance(_Model):
-    algorithm: str = "scvx"
-    config: dict[str, Any] = {}
+    algorithm: str = "scvx"  # the name of an installed algorithm
+    config: dict[str, Any] = {}  # options for that algorithm, by name
     gravity_m_s2: Gravity  # what guidance believes, not what the plant does
 
 
 class Truth(_Model):
     gravity_m_s2: Gravity
-    thrust_scale: Positive = 1.0
-    step_ms: Annotated[int, Field(gt=0, le=100)] = 1
+    thrust_scale: Positive = 1.0  # what the engine really gives, as a share of what is asked
+    step_ms: Annotated[int, Field(gt=0, le=100)] = 1  # of the simulation
 
 
 class Gates(_Model):
@@ -510,4 +511,106 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("attitude_landing", Scenario, execute, plot)
+def _sums(d: dict[str, Any]) -> dict[str, float]:
+    lander, engine = d["scenario"]["lander"], d["scenario"]["lander"]["engine"]
+    dry, wet = lander["dry_mass_kg"], lander["dry_mass_kg"] + lander["propellant_kg"]
+    weight = wet * math.hypot(*d["scenario"]["guidance"]["gravity_m_s2"])
+    return dict(
+        starting_mass_kg=wet,
+        delta_v_m_s=engine["isp_s"] * STANDARD_GRAVITY_M_S2 * math.log(wet / dry),
+        most_thrust_over_starting_weight=engine["max_thrust_n"] / weight,
+        least_thrust_over_starting_weight=engine["min_thrust_n"] / weight,
+    )
+
+
+ABOUT = About(
+    goal="Land in the least time with a lander that must turn to steer: its engine swivels a "
+    "little, and pushes from below the centre of mass.",
+    equations=(
+        Equation("minimise", "Flight time", "t_f"),
+        Equation("over", "Thrust", r"T(t), \quad 0 \le t \le t_f"),
+        Equation("dynamics", "Position", r"\dot r = v"),
+        Equation("dynamics", "Velocity", r"\dot v = g + \frac{R(q)\, T}{m}", ("g",)),
+        Equation(
+            "dynamics", "Mass", r"\dot m = -\frac{\lVert T \rVert}{I_{sp}\, g_0}", ("I_{sp}",)
+        ),
+        Equation("dynamics", "Attitude", r"\dot q = \tfrac{1}{2}\, q \otimes (0, \omega)"),
+        Equation(
+            "dynamics",
+            "Turning",
+            r"J\dot\omega = (0, 0, -\ell) \times T - \omega \times J\omega",
+            ("J", r"\ell"),
+        ),
+        Equation(
+            "limits",
+            "Thrust",
+            r"T_{\text{min}} \le \lVert T \rVert \le T_{\text{max}}",
+            (r"T_{\text{min}}", r"T_{\text{max}}"),
+        ),
+        Equation(
+            "limits",
+            "Swivel",
+            r"T_z \ge \lVert T \rVert \cos\delta_{\text{max}}",
+            (r"\delta_{\text{max}}",),
+        ),
+        Equation(
+            "limits",
+            "Glide slope",
+            r"\lVert (r - r_f)_{xy} \rVert \le (r - r_f)_z \tan\theta",
+            (r"\theta", "r_f"),
+        ),
+        Equation(
+            "limits",
+            "Tilt",
+            r"\hat z_{\text{body}} \cdot \hat z \ge \cos\phi_{\text{max}}",
+            (r"\phi_{\text{max}}",),
+        ),
+        Equation(
+            "limits",
+            "Turn rate",
+            r"\lVert \omega \rVert \le \omega_{\text{max}}",
+            (r"\omega_{\text{max}}",),
+        ),
+        Equation("limits", "Propellant", r"m \ge m_{\text{dry}}", (r"m_{\text{dry}}",)),
+        Equation("start", "Position", "r(0) = r_0", ("r_0",)),
+        Equation("start", "Velocity", "v(0) = v_0", ("v_0",)),
+        Equation("start", "Attitude", "q(0) = q_0", ("q_0",)),
+        Equation("start", "Turn rate", r"\omega(0) = \omega_0", (r"\omega_0",)),
+        Equation("start", "Mass", r"m(0) = m_{\text{dry}} + m_p", (r"m_{\text{dry}}", "m_p")),
+        Equation("end", "Position", "r(t_f) = r_f", ("r_f",)),
+        Equation("end", "Velocity", "v(t_f) = v_f", ("v_f",)),
+        Equation("end", "Attitude", r"q(t_f) = (1, 0, 0, 0)"),
+        Equation("end", "Turn rate", r"\omega(t_f) = 0"),
+        Equation("end", "Thrust", r"T_{xy}(t_f) = 0"),
+    ),
+    symbols=(
+        Symbol("r_0", "Start", "scenario.initial.position_m"),
+        Symbol("v_0", "Starting velocity", "scenario.initial.velocity_m_s"),
+        Symbol("q_0", "Starting attitude", "scenario.initial.attitude_deg"),
+        Symbol(r"\omega_0", "Starting turn rate", "scenario.initial.rate_deg_s"),
+        Symbol("r_f", "Target", "scenario.target.position_m"),
+        Symbol("v_f", "Velocity on arrival", "scenario.target.velocity_m_s"),
+        Symbol("g", "Gravity, as guidance believes", "scenario.guidance.gravity_m_s2"),
+        Symbol("J", "Inertia", "scenario.lander.inertia_kg_m2"),
+        Symbol(r"\ell", "Engine below centre of mass", "scenario.lander.engine.below_centre_m"),
+        Symbol(r"T_{\text{min}}", "Least thrust", "scenario.lander.engine.min_thrust_n"),
+        Symbol(r"T_{\text{max}}", "Most thrust", "scenario.lander.engine.max_thrust_n"),
+        Symbol("I_{sp}", "Specific impulse", "scenario.lander.engine.isp_s"),
+        Symbol(r"\delta_{\text{max}}", "Most swivel", "scenario.lander.engine.max_gimbal_deg"),
+        Symbol(r"m_{\text{dry}}", "Mass without propellant", "scenario.lander.dry_mass_kg"),
+        Symbol("m_p", "Starting propellant", "scenario.lander.propellant_kg"),
+        Symbol(
+            r"\theta", "Glide slope, from vertical", "scenario.limits.glide_slope_half_angle_deg"
+        ),
+        Symbol(r"\phi_{\text{max}}", "Most tilt", "scenario.limits.max_tilt_deg"),
+        Symbol(r"\omega_{\text{max}}", "Fastest turn", "scenario.limits.max_rate_deg_s"),
+    ),
+    evidence=(
+        "Szmuk and Açıkmeşe 2018 (arXiv:1802.03827): the same time from ten starting guesses",
+        "The plan flown open loop in Basilisk",
+    ),
+    craft=("lander",),
+    sums=_sums,
+)
+
+PROBLEM = Problem("attitude_landing", Scenario, execute, plot, ABOUT)

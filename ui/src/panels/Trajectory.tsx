@@ -69,6 +69,8 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
           {scene.ground && <group rotation={[0, scene.ground.slope, 0]}><Grid size={scene.size} /><NearGround /></group>}
           {scene.orbitPlane && <group rotation={[Math.PI / 2, 0, 0]}><Grid size={scene.size * 1.4} /></group>}
           {scene.glideHalfAngleDeg !== undefined && <GlideSlope angle={scene.glideHalfAngleDeg} size={scene.size} top={scene.top} />}
+          {scene.corridor && <CorridorNow of={scene.corridor} />}
+          {flown && scene.sites && <Sites scene={scene} />}
           {flown && <Flight scene={scene} />}
           <Place layer={layer} gizmo={gizmo} tall={scene.craft[0]!.tall} />
           <Picker pick={pick} scene={scene} />
@@ -78,6 +80,10 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
         {flown && <>
           {row('flown', 'Flown', 3)}
           {scene.plan.length > 0 && row('plan', 'Plan', 6)}
+          {scene.plans && <>
+            {row('plan', 'Current Plan', 6)}
+            <li title="Where guidance meant to go before it planned again"><i className="key" style={{ background: 'var(--plan)', height: 1 }} />Earlier Plans</li>
+          </>}
           {scene.planDots.length > 0 && <li title="The plan's own points. Nothing is drawn between them"><DotsIcon />Plan</li>}
           {scene.pushLabel && <li title={scene.pushNote}><i className="key" style={{ background: 'var(--force)', height: 3 }} />{scene.pushLabel}</li>}
           {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : c.shape.kind === 'model' && c.shape.model.startsWith('starship') ? <ShipIcon /> : c.shape.kind === 'model' && c.shape.model === 'clearspace_1' ? <ClawIcon /> : c.shape.kind === 'model' && c.shape.model === 'proba_1' ? <BoxIcon /> : c.shape.kind === 'model' && c.shape.model !== 'blue_ghost' ? <PortIcon turned={c.shape.model !== 'iss'} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
@@ -88,6 +94,11 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
         {site?.name === 'blue_ghost_m1' && <li title="NASA's Lunar Reconnaissance Orbiter Camera images and heights of the real place. Stones and pits under a metre are too small for them and are invented, and so is the dust. Images: NASA/GSFC/Arizona State University"><MeshIcon color="text-dim" />Mare Crisium <Tag>Fine Detail Invented</Tag></li>}
         {site?.name === 'earth_orbit' && <li title={`The ground is NASA's Blue Marble image. The clouds, where the sun is and which way the craft pass over the ground are invented${scene.craft.some((c) => c.shape.kind === 'model' && c.shape.model === 'iss') ? ". So is how the station's solar arrays and radiators are turned" : ''}`}><MeshIcon color="text-dim" />Earth <Tag>Light And Clouds Invented</Tag></li>}
         {site?.name === 'starbase' && <li title="The ground is an aerial photograph of Starbase from October 2024 (USDA) and a satellite image (USGS). The tower's outline and height are from a map and pictures of it; its details, the launch mount and the haze are invented. The sun is where it was for the photograph. On the day it was cloudy"><MeshIcon color="text-dim" />Starbase <Tag>Light And Detail Invented</Tag></li>}
+        {scene.corridor && <li title="The chaser closes in only while the middle of its ring is inside"><MeshIcon color="limit" />Approach Corridor</li>}
+        {flown && scene.aim && <li title="The place in space this phase of the flight is heading for"><i className="mark aim" />Aim Point</li>}
+        {flown && scene.sites && <li><i className="mark site" />Landing Site</li>}
+        {flown && scene.sites && scene.sites.length > 1 && <li title="Where it was going to land before guidance moved it"><i className="mark before" />Earlier Landing Site</li>}
+        {flown && scene.landing && <li title="It must come to rest inside this"><svg className="swatch" viewBox="0 0 16 12" aria-hidden><ellipse className="outline" cx="8" cy="6" rx="7" ry="4.5" /></svg>Landing Circle, {precise(scene.landing.radius)} m</li>}
         {scene.orbitPlane && <li><MeshIcon color="text-faint" />Orbit Plane</li>}
       </ul>
       <div className="views" role="group" aria-label="Camera">
@@ -106,6 +117,7 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
     </div>
   )
 }
+const CorridorNow = ({ of }: { of: NonNullable<Scene['corridor']> }) => <Corridor of={of} k={useStore((s) => s.k)} />
 type Hit = { k: number; craft?: string }
 type Pick = (x: number, y: number) => Hit | undefined
 
@@ -125,7 +137,7 @@ function eye(c: Scene['craft'][number], k: number): P | undefined {
 }
 
 /** A surface is keyed by a patch of mesh, so it is not read as a line. */
-const MeshIcon = ({ color }: { color: string }) => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M4 1h11l-3 10H1zM9.5 1l-3 10M2.5 6h11" fill="none" stroke={`var(--${color})`} strokeWidth="1.2" /></svg>
+export const MeshIcon = ({ color }: { color: string }) => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M4 1h11l-3 10H1zM9.5 1l-3 10M2.5 6h11" fill="none" stroke={`var(--${color})`} strokeWidth="1.2" /></svg>
 const DotsIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden>{[2.5, 8, 13.5].map((x) => <circle key={x} cx={x} cy="6" r="2" fill="var(--plan)" />)}</svg>
 const LanderIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M5 2h6l1 5H4z" fill="var(--craft)" /><path d="M4.5 6 2 11M11.5 6 14 11" stroke="var(--craft)" strokeWidth="1.4" /></svg>
 
@@ -208,7 +220,7 @@ function Camera({ rig, follow, scene }: { rig: RefObject<Rig | null>; follow: bo
   return <OrbitControls ref={controls as never} makeDefault enableDamping={false} enablePan={!follow} maxPolarAngle={low} minDistance={closest} maxDistance={scene.size * 12} />
 }
 
-function Grid({ size }: { size: number }) {
+export function Grid({ size, color = 'line' }: { size: number; color?: string }) {
   const step = 10 ** Math.floor(Math.log10(size)) / 2
   const half = Math.ceil(size / step) * step * 0.75
   const n = Math.round(half / step)
@@ -217,11 +229,11 @@ function Grid({ size }: { size: number }) {
     for (let i = -n; i <= n; i++) out.push([i * step, -n * step, 0], [i * step, n * step, 0], [-n * step, i * step, 0], [n * step, i * step, 0])
     return out
   }, [n, step])
-  return <Line points={points} segments color={token('line')} lineWidth={1} />
+  return <Line points={points} segments color={token(color)} lineWidth={1} />
 }
 
 /** Five-metre squares round the target, to judge the lander's size by. From far off they would only be a smudge. */
-function NearGround() {
+export function NearGround() {
   const grid = useRef<Line2>(null)
   useFrame(({ camera }) => { grid.current!.visible = camera.position.length() < 400 })
   const points = useMemo(() => Array.from({ length: 21 }, (_, i) => (i - 10) * 5).flatMap((v): P[] => [[v, -50, 0], [v, 50, 0], [-50, v, 0], [50, v, 0]]), [])
@@ -229,7 +241,7 @@ function NearGround() {
 }
 
 /** The recorded limit as a shape: a cone with its point on the target. */
-function GlideSlope({ angle, size, top }: { angle: number; size: number; top: number }) {
+export function GlideSlope({ angle, size, top, lit }: { angle: number; size: number; top: number; lit?: boolean }) {
   const { rings, spokes } = useMemo(() => {
     const slope = Math.tan((angle * Math.PI) / 180)
     const height = Math.min(top, (size * 0.9) / slope) // A shallow limit would otherwise fill the view.
@@ -239,15 +251,48 @@ function GlideSlope({ angle, size, top }: { angle: number; size: number; top: nu
       spokes: Array.from({ length: 16 }, (_, i) => [[0, 0, 0] as P, around(height, i, 16)]).flat(),
     }
   }, [angle, size, top])
-  const color = token('limit')
+  const color = token(lit ? 'focus' : 'limit')
   return <>
-    {rings.map((points, i) => <Line key={i} points={points} color={color} lineWidth={1.2} transparent opacity={0.6} />)}
-    <Line points={spokes} segments color={color} lineWidth={1} transparent opacity={0.28} />
+    {rings.map((points, i) => <Line key={i} points={points} color={color} lineWidth={lit ? 2.4 : 1.2} transparent opacity={lit ? 1 : 0.6} />)}
+    <Line points={spokes} segments color={color} lineWidth={lit ? 1.6 : 1} transparent opacity={lit ? 0.7 : 0.28} />
+  </>
+}
+
+/** The cone a craft must be inside to come closer, on the port it opens from. It opens along -x. */
+export function Corridor({ of: c, k, lit }: { of: NonNullable<Scene['corridor']>; k: number; lit?: boolean }) {
+  const { rings, sides } = useMemo(() => {
+    const on = (x: number, i: number, n: number): P => { const [w, a] = [c.radius + c.slope * x, (2 * Math.PI * i) / n]; return [c.from[0] - x, c.from[1] + w * Math.cos(a), c.from[2] + w * Math.sin(a)] }
+    return { rings: [0, 0.25, 0.5, 0.75, 1].map((f) => Array.from({ length: 49 }, (_, i) => on(f * c.long, i, 48))), sides: Array.from({ length: 12 }, (_, i) => [on(0, i, 12), on(c.long, i, 12)]).flat() }
+  }, [c])
+  const at = c.on.path[k]
+  if (!at) return null
+  const color = token(lit ? 'focus' : 'limit')
+  return <group position={at} quaternion={c.on.turn(k)}>
+    {rings.map((points, i) => <Line key={i} points={points} color={color} lineWidth={lit ? 2.4 : 1.4} transparent opacity={lit ? 1 : 0.75} />)}
+    <Line points={sides} segments color={color} lineWidth={lit ? 1.6 : 1} transparent opacity={lit ? 0.8 : 0.4} />
+  </group>
+}
+
+/** Where it is to land now, how near it must come, and the way the site has moved. */
+function Sites({ scene }: { scene: Scene }) {
+  const k = useStore((s) => s.k)
+  const canvas = useThree((s) => s.gl.domElement)
+  const sites = scene.sites!.filter((s) => s.k <= k)
+  const { at } = sites.at(-1)!
+  const { landing } = scene
+  const circle = useMemo(() => landing && Array.from({ length: 65 }, (_, i): P => {
+    const [x, y] = [landing.radius * Math.cos((i * Math.PI) / 32), landing.radius * Math.sin((i * Math.PI) / 32)]
+    return [at[0] + x, at[1] + y, at[2] + (at[0] + x) * landing.rises[0] + (at[1] + y) * landing.rises[1] + 0.03]
+  }), [landing, at])
+  const color = token('limit', canvas)
+  return <>
+    {circle && <Line points={circle} color={color} lineWidth={2} transparent depthTest={false} renderOrder={4} />}
+    {sites.slice(1).map((s, i) => <Line key={s.k} points={[sites[i]!.at, s.at]} color={color} lineWidth={2} dashed dashSize={s.moved / 16} gapSize={s.moved / 24} transparent depthTest={false} renderOrder={4} />)}
   </>
 }
 
 /** Labels are ordinary page elements above the canvas. Each carries its position in the scene. */
-const Label = ({ at, kind, children }: { at: P; kind: string; children?: ReactNode }) => (
+export const Label = ({ at, kind, children }: { at: P; kind: string; children?: ReactNode }) => (
   <span className={`label-3d ${kind}`} data-at={at.join()}><i>{kind === 'end' && <Icon name="cross" />}</i>{children}</span>
 )
 
@@ -258,9 +303,13 @@ function Labels({ record: r, scene, layer }: { record: RunRecord; scene: Scene; 
   const over = useStore((s) => s.hover)
   const ghost = over === undefined || over === k ? undefined : path[over]
   const point = shape.kind === 'point'
+  const sites = scene.sites?.filter((s) => s.k <= k)
+  const aim = scene.aim?.(k)
   return (
     <div className="labels" ref={layer} data-testid="viewport-time" data-time={r.time[k]}>
-      {scene.target && (point || !now || k < r.time.length - 1) && <Label at={scene.target} kind="target">{point && 'Target'}</Label>}
+      {sites?.map((s, i) => { const last = i === sites.length - 1; return <Label key={s.k} at={s.at} kind={last ? 'target site' : 'target before'}>{last && i > 0 && `Site Moved ${s.moved.toFixed(0)} m`}</Label> })}
+      {aim && <Label at={aim} kind="aim" />}
+      {!sites && scene.target && (point || !now || k < r.time.length - 1) && <Label at={scene.target} kind="target">{point && 'Target'}</Label>}
       {!path.length && scene.start && <Label at={scene.start} kind="start">Start</Label>}
       {!r.verdict.passed && path.length > 0 && <Label at={path.at(-1)!} kind="end" />}
       {ghost && <Label at={ghost} kind="ghost" />}
@@ -292,7 +341,7 @@ function Gizmo({ box, frame, onPick }: { box: RefObject<HTMLDivElement | null>; 
 }
 
 /** Moves the labels to where the camera sees their positions, whenever the scene is drawn. */
-function Place({ layer, gizmo, tall }: { tall: number; layer: RefObject<HTMLDivElement | null>; gizmo: RefObject<HTMLDivElement | null> }) {
+export function Place({ layer, gizmo, tall = 0 }: { tall?: number; layer: RefObject<HTMLDivElement | null>; gizmo?: RefObject<HTMLDivElement | null> }) {
   useFrame(({ camera, size }) => {
     camera.updateMatrixWorld()
     for (const el of layer.current?.children ?? []) {
@@ -305,8 +354,8 @@ function Place({ layer, gizmo, tall }: { tall: number; layer: RefObject<HTMLDivE
       }
     }
     const turn = camera.quaternion.clone().invert()
-    const lines = gizmo.current?.querySelectorAll('line')
-    gizmo.current?.querySelectorAll('button').forEach((el, n) => {
+    const lines = gizmo?.current?.querySelectorAll('line')
+    gizmo?.current?.querySelectorAll('button').forEach((el, n) => {
       const v = new Vector3(...(el.dataset.at!.split(',').map(Number) as P)).applyQuaternion(turn).multiplyScalar(34)
       el.style.transform = `translate(${v.x}px, ${-v.y}px)`
       el.style.zIndex = String(Math.round(v.z) + 40)
@@ -314,6 +363,14 @@ function Place({ layer, gizmo, tall }: { tall: number; layer: RefObject<HTMLDivE
     })
   })
   return null
+}
+
+/** The plan being flown, over those it replaced. Each runs from where it began to where it meant to end. */
+function Plans({ plans, color }: { plans: NonNullable<Scene['plans']>; color: string }) {
+  const now = useStore((s) => plans.at(s.k))
+  return plans.paths.slice(0, now + 1).map((points, i) => i === now
+    ? <Line key={i} points={points} color={color} lineWidth={7} transparent opacity={0.6} depthWrite={false} renderOrder={1} />
+    : <Line key={`${i} before`} points={points} color={color} lineWidth={1.2} transparent opacity={0.6} depthWrite={false} renderOrder={1} />)
 }
 
 function Flight({ scene }: { scene: Scene }) {
@@ -333,6 +390,7 @@ function Flight({ scene }: { scene: Scene }) {
   if (!now) return null
   return <>
     {scene.plan.length > 1 && <Line points={scene.plan} color={ink('plan')} lineWidth={7} transparent opacity={0.45} depthWrite={false} renderOrder={1} />}
+    {scene.plans && <Plans plans={scene.plans} color={ink('plan')} />}
     {scene.planDots.length > 0 && <Dots at={scene.planDots} />}
     {path.length > 1 && <>
       <Line points={path} color={ink('flown')} lineWidth={1.2} transparent depthWrite={false} opacity={0.7} renderOrder={2} />
@@ -346,18 +404,19 @@ function Flight({ scene }: { scene: Scene }) {
   </>
 }
 
-/** The plan's own points, the same size from anywhere. */
-function Dots({ at }: { at: P[] }) {
+/** Marks of the same size from anywhere. A cross is for a failure, so that it never rests on colour alone. */
+export function Dots({ at, color = 'plan', cross = false, size = 8, over = false }: { at: P[]; color?: string; cross?: boolean; size?: number; over?: boolean }) {
   const positions = useMemo(() => new Float32Array(at.flat()), [at])
   const round = useMemo(() => {
     const c = Object.assign(document.createElement('canvas'), { width: 32, height: 32 })
     const pen = c.getContext('2d')!
-    pen.fillStyle = 'white'
-    pen.arc(16, 16, 15, 0, 2 * Math.PI)
-    pen.fill()
+    pen.fillStyle = pen.strokeStyle = 'white'
+    pen.lineWidth = 7
+    if (cross) { pen.moveTo(4, 4); pen.lineTo(28, 28); pen.moveTo(28, 4); pen.lineTo(4, 28); pen.stroke() }
+    else { pen.arc(16, 16, 15, 0, 2 * Math.PI); pen.fill() }
     return new CanvasTexture(c)
-  }, [])
-  return <points key={at.length} renderOrder={1}><bufferGeometry><bufferAttribute attach="attributes-position" args={[positions, 3]} /></bufferGeometry><pointsMaterial color={token('plan')} size={8} map={round} sizeAttenuation={false} transparent depthWrite={false} /></points>
+  }, [cross])
+  return <points key={at.length} renderOrder={over ? 21 : 4}><bufferGeometry><bufferAttribute attach="attributes-position" args={[positions, 3]} /></bufferGeometry><pointsMaterial color={token(color)} size={size} map={round} sizeAttenuation={false} transparent depthTest={!over} depthWrite={false} /></points>
 }
 
 /** Where the craft is over the ground, straight down: a shadow in the air, a ring once it touches. */
@@ -373,7 +432,7 @@ function Below({ at, slope, footprint: { shape }, touching }: { at: P; slope: nu
   </>
 }
 
-class NoWebGL extends Component<{ children: ReactNode }, { error?: Error }> {
+export class NoWebGL extends Component<{ children: ReactNode }, { error?: Error }> {
   state: { error?: Error } = {}
   static getDerivedStateFromError = (error: Error) => ({ error })
   render = () => (this.state.error ? <Empty title="No 3D View">{this.state.error.message}</Empty> : this.props.children)

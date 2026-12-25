@@ -4,7 +4,7 @@ import { blank, changes, partProblem, problem, settings, type ScenarioFile } fro
 
 const file: ScenarioFile = JSON.parse(readFileSync('tests/scenario.json', 'utf8'))
 const all = settings(file, 'gfold')
-const others = ['docking', 'mars_touchdown', 'szmuk2018_out_of_plane', 'carter1991_case3', 'blue_ghost_m1', 'crew_dragon_demo2', 'starship_flight15', 'starship_refuelling', 'artemis_iii_docking', 'clearspace_1_proba_1'].map((n) => JSON.parse(readFileSync(`tests/scenarios/${n}.json`, 'utf8')) as ScenarioFile)
+const others = ['docking', 'mars_touchdown', 'szmuk2018_out_of_plane', 'carter1991_case3', 'blue_ghost_m1', 'crew_dragon_demo2', 'starship_flight15', 'starship_refuelling', 'artemis_iii_docking', 'mars_descent_noisy', 'clearspace_1_proba_1'].map((n) => JSON.parse(readFileSync(`tests/scenarios/${n}.json`, 'utf8')) as ScenarioFile)
 const at = (path: string) => all.find((s) => s.path === path)!
 
 /** Readings from the real flight are evidence, not settings. Neither is a list with nothing in it, nor a whole part that is left out. */
@@ -16,7 +16,7 @@ test('every number in the scenario and vehicle is a setting, except drawing hint
       : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => numbers(x, `${path}.${k}`)) : []
   for (const f of [file, ...others]) {
     const expected = [...numbers(f.files.scenario, 'scenario'), ...numbers(f.files.vehicle, 'vehicle')]
-      .filter((p) => !p.includes('.visual.') && !NOT_SET.test(p)).map((p) => p.replace('final_time.search_s', 'final_time'))
+      .filter((p) => !p.includes('.visual.') && !NOT_SET.test(p)).map((p) => p.replace(/final_time\.(search|fixed)_s/, 'final_time'))
       // A list that may hold any number of numbers is set one at a time.
       .flatMap((p) => (p.endsWith('.around_deg') ? [`${p}.0`, `${p}.1`] : [p]))
     expect(settings(f, f.files.scenario.guidance?.algorithm ?? '').map((s) => s.path).sort()).toEqual(expected.sort())

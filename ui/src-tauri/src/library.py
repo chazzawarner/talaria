@@ -2,7 +2,9 @@
 
 `show FILE` prints the scenario, its vehicle if it has one, and what the library accepts. `run FILE`
 reads {"guidance": name or null, "changes": {"dotted.path": value}} from standard input, applies it
-to what the files say, and records the run. The files themselves are never written.
+to what the files say, and records the run. The files themselves are never written. `describe` reads
+a record's {"scenario", "vehicle"} and prints what `talaria describe` says of them. `member FILE`
+reads {"index": N} and records that run of a campaign on its own.
 """
 
 import json
@@ -13,7 +15,9 @@ from typing import Any
 import yaml
 from pydantic import BaseModel, ValidationError
 from talaria_lab import Scenario, Vehicle, execute, load, save
+from talaria_lab.campaign import Campaign, member
 from talaria_lab.config import load_yaml
+from talaria_lab.describe import describe
 from talaria_lab.experiment import guidance_names
 from talaria_lab.problems import pose
 
@@ -80,6 +84,13 @@ try:
     if sys.argv[1] == "show":
         files, schema, algorithms = read(Path(sys.argv[2]))
         print(json.dumps({"files": files, "schema": schema, "algorithms": algorithms}))
+    elif sys.argv[1] == "describe":
+        print(json.dumps(describe(json.load(sys.stdin))))
+    elif sys.argv[1] == "member":
+        flown = json.loads(Path(sys.argv[2]).read_text())
+        plan = Campaign.model_validate(flown["campaign"])
+        inputs, _ = member(plan, flown["inputs"], json.load(sys.stdin)["index"])
+        print(f"artefacts {record(inputs)}")
     else:
         run(Path(sys.argv[2]), **json.load(sys.stdin))
 except ValidationError as error:

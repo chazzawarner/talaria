@@ -10,7 +10,7 @@ from typing import Protocol, runtime_checkable
 import numpy as np
 
 from .states import STANDARD_GRAVITY_M_S2, NavigationState, Vector, _require, _vector
-from .trajectory import Trajectory
+from .trajectory import Array, Trajectory
 
 
 @dataclass(frozen=True)
@@ -100,12 +100,35 @@ class SolverDiagnostics:
 
 
 @dataclass(frozen=True)
+class InfeasibilityProof:
+    """Why no solution exists, in a form anyone can check without solving anything.
+
+    The solver was asked for x with s = b - A x, and s in a product of cones. It claims that `z`,
+    which lies in the dual cones, has A'z = 0 and b'z < 0. Any x would then give 0 <= z's = b'z < 0.
+    `A` is given by its non-zero entries.
+    """
+
+    rows: Array
+    columns: Array
+    values: Array
+    b: Array
+    # In order down the rows: ("zero" | "nonnegative" | "second_order" | "exponential", size).
+    cones: tuple[tuple[str, int], ...]
+    z: Array
+
+
+@dataclass(frozen=True)
 class GuidanceSolution:
     status: GuidanceStatus
     diagnostics: SolverDiagnostics
     trajectory: Trajectory | None = None
+    proof: InfeasibilityProof | None = None  # may come with INFEASIBLE
 
     def __post_init__(self) -> None:
+        _require(
+            self.proof is None or self.status is GuidanceStatus.INFEASIBLE,
+            "a proof of infeasibility needs that status",
+        )
         _require(
             (self.trajectory is not None) == (self.status is GuidanceStatus.SOLVED),
             "a trajectory is present exactly when status is SOLVED",
@@ -117,3 +140,18 @@ class GuidanceAlgorithm(Protocol):
     """Constructed with its own keyword configuration; solve() is a pure function."""
 
     def solve(self, problem: PoweredDescentProblem) -> GuidanceSolution: ...
+
+
+@runtime_checkable
+class InFlightGuidance(GuidanceAlgorithm, Protocol):
+    """Guidance that may change its plan in flight. When, why and how is up to it.
+
+    `update` is called once a control period with the problem as it now stands: from where
+    navigation says the craft is, with the time left on `plan`, the one being flown. It returns
+    None to carry on. A new plan's `epoch_ns` is when it takes over, now or later, and the plan may
+    end whenever it likes. A fresh object is made for each flight, so `update` may keep notes.
+    """
+
+    def update(
+        self, problem: PoweredDescentProblem, plan: Trajectory
+    ) -> GuidanceSolution | None: ...

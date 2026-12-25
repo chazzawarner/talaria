@@ -13,4 +13,10 @@ engine:
   min_thrust_n: 4972
   max_thrust_n: 13260
   isp_s: 200.476
+sources:
+  dry_mass_kg: "published: Blackmore et al. 2010, Eq. 72"
+  initial_propellant_kg: "published: Blackmore et al. 2010, Eq. 72"
+  engine: "published: Blackmore et al. 2010, Eq. 72"
+  engine.isp_s: "inferred: 225 s times cos 27 degrees, since the thrusts are net of the engines' cant"
+  visual: chosen
 visual: {body_radius_m: 1.8, body_height_m: 1.8}
