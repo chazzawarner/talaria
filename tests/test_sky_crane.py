@@ -619,8 +619,16 @@ def test_a_watch_too_eager_takes_letting_go_for_touching_down():
 
 
 def test_a_rover_on_too_steep_a_slope_does_not_stand():
+    """It tips right over. It rocks as it is let go, on a wheel or two or none, which differs
+    between computers, and with none it counts as dropped. So the outcome is tested below."""
     record = solve(case(ground={"slope_deg": 36, "friction": 0.4}, gates={"tilt_deg": 20}))
-    assert record.outcome in ("tipped_over", "not_at_rest") and not record.passed
+    assert not record.passed and record.telemetry["rover_tilt_deg"][-1] > 60
+
+
+def test_a_rover_that_leans_more_than_it_may_has_tipped_over():
+    record = solve(case(ground={"slope_deg": 12, "friction": 1.0}, gates={"tilt_deg": 5}))
+    assert check(record, "let go: wheels off the ground").value == 0
+    assert record.outcome == "tipped_over" and not record.passed
 
 
 def test_a_rover_slides_where_the_slope_is_steeper_than_friction_holds():
