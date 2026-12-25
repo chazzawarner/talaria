@@ -22,6 +22,7 @@ from ..config import Finite, NonNegative, Positive, Vec3
 from ..control import ideal_rigid_navigation
 from ..crane_flight import (
     BURN,
+    COAST,
     CONSTANT_VELOCITY,
     DEPLOY,
     HOVER,
@@ -133,6 +134,7 @@ class Ground(_Model):
     slope_deg: Annotated[float, Field(ge=0, lt=45)]
     downhill_deg: Annotated[float, Field(ge=0, lt=360)]  # from north
     friction: Positive
+    stage_falls_at_m: Finite = 0.0  # height of the ground where the stage comes down, from here
 
     @property
     def up(self) -> Vector:
@@ -669,7 +671,8 @@ class _Landing:
             self._watch()
             if self._repeat is not None and self.touch is not None:
                 return
-            if self.stage.position_m[2] < s.stage.height_m / 2:
+            ground = s.ground.stage_falls_at_m if self.computer.phase == COAST else 0.0
+            if self.stage.position_m[2] < ground + s.stage.height_m / 2:
                 self.outcome = "flown_away" if self.cut_s is not None else "stage_hit_the_ground"
                 self._note(orders)
                 return

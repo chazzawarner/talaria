@@ -50,7 +50,7 @@ rover:
     spring_n_m_rad: 300
     damping_n_m_s_rad: 600
 bridles: {stiffness_n: 1.0e+6, damping_n_s: 3400}
-ground: {slope_deg: 1.2, downhill_deg: 40, friction: 0.7}
+ground: {slope_deg: 1.2, downhill_deg: 40, friction: 0.7, stage_falls_at_m: 4.0}
 initial:
   position_m: [-609.2, 452.5, 2166.5]
   velocity_m_s: [11.93, -2.73, -80.41]

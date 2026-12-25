@@ -556,7 +556,9 @@ def test_let_go_the_stage_flies_as_a_thrown_stone(landed, log):
     at, v = log["position_m"][coast[0]], log["velocity_m_s"][coast[0]]
     fell = at + v * t[:, None] - 0.5 * G * np.array([0, 0, 1]) * t[:, None] ** 2
     np.testing.assert_allclose(log["position_m"][coast], fell, atol=1e-3)
-    assert log["position_m"][-1, 2] < 0.95 <= log["position_m"][-2, 2] + 1
+    # It ends in the period where its middle is half its height over the ground there: 3 m, and 0.95.
+    sinks = -v[2] + G * t[-1]
+    assert 0 < 3.95 - log["position_m"][-1, 2] < sinks / 64
 
 
 def test_how_it_touches_is_read_from_the_rover_just_before():

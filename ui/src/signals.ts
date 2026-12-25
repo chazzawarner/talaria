@@ -35,7 +35,7 @@ type Known = Pick<Signal, 'underLabel' | 'held' | 'note' | 'aside'> & { /** Show
 const BODY = axes('')
 const [MAX, MIN] = ['Max', 'Min'].map((label) => (value?: number | null): Limit[] => (value == null ? [] : [{ label, value }])) as [(v?: number | null) => Limit[], (v?: number | null) => Limit[]]
 const ARMS = ['Capture 1 Shoulder', 'Capture 1 Elbow', 'Capture 1 Finger', 'Capture 2 Shoulder', 'Capture 2 Elbow', 'Capture 2 Finger', 'Blocker 1', 'Blocker 2']
-const ENGINES = ['Front Left Outer', 'Front Left Inner', 'Front Right Outer', 'Front Right Inner', 'Rear Left Outer', 'Rear Left Inner', 'Rear Right Outer', 'Rear Right Inner']
+const ENGINES = ['FL Out', 'FL In', 'FR Out', 'FR In', 'RL Out', 'RL In', 'RR Out', 'RR In']
 const BRIDLES = ['Front', 'Left', 'Right']
 /** What a record of two craft that only names one of them says of the other. */
 const STAGE = /^(position_m|velocity_m_s|quaternion|omega_rad_s|mass_kg)$/
@@ -126,15 +126,15 @@ const KNOWN: Record<string, Known> = {
   held: { label: 'Held', unit: 'yes = 1' },
   hooked: { label: 'Hooks Closed', unit: 'yes = 1' },
   latched: { label: 'Latched', unit: 'yes = 1' },
-  order_n: { label: 'Thrust Orders', parts: ENGINES, held: true, note: 'To each engine: front and rear, left and right, and on each side the outer one first' },
-  'sky_crane.thrust_n': { label: 'Engine Thrust', parts: ENGINES, note: 'Of each engine. It follows its order at a limited rate', limits: (r) => MAX(r.scenario.stage?.engines?.most_n) },
+  order_n: { label: 'Thrust Orders', parts: ENGINES, held: true, note: 'To each engine, front or rear and left or right. Of each pair, the outer one leans out' },
+  'sky_crane.thrust_n': { label: 'Engine Thrust', parts: ENGINES, note: 'Of each engine, front or rear and left or right. It follows its order at a limited rate', limits: (r) => MAX(r.scenario.stage?.engines?.most_n) },
   effective_mass_kg: { label: 'Mass Held Up', note: 'The upward thrust asked for, over gravity. The rover is taken to be down once its average falls below the line', limits: (r) => { const v = r.scenario.flight?.watch?.mean_kg; return v ? [{ label: 'Down Below', value: v }] : [] } },
   lean_deg: { label: 'Lean', note: "Of the stage's axis from vertical", limits: (r) => MAX(r.scenario.flight?.max_lean_deg) },
   'sky_crane.attitude_error_deg': { label: 'Attitude Error', note: 'How far the stage is turned from where it should point' },
   rover_tilt_deg: { label: 'Tilt', note: 'Of the rover from vertical', limits: (r) => [{ label: 'Max At Rest', value: r.scenario.gates?.tilt_deg }].filter((l) => l.value != null) },
   swing_deg: { label: 'Swing', note: 'Of the rover under the stage, from straight down. It is 0 until the rover is let go', limits: (r) => MAX(r.scenario.gates?.swing_deg) },
   leg_deg: { label: 'Leg Joints', parts: ['Left Rocker', 'Left Front', 'Left Rear', 'Left Bogie', 'Right Rocker', 'Right Front', 'Right Rear', 'Right Bogie'], note: 'Of each part from where it was folded. Lowering the front counts as positive', aside: true },
-  wheels_down: { label: 'Wheels On The Ground', unit: 'touching = 1', parts: ['Left Front', 'Left Middle', 'Left Rear', 'Right Front', 'Right Middle', 'Right Rear'] },
+  wheels_down: { label: 'Wheels On The Ground', unit: 'touching = 1', parts: ['L Front', 'L Mid', 'L Rear', 'R Front', 'R Mid', 'R Rear'], note: 'On the left and on the right' },
   bridle_out_m: { label: 'Bridle Paid Out', parts: BRIDLES },
   bridle_pull_n: { label: 'Bridle Pull', parts: BRIDLES, note: 'A bridle can pull and cannot push' },
   bridles_cut: { label: 'Bridles Cut', unit: 'yes = 1' },

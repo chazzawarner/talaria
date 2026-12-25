@@ -37,7 +37,7 @@ const LABELS: Record<string, string> = { 'scenario.guidance.gravity_m_s2': 'Assu
   'scenario.stack.ramp_s': 'Time To Open Or Close Valves', 'scenario.stack.after_s': 'Time Afterwards', 'scenario.chaser.afloat': 'Liquid Starts At, 0 Bottom To 1 Top', 'scenario.target.afloat': 'Liquid Starts At, 0 Bottom To 1 Top',
   'scenario.flight.hold_m': 'Hold Position', 'scenario.flight.hold_s': 'Hold Time', 'scenario.flight.final_m': 'Straight Way In From', 'scenario.flight.trigger_m': 'Arms Close From', 'scenario.flight.envelope_m': 'Arms Close Within, Sideways', 'scenario.flight.meeting.renew_s': 'Path Redrawn Every',
   'scenario.gates.lateral_m_s': 'Lateral Speed', 'scenario.gates.mismatch_deg_s': 'Turning Mismatch', 'scenario.stop.rest_s': 'Time At Rest', 'scenario.stop.steady_s': 'Time Afterwards', 'scenario.target.turned_deg': 'Turned At Start',
-  'scenario.rover.legs.pivot_m': 'Leg Pivot', 'scenario.rover.eyes_m': 'Bridle Eye', 'scenario.rover.legs.bogie_m': 'Bogie Hinge' }
+  'scenario.ground.stage_falls_at_m': 'Height Where The Stage Falls', 'scenario.rover.legs.pivot_m': 'Leg Pivot', 'scenario.rover.eyes_m': 'Bridle Eye', 'scenario.rover.legs.bogie_m': 'Bogie Hinge' }
 /** Drawing hints, which nothing in a run reads, and measurements of a real flight, which are not settings. */
 const HIDDEN = /\.visual$|^scenario\.reference$/
 
