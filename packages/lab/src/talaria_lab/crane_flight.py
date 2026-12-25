@@ -107,7 +107,7 @@ class Share:
         self._e, self._used = engines, list(used)
         self._arms = engines.arms(used, centre_m)
         self._even = np.linalg.pinv(self._arms)
-        self._weights = np.array([0.1, 1.0, 1.0, 1.0])
+        self._weights = np.array([0.01, 1.0, 1.0, 1.0])
 
     def __call__(self, lift_n: float, torque: Vector) -> Vector:
         e, wanted = self._e, np.array([lift_n, *torque])

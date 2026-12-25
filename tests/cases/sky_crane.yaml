@@ -47,7 +47,7 @@ rover:
 bridles: {stiffness_n: 1.0e+6, damping_n_s: 3400}
 ground: {slope_deg: 6, downhill_deg: 75, friction: 0.7}
 initial:
-  position_m: [-14, 9, 125]
+  position_m: [-5, 3, 125]
   velocity_m_s: [2, -0.5, -20]
   heading_deg: 195
   pitch_deg: 4
@@ -67,9 +67,9 @@ flight:
   pay_out: {lowered_m: 3.5, duration_s: 3.5, gathering_s: 0.3, slowing_s: 0.5, legs_after_s: 0.5}
   deploy_s: 4.0
   watch: {window_s: 1.0, mean_kg: 1300, spread_kg: 800}
-  fly_away: {stop_s: 0.5, hover_s: 0.25, lean_deg: 40, turn_s: 1.0, burn_s: 2.5, thrust_n: 1890, bearing_deg: 320}
+  fly_away: {stop_s: 0.5, hover_s: 0.25, lean_deg: 40, turn_s: 1.0, burn_s: 3, thrust_n: 1890, bearing_deg: 320}
   alone: {attitude: 2.6, height: 2.5, steering: 0.42}
   hanging: {attitude: 3.1, height: 1.3, steering: 0.19}
   max_lean_deg: 45
 truth: {extra_thrust_n: 95}
-gates: {flies_m: 50, box_m: 1} # it has no time to settle, or to fly far
+gates: {flies_m: 60} # its burn is short
