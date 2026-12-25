@@ -147,5 +147,5 @@
 67. What are the real moments of inertia, and exactly where are the engines? The first are chosen and the second scaled from a drawing.
 68. How does the real allocation share a lift among engines, and where does the 3.6% more propellant here come from? Every phase but two uses more.
 69. What did the exhaust do to the ground and the rover? It dug holes for Curiosity. Nothing here pushes back.
-70. How hard is a stiff latch pulled on while a joined pair flies at 20 ms steps? Read there, the share that comes from turning is 4.5% low. At 5 ms it is right
-    to 0.3%, and at 2.5 ms to 1 part in 100,000. What moves is not affected, and every peak we report is at 5 ms or less, but for the locks in refuelling.
+70. How hard is a stiff latch pulled on while a joined pair flies at 20 ms steps? Read there, the share that comes from turning is 4.5% low. At 10 ms it is right
+    to 0.2%, and at 2.5 ms to 1 part in 100,000. What moves is not affected. Every peak we report is read at 10 ms or less, but for the locks in refuelling, which are softer.

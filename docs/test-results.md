@@ -516,7 +516,7 @@ test. The last: with two ropes being paid out, cutting one set the other back to
 **The everyday tests** take 53 s, against 57 s for the branch this one was merged with, on one Mac. The wall time varies by more than the new tests add; their
 processor time is 22 s more, spread over the cores (312 s against 290).
 
-**Reviewed.** 38 more bugs were planted and each signal zeroed again. Eight got past: a phase that ends a period late, friction not read, legs not down at the touch,
+**Reviewed.** 39 more bugs were planted, two of them in the ropes, and each signal zeroed again. Eight got past: a phase that ends a period late, friction not read, legs not down at the touch,
 half-step timing, where propellant is counted from, the rover's speed at rest, and two of the books never seen to fail. Each has a test now. One bug changed nothing,
 because the line it removed did nothing.
 

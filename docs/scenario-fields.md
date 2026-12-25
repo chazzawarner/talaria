@@ -898,7 +898,7 @@ Written by `docs/fields.py` from the code that checks these files. [Interfaces](
 | `reference.source` | text | needed |  |
 | `reference.track` | list of 4 numbers, each number, ≥ 0 | needed | Seconds, then east, north and up of the stage's centre of mass. |
 | `reference.track_rms_m` | number > 0 | needed | The most this flight may differ. |
-| `reference.used_kg` | number > 0 | needed | Propellant, from the first engine lit to the bridles cut. |
+| `reference.used_kg` | number > 0 | needed | Propellant, from the start to the bridles cut. |
 | `reference.used_off` | number > 0 | needed | Share of it. |
 | `reference.sensed_s` | number > 0 | needed | From the first wheel down to the ground being noticed. |
 | `reference.sensed_off_s` | number > 0 | needed |  |
