@@ -22,7 +22,7 @@ steps in place of 10 it needs 68 on both, and the time moves by 1e-7 s against a
 14 s. They now run in three jobs side by side, and compiled C++ is kept between runs. The app's
 slowest job took 1 min 44 s to 2 min 25 s in three runs with the cache, and the library's 1 min 43 s to
 3 min 24 s: GitHub's machines vary by about two to one. Half of Chromium's
-time was the Moon, drawn without a graphics card, so on Linux only WebKit draws it now.
+time was the Moon, drawn without a graphics card, so on Linux only WebKit drew it, until Mesa (below).
 
 **Cheaper flights and plans, 2026-12-24.** Successive convexification set its problem up more slowly than
 it needed to: six of the paper's cases took 12.5 s of processor time and now take 8.9 s, with flight times
@@ -33,13 +33,20 @@ refusing an attitude that is not of unit length.
 **CI with the new scenarios, 2026-12-24.** The new scenarios had taken CI to 8 min 28 s. It now takes 2 min
 41 s, with 533 Python tests rather than 491: the library's job went from 504 s to 157 s and Chromium's from
 272 s to 46 s. Single vectors are turned without SciPy, tests that share a flight fly it once, and on Linux
-only WebKit draws the new scenes (both browsers draw them in the nightly run on a Mac). All 16 flights compared
+only WebKit drew the new scenes, until Mesa (below). All 16 flights compared
 kept their verdicts, and their telemetry changed in the last digits at most. Single runs, on machines that vary by two to one.
 
 One test then failed on Linux alone. It asked that the hooks' twist pass 10 N m, and there it reached 9.0.
 The check it guarded was the real fault: it allowed 50 N m s, while the twist only adds up to 44, so no error
 in the twist could fail it. Each axis is now held to 2% of its own size, and never to more than before. A
 twist that is missing, reversed or 5% too large is caught.
+
+**Mesa in Chromium on Linux, 2026-12-25.** Chromium had drawn with SwiftShader, so the heavy 3D scenes were
+skipped there. Asked for Mesa (`--use-angle=gl-egl`), it quietly stayed on SwiftShader until the machine had
+Mesa's EGL (`libegl1`, `libegl-mesa0`); a test now checks which one draws. With nothing skipped, the 68 tests
+of that day passed on GitHub in 2.4 min with Mesa against 6.0 min with SwiftShader, one run of each. A test
+opening a heavy problem took 19 to 36 s against 52 s to 1.9 min, of a limit of 3 min. With the heavy ones
+skipped the job's tests had taken 53 s.
 
 **Planted bugs.** 27 deliberate bugs, one at a time, across the plant, tracker, checks, run logic and
 schemas. A suite of 92 tests, covering about 94% of the code, caught 16. It now catches all 27. The
@@ -644,10 +651,3 @@ Touchdown speed in m/s, limit 0.5. The two mismatches are 3% thrust and 1% gravi
 
 Noise, dispersions and replanning for anything but descent; sensors that drift or drop out; real solver delays; other machines;
 real-time execution.
-
-**Mesa in Chromium on Linux, 2026-12-25.** Chromium had drawn with SwiftShader, so the heavy 3D scenes were
-skipped there. Asked for Mesa (`--use-angle=gl-egl`), it quietly stayed on SwiftShader until the machine had
-Mesa's EGL (`libegl1`, `libegl-mesa0`); a test now checks which one draws. With nothing skipped, the 68 tests
-of that day passed on GitHub in 2.4 min with Mesa against 6.0 min with SwiftShader, one run of each. A test
-opening a heavy problem took 19 to 36 s against 52 s to 1.9 min, of a limit of 3 min. With the heavy ones
-skipped the job's tests had taken 53 s.
