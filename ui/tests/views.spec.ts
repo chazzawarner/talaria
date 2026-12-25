@@ -62,9 +62,14 @@ test('choosing a limit marks its symbols and its shape, and a symbol its lines',
   await expect(page.locator('.line.on, .given tr.on')).toHaveCount(0)
 })
 
-test('every problem can be read and its craft seen', async ({ page }) => {
-  await start(page)
-  for (const name of ['blue_ghost_m1', 'docking', 'szmuk2018', 'mars_touchdown', 'carter1991', 'crew_dragon_demo2', 'starship_flight15', 'starship_refuelling', 'artemis_iii_docking', 'clearspace_1_proba_1', 'perseverance']) {
+for (const name of ['blue_ghost_m1', 'docking', 'szmuk2018', 'mars_touchdown', 'carter1991', 'crew_dragon_demo2', 'starship_flight15', 'starship_refuelling', 'artemis_iii_docking', 'clearspace_1_proba_1', 'perseverance']) {
+  test(`the problem of ${name} can be read and its craft seen`, async ({ page, browserName }) => {
+    const heavy = /^(blue_ghost|crew_dragon|starship|artemis|clearspace|perseverance)/.test(name) // Their models are megabytes.
+    if (heavy && process.platform === 'linux') {
+      test.skip(browserName === 'chromium' && name !== 'blue_ghost_m1', 'too slow without a graphics card')
+      test.setTimeout(180_000)
+    }
+    await start(page)
     await open(page, `^${name}\\S* (?!.*Failed)`)
     await tab(page, 'problem')
     await expect(page.locator('.equations math').first()).toBeVisible()
@@ -74,10 +79,10 @@ test('every problem can be read and its craft seen', async ({ page }) => {
     await tab(page, 'craft')
     if (name === 'carter1991') await expect(page.getByText('No Shape Recorded')).toBeVisible()
     else await expect(page.locator('.model canvas')).toBeVisible()
-    await page.waitForTimeout(/^(docking|szmuk|mars|carter)/.test(name) ? 300 : 1500) // Its model is megabytes.
+    await page.waitForTimeout(heavy ? 1500 : 300)
     await shot(page, `craft-${name}`)
-  }
-})
+  })
+}
 
 test('the craft is a tree of parts, tied to the model', async ({ page }) => {
   await start(page)
