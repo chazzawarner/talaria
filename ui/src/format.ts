@@ -11,6 +11,14 @@ export function precise(v: number): string {
   return a !== 0 && (a < 1e-3 || a >= 1e5) ? v.toExponential(2) : String(Number(v.toPrecision(4)))
 }
 
+/** A recorded setting of any kind, with its unit. */
+export function quantity(v: unknown, unit = ''): string {
+  if (Array.isArray(v)) return Array.isArray(v[0]) ? `${v.length} Places` : `${v.map((x) => quantity(x)).join(', ')} ${unit}`
+  if (typeof v !== 'number') return titled(String(v))
+  const plain = Number.isInteger(v) && Math.abs(v) < 1e7 ? String(v) : precise(v)
+  return `${plain}${unit === '°' || !unit ? unit : ` ${unit}`}`
+}
+
 /** Labels read in Title Case, whatever the record calls them: target_reached is Target Reached. Units such as m/s stay as they are. */
 export const titled = (s: string) => s.replaceAll('_', ' ').replace(/(^|\s)[a-z](?!\/)/g, (c) => c.toUpperCase())
 

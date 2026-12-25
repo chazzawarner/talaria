@@ -5,6 +5,42 @@ description: >-
   0.5 s in place of 1.5 s. Meant to fail: letting go looks the same to it as touching down.
   docs/perseverance.md says why.
 frame: mars_local_enu # origin on the ground at the landing site
+sources: # docs/perseverance.md says more
+  gravity_m_s2: "inferred: from the planet's pull at the site's radius"
+  stage.dry_mass_kg: "published: JPL as-flown report"
+  stage.propellant_kg: "published: JPL as-flown report, less what was burnt before"
+  stage.inertia_kg_m2: chosen
+  stage.height_m: "measured: from NAIF's reconstructed track"
+  stage.engines.least_n: chosen
+  stage.engines.most_n: "published: MSL and Mars 2020 papers"
+  stage.engines.idle_n: "inferred: throttled to 1% of full"
+  stage.engines.slew_n_s: "measured: least that the reconstructed track needs"
+  stage.engines.impulse: "measured: read off a published curve"
+  stage.engines.layout: "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+  rover.mass_kg: "published: NASA press kit"
+  rover.body_inertia_kg_m2: chosen
+  rover.body_height_m: chosen
+  rover.body_size_m: chosen
+  rover.eyes_m: chosen
+  rover.legs: chosen
+  rover.legs.wheels_ahead_m: "published: NTRS 20140003460, for Curiosity"
+  rover.legs.wheels_out_m: "published: NTRS 20140003460, for Curiosity"
+  rover.legs.wheel_radius_m: "published: 52.5 cm across"
+  bridles.stiffness_n: "measured: from ringing at 4 to 5 Hz in the reconstructed track, a weak basis"
+  bridles.damping_n_s: chosen
+  ground.slope_deg: "measured: how the rover came to stand"
+  ground.downhill_deg: "measured: how the rover came to stand"
+  ground.friction: "inferred: middle of the range in NASA's own tests"
+  ground.stage_falls_at_m: "measured: from HiRISE heights, where this flight ends"
+  initial: "measured: from NAIF's reconstructed track and attitude"
+  flight: "measured: from NAIF's reconstructed track, and published times"
+  flight.settle_s: "published: POST2 paper"
+  flight.pay_out: "inferred: 7.172 m is NAIF's. How the speed gathers and slows is chosen"
+  flight.watch: "published: JPL as-flown report"
+  flight.fly_away: "inferred: tuned to fly as far as NASA's simulation did without extra thrust"
+  flight.alone: "inferred: from the published crossover frequencies"
+  flight.hanging: "inferred: from the published crossover frequencies"
+  truth.extra_thrust_n: "published: JPL as-flown report"
 gravity_m_s2: 3.715
 stage:
   visual: sky_crane

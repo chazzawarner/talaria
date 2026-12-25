@@ -1,0 +1,8 @@
+schema: talaria.campaign/1
+name: small
+scenario: descent.yaml
+runs: 6
+seed: 4
+vary:
+  scenario.initial.position_m.0: {normal: 5}
+  vehicle.engine.isp_s: {uniform: 5}

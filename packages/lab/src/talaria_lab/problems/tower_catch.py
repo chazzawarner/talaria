@@ -22,7 +22,7 @@ from ..config import Finite, NonNegative, Positive
 from ..control import ideal_rigid_navigation
 from ..flip_flight import FLIP, SHUT_DOWN, Computer, Flight, Known, Orders
 from ..gimbal import Cluster, Nozzles
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..turning import cross, matrix
 from ..verification import Check
 
@@ -699,4 +699,136 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("tower_catch", Scenario, execute, plot)
+def _sums(d: dict[str, Any]) -> dict[str, float]:
+    s = d["scenario"]
+    wet, engines = s["initial"]["mass_kg"], s["ship"]["engines"]
+    one = engines["thrust_n"] / (wet * s["gravity_m_s2"])
+    return dict(
+        starting_propellant_kg=wet - s["ship"]["dry_mass_kg"],
+        most_thrust_over_starting_weight=one * len(engines["positions_m"]),
+        least_thrust_over_starting_weight=one * engines["least_throttle"],
+    )
+
+
+ABOUT = About(
+    goal="Bring a ship down from a fall on its belly: light its engines, turn it upright, and "
+    "lower it onto the arms of its launch tower.",
+    equations=(
+        Equation(
+            "dynamics",
+            "Motion",
+            r"m\,\ddot r = T + F_{\text{air}} + F_{\text{arms}} - m\,g\,\hat z",
+            (r"g",),
+        ),
+        Equation(
+            "dynamics",
+            "Air",
+            r"\rho(h) = \rho_0\, e^{-h/H}",
+            (
+                r"\rho_0",
+                r"H",
+            ),
+        ),
+        Equation(
+            "dynamics", "Propellant", r"\dot m = -\lVert T \rVert / (I_{sp}\, g_0)", (r"I_{sp}",)
+        ),
+        Equation(
+            "dynamics",
+            "Each arm",
+            r"F = -k\,s - c\,\dot s",
+            (
+                r"k",
+                r"c",
+            ),
+        ),
+        Equation("control", "Engines light", r"h = h_i", (r"h_i",)),
+        Equation("control", "Turn upright", r"\theta: 90^\circ \to 0 \text{ in } t_f", (r"t_f",)),
+        Equation(
+            "control",
+            "Height",
+            r"a_z = a_{\text{ref}} + \omega_h^2\, e + 2\,\omega_h\, \dot e",
+            (r"\omega_h",),
+        ),
+        Equation("control", "Last metres", r"v_z \to -v_c", (r"v_c",)),
+        Equation(
+            "limits",
+            "Each engine",
+            r"\eta_{\text{min}}\, T_e \le T \le T_e",
+            (
+                r"\eta_{\text{min}}",
+                r"T_e",
+            ),
+        ),
+        Equation("limits", "Swivel", r"\delta \le \delta_{\text{max}}", (r"\delta_{\text{max}}",)),
+        Equation(
+            "limits", "Lean while landing", r"\phi \le \phi_{\text{max}}", (r"\phi_{\text{max}}",)
+        ),
+        Equation("limits", "Arm travel", r"s \le s_{\text{max}}", (r"s_{\text{max}}",)),
+        Equation("start", "Height above the arms", r"h(0) = h_0", (r"h_0",)),
+        Equation("start", "Along the arms", r"x(0) = x_0", (r"x_0",)),
+        Equation("start", "Sink rate", r"-v_z(0) = w_0", (r"w_0",)),
+        Equation("start", "Mass", r"m(0) = m_0", (r"m_0",)),
+        Equation("succeeds", "Sink rate", r"-v_z \le w_{\text{max}}", (r"w_{\text{max}}",)),
+        Equation(
+            "succeeds", "Drift", r"\lVert v_{xy} \rVert \le u_{\text{max}}", (r"u_{\text{max}}",)
+        ),
+        Equation(
+            "succeeds",
+            "Off the catch, along",
+            r"\lvert x \rvert \le x_{\text{max}}",
+            (r"x_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Off the middle, across",
+            r"\lvert y \rvert \le y_{\text{max}}",
+            (r"y_{\text{max}}",),
+        ),
+        Equation("succeeds", "Lean at contact", r"\phi \le \phi_c", (r"\phi_c",)),
+        Equation(
+            "succeeds",
+            "Load on the arms",
+            r"F \le n_{\text{max}}\, m\, g",
+            (
+                r"n_{\text{max}}",
+                r"g",
+            ),
+        ),
+    ),
+    symbols=(
+        Symbol(r"h_0", "Starting height above the arms", "scenario.initial.above_m"),
+        Symbol(r"x_0", "Start, along the arms", "scenario.initial.along_m"),
+        Symbol(r"w_0", "Starting sink rate", "scenario.initial.sink_m_s"),
+        Symbol(r"m_0", "Starting mass", "scenario.initial.mass_kg"),
+        Symbol(r"g", "Gravity", "scenario.gravity_m_s2"),
+        Symbol(r"\rho_0", "Air density on the ground", "scenario.air.density_kg_m3"),
+        Symbol(r"H", "Height over which it thins", "scenario.air.scale_height_m"),
+        Symbol(r"T_e", "Each engine", "scenario.ship.engines.thrust_n"),
+        Symbol(r"\eta_{\text{min}}", "Least throttle", "scenario.ship.engines.least_throttle"),
+        Symbol(r"I_{sp}", "Specific impulse", "scenario.ship.engines.isp_s"),
+        Symbol(r"\delta_{\text{max}}", "Most swivel", "scenario.ship.engines.gimbal_deg"),
+        Symbol(r"h_i", "Height at which engines light", "scenario.flight.flip.ignition_height_m"),
+        Symbol(r"t_f", "Time to turn upright", "scenario.flight.flip.duration_s"),
+        Symbol(r"\omega_h", "Height bandwidth", "scenario.flight.height_bandwidth_rad_s"),
+        Symbol(r"\phi_{\text{max}}", "Most lean", "scenario.flight.max_lean_deg"),
+        Symbol(r"v_c", "Last sink rate aimed for", "scenario.flight.capture.descent_speed_m_s"),
+        Symbol(r"k", "Arm stiffness", "scenario.tower.stiffness_n_m"),
+        Symbol(r"c", "Arm damping", "scenario.tower.damping_n_s_m"),
+        Symbol(r"s_{\text{max}}", "Arm travel", "scenario.tower.travel_m"),
+        Symbol(r"w_{\text{max}}", "Most sink rate", "scenario.gates.sink_rate_m_s"),
+        Symbol(r"u_{\text{max}}", "Most drift", "scenario.gates.drift_m_s"),
+        Symbol(r"x_{\text{max}}", "Most off, along", "scenario.gates.along_m"),
+        Symbol(r"y_{\text{max}}", "Most off, across", "scenario.gates.across_m"),
+        Symbol(r"\phi_c", "Most lean at contact", "scenario.gates.lean_deg"),
+        Symbol(r"n_{\text{max}}", "Most load on the arms, in weights", "scenario.gates.peak_load"),
+    ),
+    evidence=(
+        "Heights shown on the webcast of Starship's landing, read frame by frame",
+        "Basilisk's push of the air, against a sum of our own",
+        "The same orders flown at half the time step",
+    ),
+    craft=("ship", "tower"),
+    sums=_sums,
+)
+
+PROBLEM = Problem("tower_catch", Scenario, execute, plot, ABOUT)

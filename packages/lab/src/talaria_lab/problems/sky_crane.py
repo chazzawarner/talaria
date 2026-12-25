@@ -36,7 +36,7 @@ from ..crane_flight import (
     Orders,
 )
 from ..proximity import joined
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..turning import cross, matrix
 from ..verification import Check
 
@@ -71,11 +71,11 @@ class _Model(BaseModel):
 
 class Stage(_Model):
     visual: Literal["sky_crane"] | None = None  # how to draw it; the dynamics ignore it
-    dry_mass_kg: Positive
-    propellant_kg: Positive
+    dry_mass_kg: Positive  # with no propellant
+    propellant_kg: Positive  # in its tanks at the start
     inertia_kg_m2: tuple[Positive, Positive, Positive]  # at the start; falls in step with mass
     height_m: Positive  # its centre of mass over the rover's wheels, legs down, while joined
-    engines: Engines
+    engines: Engines  # its throttled engines
 
     @property
     def mass_kg(self) -> float:
@@ -90,16 +90,16 @@ class Leg(_Model):
     bogie_m: tuple[Finite, Positive]  # where the pair of rear wheels hinges
     wheels_ahead_m: Vec3  # front, middle, rear
     wheels_out_m: Positive  # from the middle line
-    wheel_radius_m: Positive
-    wheel_width_m: Positive
-    rocker_kg: Positive
+    wheel_radius_m: Positive  # to the tread
+    wheel_width_m: Positive  # along its axle
+    rocker_kg: Positive  # at the pivot
     front_kg: Positive  # each part is a rod, and carries its wheels
-    rear_kg: Positive
-    bogie_kg: Positive
-    wheel_kg: Positive
+    rear_kg: Positive  # from the pivot to the bogie
+    bogie_kg: Positive  # from the middle wheel to the rear one
+    wheel_kg: Positive  # each
     stowed_deg: Annotated[float, Field(gt=0, lt=90)]  # how far up each folds
     spring_n_m_rad: Positive  # what brings them down, with their own weight
-    damping_n_m_s_rad: Positive
+    damping_n_m_s_rad: Positive  # of the same hinges
 
     @property
     def mass_kg(self) -> float:
@@ -127,13 +127,13 @@ class Bridles(_Model):
     """Three alike, from one point at the stage's centre of mass."""
 
     stiffness_n: Positive  # of a metre of one
-    damping_n_s: NonNegative
+    damping_n_s: NonNegative  # the same
 
 
 class Ground(_Model):
-    slope_deg: Annotated[float, Field(ge=0, lt=45)]
+    slope_deg: Annotated[float, Field(ge=0, lt=45)]  # of the flat ground under the rover
     downhill_deg: Annotated[float, Field(ge=0, lt=360)]  # from north
-    friction: Positive
+    friction: Positive  # between wheels and ground
     stage_falls_at_m: Finite = 0.0  # height of the ground where the stage comes down, from here
 
     @property
@@ -973,4 +973,137 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("sky_crane", Scenario, execute, plot)
+ABOUT = About(
+    goal="Land a rover from a stage that must not land itself: divert to the site on engines, stop "
+    "in the air, lower the rover on ropes that can only pull, notice that it stands, let go of it, "
+    "and fly the stage away.",
+    equations=(
+        Equation(
+            "dynamics",
+            "Each craft",
+            r"m\,\dot v = m\,g + \sum_i T_i + F_{\text{bridles}} + F_{\text{contact}}",
+            ("g",),
+        ),
+        Equation(
+            "dynamics",
+            "Stage's turning",
+            r"I\,\dot\omega = -\omega \times I\,\omega + \sum_i r_i \times T_i",
+            ("I",),
+        ),
+        Equation(
+            "dynamics",
+            "Pull of a bridle",
+            r"F = \max\!\left(0,\ \frac{k\,(\ell - L) + c\,(\dot\ell - \dot L)}{L}\right)",
+            ("k", "c"),
+        ),
+        Equation(
+            "dynamics",
+            "Propellant",
+            r"\dot m = -\sum_i \frac{T_i}{I_{sp}(T_i)\, g_0}",
+            (r"I_{sp}",),
+        ),
+        Equation(
+            "control",
+            "End of the divert",
+            r"r_z(t_1) = h_1, \quad v_z(t_1) = -u_1",
+            ("t_1", "h_1", "u_1"),
+        ),
+        Equation("control", "Slowing", r"\dot v_z = a_s", ("a_s",)),
+        Equation("control", "Height", r"a = \omega_h^2\, e + 2\,\omega_h\, \dot e", (r"\omega_h",)),
+        Equation(
+            "control",
+            "Attitude",
+            r"\dot\omega = \omega_a^2\, \theta + 2\,\omega_a\, \dot\theta",
+            (r"\omega_a",),
+        ),
+        Equation(
+            "control",
+            "Rover is down",
+            r"\bar m_e < m_d, \quad \sigma(m_e) < s_d \quad (\tau_w)",
+            ("m_d", "s_d", r"\tau_w"),
+        ),
+        Equation(
+            "limits",
+            "Each engine",
+            r"T_{\text{min}} \le T_i \le T_{\text{max}}",
+            (r"T_{\text{min}}", r"T_{\text{max}}"),
+        ),
+        Equation(
+            "limits",
+            "Change of thrust",
+            r"\lvert \dot T_i \rvert \le \dot T_{\text{max}}",
+            (r"\dot T_{\text{max}}",),
+        ),
+        Equation("limits", "Lean", r"\phi \le \phi_{\text{max}}", (r"\phi_{\text{max}}",)),
+        Equation("start", "Position", r"r(0) = r_0", ("r_0",)),
+        Equation("start", "Velocity", r"v(0) = v_0", ("v_0",)),
+        Equation(
+            "succeeds",
+            "Sink rate at touch",
+            r"\lvert v_z + u_t \rvert \le \Delta u",
+            ("u_t", r"\Delta u"),
+        ),
+        Equation(
+            "succeeds",
+            "Sideways speed at touch",
+            r"\lVert v_{xy} \rVert \le v_d",
+            ("v_d",),
+        ),
+        Equation(
+            "succeeds",
+            "Width of the box the stage keeps to",
+            r"\max r_{xy} - \min r_{xy} \le b",
+            ("b",),
+        ),
+        Equation("succeeds", "Swing", r"\psi \le \psi_{\text{max}}", (r"\psi_{\text{max}}",)),
+        Equation(
+            "succeeds",
+            "Load in the bridles when cut",
+            r"\sum_j F_j \le F_{\text{cut}}",
+            (r"F_{\text{cut}}",),
+        ),
+        Equation(
+            "succeeds", "Tilt at rest", r"\alpha \le \alpha_{\text{max}}", (r"\alpha_{\text{max}}",)
+        ),
+        Equation("succeeds", "Stage flies away", r"\lVert r_s - r_r \rVert_{xy} \ge d", ("d",)),
+    ),
+    symbols=(
+        Symbol("g", "Gravity", "scenario.gravity_m_s2"),
+        Symbol("r_0", "Start", "scenario.initial.position_m"),
+        Symbol("v_0", "Starting velocity", "scenario.initial.velocity_m_s"),
+        Symbol("I", "Stage inertia at the start", "scenario.stage.inertia_kg_m2"),
+        Symbol("k", "Stiffness of a metre of bridle", "scenario.bridles.stiffness_n"),
+        Symbol("c", "Damping of a metre of bridle", "scenario.bridles.damping_n_s"),
+        Symbol(r"I_{sp}", "Specific impulse, by thrust", "scenario.stage.engines.impulse"),
+        Symbol(r"T_{\text{min}}", "Least thrust of an engine", "scenario.stage.engines.least_n"),
+        Symbol(r"T_{\text{max}}", "Most thrust of an engine", "scenario.stage.engines.most_n"),
+        Symbol(
+            r"\dot T_{\text{max}}", "Fastest change of thrust", "scenario.stage.engines.slew_n_s"
+        ),
+        Symbol("t_1", "Length of the divert", "scenario.flight.approach.duration_s"),
+        Symbol("h_1", "Height at its end", "scenario.flight.approach.height_m"),
+        Symbol("u_1", "Sink rate at its end", "scenario.flight.approach.sink_m_s"),
+        Symbol("a_s", "Slowing", "scenario.flight.deceleration_m_s2"),
+        Symbol(r"\omega_h", "Height bandwidth, hanging", "scenario.flight.hanging.height"),
+        Symbol(r"\omega_a", "Attitude bandwidth, hanging", "scenario.flight.hanging.attitude"),
+        Symbol("m_d", "Mass held up, below", "scenario.flight.watch.mean_kg"),
+        Symbol("s_d", "Its spread, below", "scenario.flight.watch.spread_kg"),
+        Symbol(r"\tau_w", "Time looked back over", "scenario.flight.watch.window_s"),
+        Symbol(r"\phi_{\text{max}}", "Most lean", "scenario.flight.max_lean_deg"),
+        Symbol("u_t", "Sink rate at touch", "scenario.gates.sink_m_s"),
+        Symbol(r"\Delta u", "Most it may be off", "scenario.gates.sink_off_m_s"),
+        Symbol("v_d", "Most sideways speed", "scenario.gates.drift_m_s"),
+        Symbol("b", "Widest box", "scenario.gates.box_m"),
+        Symbol(r"\psi_{\text{max}}", "Most swing", "scenario.gates.swing_deg"),
+        Symbol(r"F_{\text{cut}}", "Most load when cut", "scenario.gates.left_in_bridles_n"),
+        Symbol(r"\alpha_{\text{max}}", "Most tilt", "scenario.gates.tilt_deg"),
+        Symbol("d", "Least distance flown", "scenario.gates.flies_m"),
+    ),
+    evidence=(
+        "The landing of 18 February 2021: NAIF's reconstructed track, and JPL's and NASA's reports",
+        "Momentum, angular momentum and mass, added up apart from the simulation",
+        "A half time step",
+    ),
+    craft=("stage", "rover", "bridles"),
+)
+PROBLEM = Problem("sky_crane", Scenario, execute, plot, ABOUT)

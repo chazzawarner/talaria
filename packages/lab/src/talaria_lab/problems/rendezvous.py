@@ -29,7 +29,7 @@ from talaria_contracts import (
 from .. import plugins
 from ..config import Positive, Vec3
 from ..control import ideal_relative_navigation
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..verification import LENGTH_TOL_M, Check
 
 Array = NDArray[np.float64]
@@ -51,7 +51,7 @@ class Orbit(_Model):
     """The target's: a circle in the X-Y plane of ICRF, starting on +X and heading for +Y."""
 
     center_name: Literal["EARTH"]
-    mu_m3_s2: Positive
+    mu_m3_s2: Positive  # the planet's gravitational parameter
     radius_m: Positive
 
     @property
@@ -65,13 +65,13 @@ class Relative(_Model):
 
 
 class Guidance(_Model):
-    algorithm: str = "hcw"
-    config: dict[str, Any] = {}
+    algorithm: str = "hcw"  # the name of an installed algorithm
+    config: dict[str, Any] = {}  # options for that algorithm, by name
 
 
 class Truth(_Model):
-    burn_scale: Positive = 1.0
-    step_ms: Annotated[int, Field(gt=0, le=10_000)] = 1000
+    burn_scale: Positive = 1.0  # what each burn really gives, as a share of what is asked
+    step_ms: Annotated[int, Field(gt=0, le=10_000)] = 1000  # of the simulation
 
 
 class Gates(_Model):
@@ -85,6 +85,7 @@ class Scenario(ScenarioBase):
     orbit: Orbit
     initial: Relative
     final: Relative = Relative()
+    # time allowed, in turns of the target's orbit
     duration_orbits: Annotated[float, Field(gt=0, le=100)]
     guidance: Guidance = Guidance()
     truth: Truth = Truth()
@@ -405,4 +406,32 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("rendezvous", Scenario, execute, plot)
+ABOUT = About(
+    goal="Bring one craft to another in circular orbit with a few burns, on the least change of "
+    "velocity, in a given time.",
+    equations=(
+        Equation("minimise", "Change of velocity", r"\sum_k \lVert \Delta v_k \rVert_1"),
+        Equation("over", "Burns", r"\Delta v_k, \quad 0 \le t_k \le t_f"),
+        Equation("dynamics", "Along the path", r"\ddot x = 2n\dot z"),
+        Equation("dynamics", "Across the orbit", r"\ddot y = -n^2 y"),
+        Equation("dynamics", "Towards the planet", r"\ddot z = 3n^2 z - 2n\dot x"),
+        Equation("dynamics", "Mean motion", r"n = \sqrt{\mu / a^3}", (r"\mu", "a")),
+        Equation("start", "Position", "r(0) = r_0", ("r_0",)),
+        Equation("start", "Velocity", "v(0) = v_0", ("v_0",)),
+        Equation("end", "Position", "r(t_f) = r_f", ("r_f",)),
+        Equation("end", "Velocity", "v(t_f) = v_f", ("v_f",)),
+        Equation("end", "Time", r"t_f = \frac{2\pi N}{n}", ("N",)),
+    ),
+    symbols=(
+        Symbol("r_0", "Start, from the target", "scenario.initial.position_m"),
+        Symbol("v_0", "Starting velocity", "scenario.initial.velocity_m_s"),
+        Symbol("r_f", "End, from the target", "scenario.final.position_m"),
+        Symbol("v_f", "Velocity on arrival", "scenario.final.velocity_m_s"),
+        Symbol("N", "Orbits allowed", "scenario.duration_orbits"),
+        Symbol(r"\mu", "The planet's pull", "scenario.orbit.mu_m3_s2"),
+        Symbol("a", "Radius of the orbit", "scenario.orbit.radius_m"),
+    ),
+    evidence=("Carter 1991: the published fuel of two cases",),
+)
+
+PROBLEM = Problem("rendezvous", Scenario, execute, plot, ABOUT)

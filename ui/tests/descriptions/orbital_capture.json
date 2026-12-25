@@ -1,0 +1,935 @@
+{
+ "schema": "talaria.description/2",
+ "problem": "orbital_capture",
+ "name": "clearspace_1_proba_1",
+ "description": "ClearSpace-1 catches ESA's PROBA-1 with four arms while it tumbles at 3 deg/s, the most that the mission is designed for, and brings the pair to rest. Planned for 2030, not flown. docs/clearspace-1.md says what is published, inferred and chosen.",
+ "goal": "Catch a tumbling craft that was not built to be caught: match its turning, close arms round it so that it cannot leave, grip it, and bring the pair to rest.",
+ "equations": [
+  {
+   "role": "dynamics",
+   "name": "Each craft",
+   "latex": "\\ddot r = -\\frac{\\mu\\, r}{\\lVert r \\rVert^3} + \\frac{F_u + F_{\\text{contact}}}{m}",
+   "uses": [
+    "\\mu"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Target",
+   "latex": "I\\,\\dot\\omega = -\\omega \\times I\\,\\omega + \\tau_{\\text{contact}}",
+   "uses": [
+    "I"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Grip",
+   "latex": "\\lVert F_t \\rVert \\le \\mu_f\\, F_n",
+   "uses": [
+    "\\mu_f"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Position",
+   "latex": "a = \\omega_c^2\\, e + 2\\,\\omega_c\\, \\dot e",
+   "uses": [
+    "\\omega_c"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Attitude",
+   "latex": "\\dot\\omega = \\omega_a^2\\, \\theta + 2\\,\\omega_a\\, \\dot\\theta",
+   "uses": [
+    "\\omega_a"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Arms start to close",
+   "latex": "d \\le d_t, \\quad \\lVert r_{yz} \\rVert \\le b",
+   "uses": [
+    "d_t",
+    "b"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Slowing the pair",
+   "latex": "\\lVert \\dot\\omega_{\\text{ref}} \\rVert = \\gamma",
+   "uses": [
+    "\\gamma"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Each thruster",
+   "latex": "T_i \\in \\{0,\\, T_{\\text{jet}}\\}",
+   "uses": [
+    "T_{\\text{jet}}"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Each pulse",
+   "latex": "t_{\\text{on}} \\in \\{0,\\, \\tau,\\, 2\\tau,\\, \\dots\\}",
+   "uses": [
+    "\\tau"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Keep out until lined up",
+   "latex": "\\lVert r \\rVert \\ge r_{\\text{out}}",
+   "uses": [
+    "r_{\\text{out}}"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Orbit",
+   "latex": "\\lVert r(0) \\rVert = a_0",
+   "uses": [
+    "a_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Apart",
+   "latex": "r_c(0) - r_t(0) = h_0",
+   "uses": [
+    "h_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Tumble",
+   "latex": "\\omega(0) = \\omega_0",
+   "uses": [
+    "\\omega_0"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Sideways offset",
+   "latex": "\\lVert r_{yz} \\rVert \\le r_{\\text{max}}",
+   "uses": [
+    "r_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Sideways speed",
+   "latex": "\\lVert v_{yz} \\rVert \\le u_{\\text{max}}",
+   "uses": [
+    "u_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Misaligned",
+   "latex": "\\alpha \\le \\alpha_{\\text{max}}",
+   "uses": [
+    "\\alpha_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Turning unmatched",
+   "latex": "\\lVert \\Delta\\omega \\rVert \\le \\delta_{\\text{max}}",
+   "uses": [
+    "\\delta_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Load from each arm",
+   "latex": "F_n \\le F_{\\text{max}}",
+   "uses": [
+    "F_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Hooks behind the target",
+   "latex": "x_{\\text{hook}} < x_{\\text{far face}}",
+   "uses": []
+  },
+  {
+   "role": "succeeds",
+   "name": "Pair's attitude",
+   "latex": "\\Theta \\le \\Theta_{\\text{max}}",
+   "uses": [
+    "\\Theta_{\\text{max}}"
+   ]
+  }
+ ],
+ "symbols": [
+  {
+   "latex": "\\mu",
+   "meaning": "The planet's pull",
+   "path": "scenario.orbit.mu_m3_s2",
+   "value": 398600441800000.0,
+   "source": null
+  },
+  {
+   "latex": "a_0",
+   "meaning": "Radius of the orbit",
+   "path": "scenario.orbit.radius_m",
+   "value": 6912490.0,
+   "source": null
+  },
+  {
+   "latex": "h_0",
+   "meaning": "Starting place, from the target",
+   "path": "scenario.flight.hold_m",
+   "value": [
+    -10.0,
+    0.0,
+    0.0
+   ],
+   "source": null
+  },
+  {
+   "latex": "\\omega_0",
+   "meaning": "Tumble",
+   "path": "scenario.target.tumble_deg_s",
+   "value": [
+    0.6,
+    -2.4,
+    1.7
+   ],
+   "source": null
+  },
+  {
+   "latex": "I",
+   "meaning": "Target inertia",
+   "path": "scenario.target.inertia_kg_m2",
+   "value": [
+    5.9,
+    8.3,
+    7.7
+   ],
+   "source": null
+  },
+  {
+   "latex": "\\mu_f",
+   "meaning": "Friction",
+   "path": "scenario.chaser.friction",
+   "value": 0.3,
+   "source": null
+  },
+  {
+   "latex": "T_{\\text{jet}}",
+   "meaning": "Each thruster",
+   "path": "scenario.chaser.thrusters.thrust_n",
+   "value": 5.0,
+   "source": null
+  },
+  {
+   "latex": "\\tau",
+   "meaning": "Shortest pulse",
+   "path": "scenario.chaser.thrusters.tick_ms",
+   "value": 20,
+   "source": null
+  },
+  {
+   "latex": "\\omega_c",
+   "meaning": "Position bandwidth",
+   "path": "scenario.flight.bandwidth_rad_s",
+   "value": 0.25,
+   "source": null
+  },
+  {
+   "latex": "\\omega_a",
+   "meaning": "Attitude bandwidth",
+   "path": "scenario.flight.attitude_bandwidth_rad_s",
+   "value": 0.4,
+   "source": null
+  },
+  {
+   "latex": "r_{\\text{out}}",
+   "meaning": "Keep-out radius",
+   "path": "scenario.flight.meeting.keep_out_m",
+   "value": 1.9,
+   "source": null
+  },
+  {
+   "latex": "d_t",
+   "meaning": "Gap when the arms start",
+   "path": "scenario.flight.trigger_m",
+   "value": 0.2,
+   "source": null
+  },
+  {
+   "latex": "b",
+   "meaning": "Most offset when the arms start",
+   "path": "scenario.flight.envelope_m",
+   "value": 0.15,
+   "source": null
+  },
+  {
+   "latex": "\\gamma",
+   "meaning": "Slowing",
+   "path": "scenario.stop.slowing_deg_s2",
+   "value": 0.05,
+   "source": null
+  },
+  {
+   "latex": "r_{\\text{max}}",
+   "meaning": "Most sideways offset",
+   "path": "scenario.gates.lateral_m",
+   "value": 0.05,
+   "source": null
+  },
+  {
+   "latex": "u_{\\text{max}}",
+   "meaning": "Most sideways speed",
+   "path": "scenario.gates.lateral_m_s",
+   "value": 0.02,
+   "source": null
+  },
+  {
+   "latex": "\\alpha_{\\text{max}}",
+   "meaning": "Most misaligned",
+   "path": "scenario.gates.misaligned_deg",
+   "value": 3.0,
+   "source": null
+  },
+  {
+   "latex": "\\delta_{\\text{max}}",
+   "meaning": "Most turning unmatched",
+   "path": "scenario.gates.mismatch_deg_s",
+   "value": 0.3,
+   "source": null
+  },
+  {
+   "latex": "F_{\\text{max}}",
+   "meaning": "Most load",
+   "path": "scenario.gates.peak_load_n",
+   "value": 200.0,
+   "source": null
+  },
+  {
+   "latex": "\\Theta_{\\text{max}}",
+   "meaning": "Most attitude error of the pair",
+   "path": "scenario.gates.pair_attitude_deg",
+   "value": 5.0,
+   "source": null
+  }
+ ],
+ "evidence": [
+  "No flight has done this, so nothing is compared with one",
+  "Momentum, against the tide and the thrusters added up apart from the simulator",
+  "The same orders flown at half the time step"
+ ],
+ "craft": [
+  {
+   "name": "chaser",
+   "values": [
+    {
+     "path": "scenario.chaser.visual",
+     "value": "clearspace_1",
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.mass_kg",
+     "value": 600.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.inertia_kg_m2",
+     "value": [
+      240.0,
+      215.0,
+      225.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.deck_m",
+     "value": 0.5,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.deck_half_m",
+     "value": 0.55,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.pads_m",
+     "value": 0.2,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.friction",
+     "value": 0.3,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.thrust_n",
+     "value": 5.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.isp_s",
+     "value": 220.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.window_ms",
+     "value": 500,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.tick_ms",
+     "value": 20,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.0.position_m",
+     "value": [
+      0.3,
+      0.85,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.0.exhaust",
+     "value": [
+      0.76,
+      0.228,
+      -0.608
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.1.position_m",
+     "value": [
+      -0.45,
+      0.85,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.1.exhaust",
+     "value": [
+      -0.76,
+      0.228,
+      0.608
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.2.position_m",
+     "value": [
+      0.3,
+      0.425,
+      0.736
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.2.exhaust",
+     "value": [
+      0.76,
+      -0.413,
+      0.502
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.3.position_m",
+     "value": [
+      -0.45,
+      0.425,
+      0.736
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.3.exhaust",
+     "value": [
+      -0.76,
+      0.641,
+      -0.107
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.4.position_m",
+     "value": [
+      0.3,
+      -0.425,
+      0.736
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.4.exhaust",
+     "value": [
+      0.76,
+      0.413,
+      0.502
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.5.position_m",
+     "value": [
+      -0.45,
+      -0.425,
+      0.736
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.5.exhaust",
+     "value": [
+      -0.76,
+      -0.641,
+      -0.107
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.6.position_m",
+     "value": [
+      0.3,
+      -0.85,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.6.exhaust",
+     "value": [
+      0.76,
+      -0.228,
+      -0.608
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.7.position_m",
+     "value": [
+      -0.45,
+      -0.85,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.7.exhaust",
+     "value": [
+      -0.76,
+      -0.228,
+      0.608
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.8.position_m",
+     "value": [
+      0.3,
+      -0.425,
+      -0.736
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.8.exhaust",
+     "value": [
+      0.76,
+      -0.641,
+      0.107
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.9.position_m",
+     "value": [
+      -0.45,
+      -0.425,
+      -0.736
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.9.exhaust",
+     "value": [
+      -0.76,
+      0.413,
+      -0.502
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.10.position_m",
+     "value": [
+      0.3,
+      0.425,
+      -0.736
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.10.exhaust",
+     "value": [
+      0.76,
+      0.641,
+      0.107
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.11.position_m",
+     "value": [
+      -0.45,
+      0.425,
+      -0.736
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.thrusters.layout.11.exhaust",
+     "value": [
+      -0.76,
+      -0.413,
+      -0.502
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.name",
+     "value": "capture",
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.around_deg",
+     "value": [
+      0.0,
+      180.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.forward_m",
+     "value": 0.56,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.outward_m",
+     "value": 0.68,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.hooks",
+     "value": true,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.0.length_m",
+     "value": 0.65,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.0.width_m",
+     "value": 0.2,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.0.thick_m",
+     "value": 0.08,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.0.mass_kg",
+     "value": 6.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.0.stiffness_n_m_rad",
+     "value": 400.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.0.damping_n_m_s_rad",
+     "value": 60.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.0.torque_n_m",
+     "value": 40.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.0.open_deg",
+     "value": 20.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.0.caged_deg",
+     "value": 9.1,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.0.closed_deg",
+     "value": 18.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.1.length_m",
+     "value": 0.58,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.1.width_m",
+     "value": 0.2,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.1.thick_m",
+     "value": 0.08,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.1.mass_kg",
+     "value": 4.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.1.stiffness_n_m_rad",
+     "value": 300.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.1.damping_n_m_s_rad",
+     "value": 12.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.1.torque_n_m",
+     "value": 8.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.1.open_deg",
+     "value": -15.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.1.caged_deg",
+     "value": -45.3,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.1.closed_deg",
+     "value": -85.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.2.length_m",
+     "value": 0.25,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.2.width_m",
+     "value": 0.16,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.2.thick_m",
+     "value": 0.08,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.2.mass_kg",
+     "value": 1.5,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.2.stiffness_n_m_rad",
+     "value": 60.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.2.damping_n_m_s_rad",
+     "value": 1.5,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.2.torque_n_m",
+     "value": 4.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.2.open_deg",
+     "value": 0.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.2.caged_deg",
+     "value": -53.8,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.0.links.2.closed_deg",
+     "value": -65.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.name",
+     "value": "blocker",
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.around_deg",
+     "value": [
+      90.0,
+      270.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.forward_m",
+     "value": 0.56,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.outward_m",
+     "value": 0.68,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.hooks",
+     "value": false,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.links.0.length_m",
+     "value": 0.6,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.links.0.width_m",
+     "value": 0.16,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.links.0.thick_m",
+     "value": 0.08,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.links.0.mass_kg",
+     "value": 4.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.links.0.stiffness_n_m_rad",
+     "value": 150.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.links.0.damping_n_m_s_rad",
+     "value": 20.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.links.0.torque_n_m",
+     "value": 10.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.links.0.open_deg",
+     "value": 30.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.links.0.caged_deg",
+     "value": -25.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.arms.1.links.0.closed_deg",
+     "value": -42.0,
+     "source": null
+    }
+   ]
+  },
+  {
+   "name": "target",
+   "values": [
+    {
+     "path": "scenario.target.visual",
+     "value": "proba_1",
+     "source": null
+    },
+    {
+     "path": "scenario.target.size_m",
+     "value": [
+      0.805,
+      0.6,
+      0.6
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.target.mass_kg",
+     "value": 95.18,
+     "source": null
+    },
+    {
+     "path": "scenario.target.inertia_kg_m2",
+     "value": [
+      5.9,
+      8.3,
+      7.7
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.target.cross_inertia_kg_m2",
+     "value": [
+      0.15,
+      -0.1,
+      0.2
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.target.centre_of_mass_m",
+     "value": [
+      0.02,
+      -0.015,
+      0.01
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.target.turned_deg",
+     "value": [
+      15.0,
+      40.0,
+      -60.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.target.tumble_deg_s",
+     "value": [
+      0.6,
+      -2.4,
+      1.7
+     ],
+     "source": null
+    }
+   ]
+  }
+ ],
+ "calculated": {}
+}

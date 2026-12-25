@@ -23,7 +23,7 @@ from ..config import Positive
 from ..control import ideal_rigid_navigation
 from ..lunar_flight import LANDING, SHUT_DOWN, Computer, Engine, Flight, Orders, Pulsed
 from ..moon import Site
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..verification import Check
 
 LEGS = 4
@@ -57,8 +57,8 @@ class Legs(_Model):
     joint_height_m: Positive  # of the ball joint above the sole
     pad_radius_m: Positive
     strut_top_m: tuple[Positive, Positive]  # offset along x and y, and height above the soles
-    crush_force_n: Positive
-    travel_m: Positive
+    crush_force_n: Positive  # along the strut
+    travel_m: Positive  # how far it can crush
     piston_mass_kg: Positive
     pad_mass_kg: Positive
 
@@ -87,8 +87,8 @@ class Lander(_Model):
 class Ground(_Model):
     """A plane through the target, fitted to measured terrain."""
 
-    rises_east: float
-    rises_north: float
+    rises_east: float  # metres up for each metre east
+    rises_north: float  # the same, north
     friction: Positive
 
     @property
@@ -101,8 +101,8 @@ class Place(_Model):
     name: str
     latitude_deg: Annotated[float, Field(ge=-90, le=90)]
     longitude_deg: float
-    radius_m: Positive
-    mu_m3_s2: Positive
+    radius_m: Positive  # of the ground there, from the Moon's centre
+    mu_m3_s2: Positive  # the Moon's gravitational parameter
 
     @property
     def site(self) -> Site:
@@ -113,17 +113,18 @@ class Start(_Model):
     """Over the ground track; it begins pointing its engines straight along the flight."""
 
     downrange_m: Positive  # west of the target, along the surface
-    altitude_m: Positive
+    altitude_m: Positive  # of the soles
     speed_m_s: Positive  # over the ground, level and eastwards
-    mass_kg: Positive
+    mass_kg: Positive  # propellant included
 
 
 class Truth(_Model):
     substeps: Annotated[int, Field(ge=1)] = 1  # per engine tick, in flight
+    # of the simulation, once the legs are in it
     contact_step_us: Annotated[int, Field(gt=0, le=5000)] = 1000
     contact_from_m: Positive = 2.0  # height of the soles where the legs come into the model
     settle_s: Positive = 8.0  # flown on after the engines stop
-    give_up_s: Positive = 1000.0
+    give_up_s: Positive = 1000.0  # ends the run if it has not landed
 
 
 class Reference(_Model):
@@ -141,10 +142,10 @@ class Reference(_Model):
 
 
 class Gates(_Model):
-    sink_rate_m_s: Positive
-    drift_m_s: Positive
-    miss_m: Positive
-    rest_tilt_deg: Positive
+    sink_rate_m_s: Positive  # fastest first touch, downwards
+    drift_m_s: Positive  # and sideways
+    miss_m: Positive  # from the last place it aimed for
+    rest_tilt_deg: Positive  # most lean at rest
     altitude_rms_m: Positive  # against the reference
     last_half_metre_s: Positive  # difference from the reference in the time it takes
 
@@ -706,4 +707,97 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("lunar_landing", Scenario, execute, plot)
+def _sums(d: dict[str, Any]) -> dict[str, float]:
+    s = d["scenario"]
+    lander, pull = s["lander"], s["place"]["mu_m3_s2"] / s["place"]["radius_m"] ** 2
+    wet, rcs = s["initial"]["mass_kg"], lander["rcs"]
+    return dict(
+        surface_gravity_m_s2=pull,
+        starting_propellant_kg=wet - lander["dry_mass_kg"],
+        main_thrust_over_starting_weight=lander["main"]["thrust_n"] / (wet * pull),
+        thrusters_over_dry_weight=len(rcs["positions_m"])
+        * rcs["thrust_n"]
+        / (lander["dry_mass_kg"] * pull),
+    )
+
+
+ABOUT = About(
+    goal="Take a lander from orbital speed to standing on the Moon, as Blue Ghost did on 2 March "
+    "2025: brake, pitch over, move away from hazards, and set down on legs that crush.",
+    equations=(
+        Equation(
+            "minimise",
+            "Effort and time, each phase",
+            r"\int_0^{t_{go}} \left(\Gamma + \tfrac{1}{2}\lVert a - g \rVert^2\right) dt",
+        ),
+        Equation("over", "Acceleration", r"a(t), \quad t_{go}"),
+        Equation(
+            "dynamics",
+            "Motion",
+            r"\ddot r = -\frac{\mu\, r}{\lVert r \rVert^3} + \frac{T}{m}",
+            (r"\mu",),
+        ),
+        Equation(
+            "dynamics",
+            "Each leg",
+            r"F = F_{\text{crush}}, \quad \dot s \ge 0",
+            (r"F_{\text{crush}}",),
+        ),
+        Equation(
+            "control", "Each pulse", r"a = \frac{6\,(r_f - r)}{t_{go}^2} - \frac{4v + 2v_f}{t_{go}}"
+        ),
+        Equation("limits", "Main engine", r"T \in \{0,\, T_{\text{main}}\}", (r"T_{\text{main}}",)),
+        Equation(
+            "limits", "Each thruster", r"T_i \in \{0,\, T_{\text{small}}\}", (r"T_{\text{small}}",)
+        ),
+        Equation(
+            "limits",
+            "Turn rate",
+            r"\lVert \omega \rVert \le \omega_{\text{max}}",
+            (r"\omega_{\text{max}}",),
+        ),
+        Equation("limits", "Leg stroke", r"0 \le s \le s_{\text{max}}", (r"s_{\text{max}}",)),
+        Equation("start", "Distance", r"R\,\varphi(0) = d_0", ("R", "d_0")),
+        Equation("start", "Height", "h(0) = h_0", ("h_0",)),
+        Equation("start", "Speed", r"\lVert v(0) \rVert = v_0", ("v_0",)),
+        Equation("start", "Mass", "m(0) = m_0", ("m_0",)),
+        Equation("succeeds", "Sink rate", r"-v_z \le w_{\text{max}}", (r"w_{\text{max}}",)),
+        Equation(
+            "succeeds", "Drift", r"\lVert v_{xy} \rVert \le u_{\text{max}}", (r"u_{\text{max}}",)
+        ),
+        Equation(
+            "succeeds", "Miss", r"\lVert r - r_f \rVert \le r_{\text{max}}", (r"r_{\text{max}}",)
+        ),
+        Equation(
+            "succeeds",
+            "Tilt at rest",
+            r"\alpha_{\text{rest}} \le \alpha_{\text{max}}",
+            (r"\alpha_{\text{max}}",),
+        ),
+    ),
+    symbols=(
+        Symbol("d_0", "Starting distance, over the ground", "scenario.initial.downrange_m"),
+        Symbol("h_0", "Starting height", "scenario.initial.altitude_m"),
+        Symbol("v_0", "Starting speed", "scenario.initial.speed_m_s"),
+        Symbol("m_0", "Starting mass", "scenario.initial.mass_kg"),
+        Symbol(r"\mu", "The Moon's pull", "scenario.place.mu_m3_s2"),
+        Symbol("R", "The Moon's radius there", "scenario.place.radius_m"),
+        Symbol(r"T_{\text{main}}", "Main engine", "scenario.lander.main.thrust_n"),
+        Symbol(r"T_{\text{small}}", "Each thruster", "scenario.lander.rcs.thrust_n"),
+        Symbol(r"\omega_{\text{max}}", "Fastest turn", "scenario.flight.max_turn_rate_deg_s"),
+        Symbol(r"F_{\text{crush}}", "Crush force", "scenario.lander.legs.crush_force_n"),
+        Symbol(r"s_{\text{max}}", "Leg travel", "scenario.lander.legs.travel_m"),
+        Symbol(r"w_{\text{max}}", "Most sink rate", "scenario.gates.sink_rate_m_s"),
+        Symbol(r"u_{\text{max}}", "Most drift", "scenario.gates.drift_m_s"),
+        Symbol(r"r_{\text{max}}", "Most miss", "scenario.gates.miss_m"),
+        Symbol(r"\alpha_{\text{max}}", "Most tilt at rest", "scenario.gates.rest_tilt_deg"),
+    ),
+    evidence=(
+        "The real lander's altimeter over its last 49 m, from NASA's cameras",
+        "Firefly's published times and heights",
+    ),
+    craft=("lander",),
+    sums=_sums,
+)
+
+PROBLEM = Problem("lunar_landing", Scenario, execute, plot, ABOUT)

@@ -1,0 +1,8 @@
+schema: talaria.campaign/1
+name: crater_campaign
+scenario: crater_descent.yaml
+runs: 100
+vary:
+  scenario.initial.position_m.0: {normal: 20}
+  scenario.initial.position_m.1: {normal: 20}
+  scenario.truth.thrust_scale: {uniform: 0.03}

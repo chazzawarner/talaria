@@ -1,0 +1,10 @@
+name = "talaria-checker"
+defaultTargets = ["check"]
+
+[[lean_lib]]
+name = "Talaria"
+globs = ["Talaria.Checker"]
+
+[[lean_exe]]
+name = "check"
+root = "Main"

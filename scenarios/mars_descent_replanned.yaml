@@ -1,0 +1,18 @@
+schema: talaria.scenario/1
+name: mars_descent_replanned
+description: A steady push to the side that guidance knows nothing of. Nothing holds the lander to its plan, so it lands only by planning again.
+frame: mars_local_enu
+vehicle: ../assets/vehicles/mars_demo_v1.yaml
+initial: {position_m: [200, -100, 400], velocity_m_s: [-6, 3, -16]}
+target: {position_m: [0, 0, 0], velocity_m_s: [0, 0, 0]}
+constraints: {glide_slope_half_angle_deg: 85}
+final_time: {fixed_s: 42.5}
+guidance:
+  algorithm: polynomial
+  config: {replan_every_s: 4}
+  gravity_m_s2: [0, 0, -3.711]
+  thrust_reserve_fraction: 0.05
+control: {bandwidth_rad_s: 0}
+# The first two numbers stand in for wind: 0.34 m/s² sideways, chosen to make the plans visibly move.
+truth: {gravity_m_s2: [0.3, 0.15, -3.711]}
+gates: {terminal_position_m: 5, terminal_speed_m_s: 1}

@@ -32,7 +32,7 @@ from ..proximity import (
     Solid,
     TargetHold,
 )
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..thrusters import Allocator, Thrusters
 from ..turning import cross, matrix
 from ..verification import Check
@@ -1110,4 +1110,141 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("orbital_docking", Scenario, execute, plot)
+ABOUT = About(
+    goal="Fly one craft to another in the same orbit on pulsed thrusters, touch its port "
+    "gently and straight enough to latch, and draw the two together until hooks close. "
+    "One may then turn the pair.",
+    equations=(
+        Equation(
+            "dynamics",
+            "Each craft",
+            r"\ddot r = -\frac{\mu\, r}{\lVert r \rVert^3} + \frac{F_u + F_{\text{contact}}}{m}",
+            (r"\mu",),
+        ),
+        Equation(
+            "dynamics",
+            "Capture ring",
+            r"F_s = -k\,s - c\,\dot s",
+            (
+                r"k",
+                r"c",
+            ),
+        ),
+        Equation(
+            "control", "Position", r"a = \omega_c^2\, e + 2\,\omega_c\, \dot e", (r"\omega_c",)
+        ),
+        Equation(
+            "control",
+            "Attitude",
+            r"\dot\omega = \omega_a^2\, \theta + 2\,\omega_a\, \dot\theta",
+            (r"\omega_a",),
+        ),
+        Equation(
+            "limits", "Each thruster", r"T_i \in \{0,\, T_{\text{jet}}\}", (r"T_{\text{jet}}",)
+        ),
+        Equation(
+            "limits", "Each pulse", r"t_{\text{on}} \in \{0,\, \tau,\, 2\tau,\, \dots\}", (r"\tau",)
+        ),
+        Equation(
+            "limits",
+            "Speeding up on straight lines",
+            r"\lVert \ddot r_{\text{ref}} \rVert \le a_s",
+            (r"a_s",),
+        ),
+        Equation(
+            "limits",
+            "Keep out until on the axis",
+            r"\lVert r \rVert \ge r_{\text{out}}",
+            (r"r_{\text{out}}",),
+        ),
+        Equation("limits", "Approach corridor", r"\angle(r, x) \le \beta", (r"\beta",)),
+        Equation(
+            "limits", "Ring stroke", r"\lvert s \rvert \le s_{\text{max}}", (r"s_{\text{max}}",)
+        ),
+        Equation("start", "Orbit", r"\lVert r(0) \rVert = a_0", (r"a_0",)),
+        Equation("start", "Target turn rate", r"\Omega(0) = \Omega_0", (r"\Omega_0",)),
+        Equation(
+            "succeeds",
+            "Closing speed",
+            r"v_x \in [v_{\text{min}}, v_{\text{max}}]",
+            (r"[v_{\text{min}}, v_{\text{max}}]",),
+        ),
+        Equation(
+            "succeeds",
+            "Sideways speed",
+            r"\lVert v_{yz} \rVert \le u_{\text{max}}",
+            (r"u_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Sideways offset",
+            r"\lVert r_{yz} \rVert \le r_{\text{max}}",
+            (r"r_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Pitch and yaw",
+            r"\lVert \alpha_{yz} \rVert \le \alpha_{\text{max}}",
+            (r"\alpha_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Roll",
+            r"\lvert \alpha_x \rvert \le \rho_{\text{max}}",
+            (r"\rho_{\text{max}}",),
+        ),
+        Equation("succeeds", "Load on the ring", r"F_s \le F_{\text{ring}}", (r"F_{\text{ring}}",)),
+        Equation("succeeds", "Pair turned", r"\Theta = \Theta_p", (r"\Theta_p",)),
+        Equation(
+            "succeeds",
+            "Bending of the hooks as it turns",
+            r"M_{yz} \le M_{\text{hooks}}, \quad \lVert \omega \rVert \le \omega_p",
+            (
+                r"M_{\text{hooks}}",
+                r"\omega_p",
+            ),
+        ),
+    ),
+    symbols=(
+        Symbol(r"\mu", "The planet's pull", "scenario.orbit.mu_m3_s2"),
+        Symbol(r"a_0", "Radius of the orbit", "scenario.orbit.radius_m"),
+        Symbol(
+            r"\Omega_0", "Target turn rate, beyond the orbit's", "scenario.target.start_rate_deg_s"
+        ),
+        Symbol(r"T_{\text{jet}}", "Each thruster", "scenario.chaser.thrusters.thrust_n"),
+        Symbol(r"\tau", "Shortest pulse", "scenario.chaser.thrusters.tick_ms"),
+        Symbol(r"\omega_c", "Position bandwidth", "scenario.flight.bandwidth_rad_s"),
+        Symbol(r"\omega_a", "Attitude bandwidth", "scenario.flight.attitude_bandwidth_rad_s"),
+        Symbol(r"a_s", "Acceleration on straight lines", "scenario.flight.acceleration_m_s2"),
+        Symbol(r"r_{\text{out}}", "Keep-out radius", "scenario.gates.keep_out_m"),
+        Symbol(r"\beta", "Corridor, either side", "scenario.gates.corridor_deg"),
+        Symbol(r"k", "Ring stiffness", "scenario.mechanism.stiffness_n_m"),
+        Symbol(r"c", "Ring damping", "scenario.mechanism.damping_n_s_m"),
+        Symbol(r"s_{\text{max}}", "Ring travel", "scenario.mechanism.travel_m"),
+        Symbol(
+            r"[v_{\text{min}}, v_{\text{max}}]",
+            "Closing speed allowed",
+            "scenario.capture_limits.closing_m_s",
+        ),
+        Symbol(r"u_{\text{max}}", "Most sideways speed", "scenario.capture_limits.lateral_m_s"),
+        Symbol(r"r_{\text{max}}", "Most sideways offset", "scenario.capture_limits.lateral_m"),
+        Symbol(
+            r"\alpha_{\text{max}}", "Most pitch and yaw", "scenario.capture_limits.pitch_yaw_deg"
+        ),
+        Symbol(r"\rho_{\text{max}}", "Most roll", "scenario.capture_limits.roll_deg"),
+        Symbol(r"F_{\text{ring}}", "Most load on the ring", "scenario.mechanism.peak_load_n"),
+        Symbol(r"\Theta_p", "Turn of the pair", "scenario.pair.turn_deg"),
+        Symbol(r"\omega_p", "Turn rate of the pair", "scenario.pair.rate_deg_s"),
+        Symbol(
+            r"M_{\text{hooks}}", "Most bending of the hooks", "scenario.gates.hooks.bending_n_m"
+        ),
+    ),
+    evidence=(
+        "Ranges read from the broadcast of Crew Dragon's docking on 31 May 2020",
+        "Momentum, against the tide and the thrusters added up apart from the simulator",
+        "The same orders flown at half the time step",
+    ),
+    craft=("chaser", "target", "mechanism"),
+)
+
+PROBLEM = Problem("orbital_docking", Scenario, execute, plot, ABOUT)

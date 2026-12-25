@@ -123,20 +123,20 @@ class Share:
 
 class WarmUp(_Model):
     thrust_n: Positive  # each engine, whatever the attitude
-    duration_s: Positive
+    duration_s: Positive  # of the warm-up
 
 
 class Approach(_Model):
     """The divert: to straight above the target, sinking steadily."""
 
-    duration_s: Positive
+    duration_s: Positive  # of the divert
     height_m: Positive  # at its end
-    sink_m_s: Positive
+    sink_m_s: Positive  # at its end
 
 
 class PayOut(_Model):
     lowered_m: Positive  # how much further below the stage the rover ends
-    duration_s: Positive
+    duration_s: Positive  # of paying out
     gathering_s: NonNegative  # speed, at the start of that
     slowing_s: Positive  # at its end
     legs_after_s: NonNegative  # from the rover's release to that of its legs
@@ -153,7 +153,7 @@ class Watch(_Model):
     settled."""
 
     starts: Literal["ready", "deploy"] = "ready"
-    window_s: Positive
+    window_s: Positive  # how long it looks back
     mean_kg: Positive  # below this, and
     spread_kg: Positive  # with a standard deviation below this
 
@@ -171,21 +171,21 @@ class FlyAway(_Model):
 class Bandwidths(_Model):
     """Each in radians a second. Every loop is critically damped."""
 
-    attitude: Positive
-    height: Positive
+    attitude: Positive  # turning
+    height: Positive  # up and down
     steering: Positive  # along the ground, by leaning
 
 
 class Flight(_Model):
-    period_us: Annotated[int, Field(gt=0)]
+    period_us: Annotated[int, Field(gt=0)]  # between two orders
     heading_deg: Annotated[float, Field(ge=0, lt=360)]  # of the rover's front, from north
-    free_fall_s: Positive
-    warm_up: WarmUp
-    turn_s: Positive
-    approach: Approach
-    deceleration_m_s2: Positive
+    free_fall_s: Positive  # before any engine is lit
+    warm_up: WarmUp  # engines lit, not yet steering
+    turn_s: Positive  # to the attitude the divert starts with
+    approach: Approach  # the divert
+    deceleration_m_s2: Positive  # while slowing to lower the rover
     lowering_from_m: Positive  # where four engines take over
-    lowering_sink_m_s: Positive
+    lowering_sink_m_s: Positive  # from there until the rover is down
     settle_s: Positive  # on four engines, before the rover is let go
     pay_out: PayOut
     deploy_s: Positive  # from letting go to watching for the ground
@@ -193,7 +193,7 @@ class Flight(_Model):
     fly_away: FlyAway
     alone: Bandwidths  # one body, with or without the rover
     hanging: Bandwidths  # two, with ropes between them
-    max_lean_deg: Annotated[float, Field(gt=0, lt=80)]
+    max_lean_deg: Annotated[float, Field(gt=0, lt=80)]  # it never asks for more
 
     @model_validator(mode="after")
     def _in_order(self) -> Self:

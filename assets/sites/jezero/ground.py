@@ -2,8 +2,8 @@
 
     uv run --no-project --with rasterio,numpy,scipy,pillow python -I ground.py OUT_DIR KEEP_DIR
 
-Reads only the parts it needs, from the U.S. Geological Survey's store, which takes some minutes; they
-are kept in KEEP_DIR for the next run. Three squares:
+Reads only the parts it needs, from the U.S. Geological Survey's store, which takes some
+minutes; they are kept in KEEP_DIR for the next run. Three squares:
   mid    27.6 km Context Camera image and heights
   near   960 m   HiRISE image and heights, before the landing
   close  64 m    the same, with ground finer than the image can show invented on top
@@ -97,10 +97,11 @@ def posts(name, z, unit):
 
 
 HALF = {"mid": 13800.0, "near": 480.0, "close": 32.0}
+HEIGHTS = "DTM_MOLAtopography_DeltaGeoid"
 ctx = read("mid_image", f"{CTX}orthoMosaic_6m_Eqc_latTs0_lon0.tif", HALF["mid"])
-ctx_z = read("mid_heights", f"{CTX}DTM_MOLAtopography_DeltaGeoid_20m_Eqc_latTs0_lon0.tif", HALF["mid"])
+ctx_z = read("mid_heights", f"{CTX}{HEIGHTS}_20m_Eqc_latTs0_lon0.tif", HALF["mid"])
 fine = read("near_image", f"{HIRISE}orthoMosaic_25cm_Eqc_latTs0_lon0_first.tif", HALF["near"])
-fine_z = read("near_heights", f"{HIRISE}DTM_MOLAtopography_DeltaGeoid_1m_Eqc_latTs0_lon0_blend40.tif", 700.0)
+fine_z = read("near_heights", f"{HIRISE}{HEIGHTS}_1m_Eqc_latTs0_lon0_blend40.tif", 700.0)
 LEVEL = float(at(fine_z, np.zeros(1), np.zeros(1), 3)[0])
 FAR_LEVEL = float(at(ctx_z, np.zeros(1), np.zeros(1), 40)[0])
 
@@ -177,4 +178,5 @@ for name, p in (("near", 480), ("mid", 13800)):
     print(name, np.round(ground(e, n) if name == "near" else at(ctx_z, e, n) - FAR_LEVEL)[4])
 a = [float(at(fine_z, np.array([x]), np.array([y]), 2)[0] - LEVEL) for x, y in
      ((-6, 0), (6, 0), (0, -6), (0, 6))]  # fmt: skip
-print("measured slope, degrees east and north", [math.degrees((a[i + 1] - a[i]) / 12) for i in (0, 2)])
+rises = [math.degrees((a[i + 1] - a[i]) / 12) for i in (0, 2)]
+print("measured slope, degrees east and north", rises)

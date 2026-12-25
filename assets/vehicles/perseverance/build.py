@@ -88,7 +88,12 @@ for k in range(3):  # fuel in three round tanks, wrapped
     at = Vector((0.52 * math.cos(a), 0.52 * math.sin(a), 0.10))
     ball("stage", at, 0.36, FOIL, 1.05)
     turned_at = Matrix.Translation(at)
-    add("stage", lathe([(0.365, -0.03), (0.38, -0.02), (0.38, 0.02), (0.365, 0.03)], 32), METAL, turned_at)
+    add(
+        "stage",
+        lathe([(0.365, -0.03), (0.38, -0.02), (0.38, 0.02), (0.365, 0.03)], 32),
+        METAL,
+        turned_at,
+    )
 for a in (0, 180):  # and the gas that drives it out in two smaller ones
     r = math.radians(a)
     ball("stage", (0.70 * math.cos(r), 0.70 * math.sin(r), 0.30), 0.21, GOLD, 1.0, 24, 12)
@@ -107,9 +112,19 @@ for fore in (1, -1):
         # A corner: two flat beams from the hexagon and struts from below hold a bracket
         hub = Vector((fore * 0.94, side * 1.22, 0.16))
         near, far = Vector((fore * 0.693, side * 0.40, TOP)), Vector((0.0, side * 0.80, TOP))
-        for root, end in ((near, hub + Vector((fore * 0.13, 0, 0))), (far, hub - Vector((fore * 0.13, 0, 0)))):
+        for root, end in (
+            (near, hub + Vector((fore * 0.13, 0, 0))),
+            (far, hub - Vector((fore * 0.13, 0, 0))),
+        ):
             beam("stage", root, end, 0.03, 0.17, FRAME)
-            beam("stage", root + Vector((0, 0, 0.075)), end + Vector((0, 0, 0.075)), 0.07, 0.012, FRAME)
+            beam(
+                "stage",
+                root + Vector((0, 0, 0.075)),
+                end + Vector((0, 0, 0.075)),
+                0.07,
+                0.012,
+                FRAME,
+            )
         for root in ((fore * 0.693, side * 0.40, LOW), (0.0, side * 0.80, LOW)):
             tube("stage", root, hub - Vector((0, 0, 0.06)), 0.024, FRAME, 12)
         box("stage", hub, (0.40, 0.10, 0.20), FRAME, None, 0.012)
@@ -117,14 +132,37 @@ for fore in (1, -1):
         stand = hub + Vector((-fore * 0.04, side * 0.02, 0.10))
         way = Vector((fore * 0.35, side * 0.5, 1)).normalized()
         for s in (-1, 1):
-            tube("stage", stand + Vector((s * 0.07, 0, 0)), stand + way * 0.20 + Vector((s * 0.03, 0, 0)), 0.014, GOLD, 8)
+            tube(
+                "stage",
+                stand + Vector((s * 0.07, 0, 0)),
+                stand + way * 0.20 + Vector((s * 0.03, 0, 0)),
+                0.014,
+                GOLD,
+                8,
+            )
         disc("stage", stand + way * 0.225, way, 0.125, BLACK, 0.022, METAL)
         for s in (-1, 1):
             m = [(0.012 + 0.018 * (t / 5) ** 0.6, 0.05 * t / 5) for t in range(6)]
             at = stand + way * 0.225 + Vector((s * 0.045, 0, 0))
             add("stage", lathe(m, 16), METAL, along(at, at + way))
-        pipe("stage", arc(hub + Vector((0.12, 0, 0.08)), (fore * 0.60, side * 0.50, 0.24), (0, 0, 0.05)), 0.014, GOLD, 6)
-        pipe("stage", arc(hub + Vector((-0.10, 0, -0.10)), (fore * 0.50, side * 0.62, -0.30), (0, side * 0.05, -0.12)), 0.022, FOIL, 8)
+        pipe(
+            "stage",
+            arc(hub + Vector((0.12, 0, 0.08)), (fore * 0.60, side * 0.50, 0.24), (0, 0, 0.05)),
+            0.014,
+            GOLD,
+            6,
+        )
+        pipe(
+            "stage",
+            arc(
+                hub + Vector((-0.10, 0, -0.10)),
+                (fore * 0.50, side * 0.62, -0.30),
+                (0, side * 0.05, -0.12),
+            ),
+            0.022,
+            FOIL,
+            8,
+        )
 
 for at, way in ENGINES:  # their mouths are where the simulation pushes
     at, way = Vector(at), Vector(way).normalized()
@@ -135,15 +173,46 @@ for at, way in ENGINES:  # their mouths are where the simulation pushes
     tube("stage", at - way * 0.60, at - way * 0.35, 0.095, METAL, 32, 0.105)
     tube("stage", at - way * 0.36, at - way * 0.33, 0.112, FRAME, 32)
     tube("stage", at - way * 0.70, at - way * 0.59, 0.055, GOLD, 16)
-    box("stage", at - way * 0.70 + Vector((0, math.copysign(0.05, at.y), 0.02)), (0.09, 0.09, 0.08), GOLD, None, 0.01)
-    tube("stage", at - way * 0.58, Vector((at.x, math.copysign(1.22, at.y), 0.10)), 0.034, FRAME, 12)
+    box(
+        "stage",
+        at - way * 0.70 + Vector((0, math.copysign(0.05, at.y), 0.02)),
+        (0.09, 0.09, 0.08),
+        GOLD,
+        None,
+        0.01,
+    )
+    tube(
+        "stage", at - way * 0.58, Vector((at.x, math.copysign(1.22, at.y), 0.10)), 0.034, FRAME, 12
+    )
 
 # The landing radar on its arms ahead: a blanket and six flat antennas
 nose = Vector((1.62, 0.0, -0.36))
 for side in (1, -1):
-    tube("stage", (0.693, side * 0.40, TOP - 0.08), nose + Vector((-0.10, side * 0.22, 0.12)), 0.026, TUBE, 12)
-    tube("stage", (0.693, side * 0.40, LOW), nose + Vector((-0.12, side * 0.22, 0.0)), 0.026, TUBE, 12)
-bag = [(0.10, -0.52), (0.22, -0.50), (0.27, -0.30), (0.25, 0.0), (0.27, 0.30), (0.22, 0.50), (0.10, 0.52)]
+    tube(
+        "stage",
+        (0.693, side * 0.40, TOP - 0.08),
+        nose + Vector((-0.10, side * 0.22, 0.12)),
+        0.026,
+        TUBE,
+        12,
+    )
+    tube(
+        "stage",
+        (0.693, side * 0.40, LOW),
+        nose + Vector((-0.12, side * 0.22, 0.0)),
+        0.026,
+        TUBE,
+        12,
+    )
+bag = [
+    (0.10, -0.52),
+    (0.22, -0.50),
+    (0.27, -0.30),
+    (0.25, 0.0),
+    (0.27, 0.30),
+    (0.22, 0.50),
+    (0.10, 0.52),
+]
 bag = [(0.0, -0.53), *bag, (0.0, 0.53)]
 m = lathe(bag, 28, (3, 3))
 for v in m.vertices:
@@ -151,22 +220,51 @@ for v in m.vertices:
     v.co *= 1 + 0.035 * math.sin(7 * a + 9 * h) + 0.03 * math.sin(4 * a - 17 * h)
 add("stage", m, FOIL, Matrix.Translation(nose) @ Matrix.Rotation(math.pi / 2, 4, "X"))
 for y, z, way, r in (
-    (0.0, -0.27, (0.12, 0, -1), 0.13), (0.30, -0.24, (0.10, 0.45, -1), 0.13), (-0.30, -0.24, (0.10, -0.45, -1), 0.13),
-    (0.19, -0.13, (1, 0.35, -0.75), 0.12), (-0.19, -0.13, (1, -0.35, -0.75), 0.12), (0.0, 0.05, (1, 0, -0.25), 0.10),
+    (0.0, -0.27, (0.12, 0, -1), 0.13),
+    (0.30, -0.24, (0.10, 0.45, -1), 0.13),
+    (-0.30, -0.24, (0.10, -0.45, -1), 0.13),
+    (0.19, -0.13, (1, 0.35, -0.75), 0.12),
+    (-0.19, -0.13, (1, -0.35, -0.75), 0.12),
+    (0.0, 0.05, (1, 0, -0.25), 0.10),
 ):
     way = Vector(way).normalized()
-    disc("stage", nose + Vector((0.27 * max(0, way.x), y, z)) + way * 0.03, way, r, RADOME, 0.05, METAL)
+    disc(
+        "stage",
+        nose + Vector((0.27 * max(0, way.x), y, z)) + way * 0.03,
+        way,
+        r,
+        RADOME,
+        0.05,
+        METAL,
+    )
 
 # Boxes at the back and sides
 box("stage", (-0.86, 0.26, 0.24), (0.20, 0.40, 0.34), GOLD, None, 0.01)
 for i in range(9):
     box("stage", (-0.97, 0.10 + 0.04 * i, 0.24), (0.03, 0.008, 0.30), GOLD, None, 0)
 box("stage", (-0.86, -0.24, 0.22), (0.24, 0.44, 0.38), WHITE, None, 0.02)
-sheet("stage", [(-1.03, -0.01, 0.02), (-1.03, -0.47, 0.02), (-1.03, -0.47, 0.42), (-1.03, -0.01, 0.42)][::-1], FOIL, n=(12, 10), bump=0.015, tile=1.2)
+sheet(
+    "stage",
+    [(-1.03, -0.01, 0.02), (-1.03, -0.47, 0.02), (-1.03, -0.47, 0.42), (-1.03, -0.01, 0.42)][::-1],
+    FOIL,
+    n=(12, 10),
+    bump=0.015,
+    tile=1.2,
+)
 box("stage", (0.20, 0.86, 0.26), (0.36, 0.16, 0.24), FRAME, None, 0.01)
 box("stage", (0.16, -0.88, 0.28), (0.30, 0.18, 0.26), PAINT, None, 0.01)
 for k in range(6):
-    pipe("stage", [corner(k, 0.84, LOW + 0.10).lerp(corner(k + 1, 0.84, LOW + 0.10), t / 6) + Vector((0, 0, 0.03 * math.sin(9 * t + k))) for t in range(7)], 0.018, GOLD, 6)
+    pipe(
+        "stage",
+        [
+            corner(k, 0.84, LOW + 0.10).lerp(corner(k + 1, 0.84, LOW + 0.10), t / 6)
+            + Vector((0, 0, 0.03 * math.sin(9 * t + k)))
+            for t in range(7)
+        ],
+        0.018,
+        GOLD,
+        6,
+    )
 
 tube("bridle", (0, 0, 0), (1, 0, 0), 0.012, CORD, 8, tile=1)
 
@@ -189,13 +287,40 @@ for y in (-0.36, -0.25, 0.25, 0.36):  # cameras that look for hazards
 for side in (1, -1):
     box("body", over(-0.20, side * 0.55, 0.94), (0.86, 0.10, 0.24), WHITE, None, 0.012, 1.3)
     for i in range(7):
-        pipe("body", arc(over(-0.45 + 0.05 * i, side * 0.61, 1.02), over(-0.35 + 0.07 * i, side * 0.60, 0.80), (0, side * 0.02, 0), 5), 0.008, GOLD, 5)
-    tube("body", over(PIVOT[0], side * 0.50, PIVOT[1]), over(PIVOT[0], side * (ARM_Y - 0.06), PIVOT[1]), 0.075, TUBE, 24)
-for x, y, z in EYES:  # where the bridles hold it
+        pipe(
+            "body",
+            arc(
+                over(-0.45 + 0.05 * i, side * 0.61, 1.02),
+                over(-0.35 + 0.07 * i, side * 0.60, 0.80),
+                (0, side * 0.02, 0),
+                5,
+            ),
+            0.008,
+            GOLD,
+            5,
+        )
+    tube(
+        "body",
+        over(PIVOT[0], side * 0.50, PIVOT[1]),
+        over(PIVOT[0], side * (ARM_Y - 0.06), PIVOT[1]),
+        0.075,
+        TUBE,
+        24,
+    )
+for x, y, _ in EYES:  # where the bridles hold it
     tube("body", over(x, y, 1.08), over(x, y, 1.105), 0.055, METAL, 20)
-beam("body", over(PIVOT[0], -0.52, 1.13), over(PIVOT[0], 0.52, 1.13), 0.05, 0.05, TUBE)  # differential
+beam(
+    "body", over(PIVOT[0], -0.52, 1.13), over(PIVOT[0], 0.52, 1.13), 0.05, 0.05, TUBE
+)  # differential
 for side in (1, -1):
-    tube("body", over(PIVOT[0], side * 0.52, 1.13), over(PIVOT[0], side * 0.72, PIVOT[1] + 0.05), 0.018, TUBE, 10)
+    tube(
+        "body",
+        over(PIVOT[0], side * 0.52, 1.13),
+        over(PIVOT[0], side * 0.72, PIVOT[1] + 0.05),
+        0.018,
+        TUBE,
+        10,
+    )
 
 # Its generator at the back, with fins, on a slope
 rear, tail = over(-0.98, 0, 1.00), over(-1.42, 0, 1.22)
@@ -205,14 +330,42 @@ for k in range(8):
     a = math.radians(45 * k + 22.5)
     side = Vector((0, 1, 0))
     out = math.cos(a) * side + math.sin(a) * way.cross(side)
-    beam("body", rear + way * 0.03 + out * 0.225, tail - way * 0.03 + out * 0.225, 0.15, 0.012, PAINT, tuple(way.cross(out)))
+    beam(
+        "body",
+        rear + way * 0.03 + out * 0.225,
+        tail - way * 0.03 + out * 0.225,
+        0.15,
+        0.012,
+        PAINT,
+        tuple(way.cross(out)),
+    )
 for side in (1, -1):  # plates that catch its heat
-    sheet("body", [over(-0.88, side * 0.42, 0.75), over(-1.46, side * 0.36, 0.92), over(-1.46, side * 0.36, 1.36), over(-0.88, side * 0.42, 1.20)][:: side], WHITE)
-    sheet("body", [over(-0.88, side * 0.415, 0.75), over(-1.46, side * 0.355, 0.92), over(-1.46, side * 0.355, 1.36), over(-0.88, side * 0.415, 1.20)][:: -side], WHITE)
+    sheet(
+        "body",
+        [
+            over(-0.88, side * 0.42, 0.75),
+            over(-1.46, side * 0.36, 0.92),
+            over(-1.46, side * 0.36, 1.36),
+            over(-0.88, side * 0.42, 1.20),
+        ][::side],
+        WHITE,
+    )
+    sheet(
+        "body",
+        [
+            over(-0.88, side * 0.415, 0.75),
+            over(-1.46, side * 0.355, 0.92),
+            over(-1.46, side * 0.355, 1.36),
+            over(-0.88, side * 0.415, 1.20),
+        ][::-side],
+        WHITE,
+    )
 
 # On deck: two antennas, and the mast lying down as it does until after landing
 tube("body", over(-0.66, -0.34, 1.10), over(-0.66, -0.34, 1.36), 0.085, FRAME, 28)
-six = [(0.17 * math.cos(math.radians(60 * k)), 0.17 * math.sin(math.radians(60 * k))) for k in range(6)]
+six = [
+    (0.17 * math.cos(math.radians(60 * k)), 0.17 * math.sin(math.radians(60 * k))) for k in range(6)
+]
 slab("plate", six, 0, 0.03, RADOME, FRAME)
 for m in groups.pop("plate"):
     m.transform(Matrix.Translation(over(-0.50, 0.32, 1.20)))
@@ -256,8 +409,13 @@ def holder(part, side, x):
     """From an actuator over a wheel, round it and down to its hub."""
     name, at = leg(part, side, [(x, OUT, R + 0.33), (x, OUT, R + 0.52)], 0.070)
     tube(name, at[0] - Vector((0, 0, 0.012)), at[0] + Vector((0, 0, 0.012)), 0.095, METAL, 24)
-    y, z = side * (0.865 - OUT), at[0].z
-    bow = [at[0] + Vector((0, 0, 0.01)), at[0] + Vector((0, y * 0.6, -0.01)), at[0] + Vector((0, y, -0.09)), at[0] + Vector((0, y, -0.33))]
+    y = side * (0.865 - OUT)
+    bow = [
+        at[0] + Vector((0, 0, 0.01)),
+        at[0] + Vector((0, y * 0.6, -0.01)),
+        at[0] + Vector((0, y, -0.09)),
+        at[0] + Vector((0, y, -0.33)),
+    ]
     pipe(name, bow, 0.034, TUBE, 10)
     hub = at[0] + Vector((0, y, -0.33))
     tube(name, hub, hub - Vector((0, y * 0.9, 0)), 0.060, TUBE, 20)
@@ -265,17 +423,47 @@ def holder(part, side, x):
 
 for side in (1, -1):
     word = "left" if side > 0 else "right"
-    leg("rocker", side, [(PIVOT[0], ARM_Y - 0.075, PIVOT[1]), (PIVOT[0], ARM_Y + 0.075, PIVOT[1])], 0.095)
+    leg(
+        "rocker",
+        side,
+        [(PIVOT[0], ARM_Y - 0.075, PIVOT[1]), (PIVOT[0], ARM_Y + 0.075, PIVOT[1])],
+        0.095,
+    )
     tube(f"rocker_{word}", (0, side * 0.075, 0), (0, side * 0.085, 0), 0.060, METAL, 24)
     front, top = AHEAD[0], R + 0.48
-    leg("front", side, [(PIVOT[0], ARM_Y, PIVOT[1]), (front - 0.30, ARM_Y, top + 0.02), (front - 0.10, ARM_Y + 0.04, top), (front, OUT, top)], 0.052)
+    leg(
+        "front",
+        side,
+        [
+            (PIVOT[0], ARM_Y, PIVOT[1]),
+            (front - 0.30, ARM_Y, top + 0.02),
+            (front - 0.10, ARM_Y + 0.04, top),
+            (front, OUT, top),
+        ],
+        0.052,
+    )
     holder("front", side, front)
     leg("rear", side, [(PIVOT[0], ARM_Y, PIVOT[1]), (BOGIE[0], ARM_Y, BOGIE[1])], 0.050)
-    leg("bogie", side, [(BOGIE[0], ARM_Y - 0.07, BOGIE[1]), (BOGIE[0], ARM_Y + 0.07, BOGIE[1])], 0.078)
-    leg("bogie", side, [(BOGIE[0], ARM_Y, BOGIE[1]), (-0.16, ARM_Y, R + 0.20), (0.0, 0.865, R)], 0.044)
+    leg(
+        "bogie",
+        side,
+        [(BOGIE[0], ARM_Y - 0.07, BOGIE[1]), (BOGIE[0], ARM_Y + 0.07, BOGIE[1])],
+        0.078,
+    )
+    leg(
+        "bogie",
+        side,
+        [(BOGIE[0], ARM_Y, BOGIE[1]), (-0.16, ARM_Y, R + 0.20), (0.0, 0.865, R)],
+        0.044,
+    )
     leg("bogie", side, [(0.0, 0.84, R), (0.0, OUT, R)], 0.060)
     back = AHEAD[2]
-    leg("bogie", side, [(BOGIE[0], ARM_Y, BOGIE[1]), (back + 0.22, ARM_Y, R + 0.46), (back, OUT, R + 0.48)], 0.044)
+    leg(
+        "bogie",
+        side,
+        [(BOGIE[0], ARM_Y, BOGIE[1]), (back + 0.22, ARM_Y, R + 0.46), (back, OUT, R + 0.48)],
+        0.044,
+    )
     holder("bogie", side, back)
 
 # A wheel about its hub, which turns about y: 48 treads, each bent a little, and curved spokes
@@ -293,7 +481,12 @@ def rim(i, j):
 
 
 add("wheel", grid(ROWS, TREADS * STEPS, rim, lambda i, j: (j / 48, i / ROWS), close=True), RIM)
-inside = [(R - 0.022, -WIDE / 2), (R - 0.030, -WIDE / 2 + 0.02), (R - 0.030, WIDE / 2 - 0.02), (R - 0.022, WIDE / 2)]
+inside = [
+    (R - 0.022, -WIDE / 2),
+    (R - 0.030, -WIDE / 2 + 0.02),
+    (R - 0.030, WIDE / 2 - 0.02),
+    (R - 0.022, WIDE / 2),
+]
 LYING = Matrix.Rotation(math.pi / 2, 4, "X")
 add("wheel", lathe(inside[::-1], 72), RIM, LYING)
 for s in (-1, 1):
@@ -309,7 +502,17 @@ for k in range(8):
         r, a = 0.055 + (R - 0.085) * t, a0 + 0.42 * math.sin(math.pi / 2 * t)
         path.append(Vector((r * math.sin(a), 0.07 - 0.07 * t**2, r * math.cos(a))))
     for a, b in zip(path, path[1:], strict=False):
-        beam("wheel", a, b, 0.045, 0.008, SPOKE, tuple(((a + b) / 2 * Vector((1, 0, 1))).normalized().cross(Vector((0, 1, 0))).cross(b - a)))
+        beam(
+            "wheel",
+            a,
+            b,
+            0.045,
+            0.008,
+            SPOKE,
+            tuple(
+                ((a + b) / 2 * Vector((1, 0, 1))).normalized().cross(Vector((0, 1, 0))).cross(b - a)
+            ),
+        )
 
 # ---- Put together
 
@@ -321,13 +524,19 @@ for name in ("stage", "bridle", "body"):
     made[name].parent = root
 for side, word in ((1, "left"), (-1, "right")):
     hang = {
-        "rocker": ("body", (PIVOT[0], side * ARM_Y, PIVOT[1] - HIGH)), "front": (f"rocker_{word}", (0, 0, 0)),
-        "rear": (f"rocker_{word}", (0, 0, 0)), "bogie": (f"rear_{word}", (BOGIE[0] - PIVOT[0], 0, BOGIE[1] - PIVOT[1])),
+        "rocker": ("body", (PIVOT[0], side * ARM_Y, PIVOT[1] - HIGH)),
+        "front": (f"rocker_{word}", (0, 0, 0)),
+        "rear": (f"rocker_{word}", (0, 0, 0)),
+        "bogie": (f"rear_{word}", (BOGIE[0] - PIVOT[0], 0, BOGIE[1] - PIVOT[1])),
     }
     for part, (onto, at) in hang.items():
         made[f"{part}_{word}"].parent, made[f"{part}_{word}"].location = made[onto], at
     y = side * (OUT - ARM_Y)
-    for at, x, onto, (px, pz) in (("front", AHEAD[0], "front", PIVOT), ("middle", AHEAD[1], "bogie", BOGIE), ("rear", AHEAD[2], "bogie", BOGIE)):
+    for at, x, onto, (px, pz) in (
+        ("front", AHEAD[0], "front", PIVOT),
+        ("middle", AHEAD[1], "bogie", BOGIE),
+        ("rear", AHEAD[2], "bogie", BOGIE),
+    ):
         o = bpy.data.objects.new(f"wheel_{at}_{word}", made["wheel"].data)
         scene.collection.objects.link(o)
         o.parent, o.location = made[f"{onto}_{word}"], (x - px, y, R - pz)

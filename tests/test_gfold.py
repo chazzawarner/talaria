@@ -139,3 +139,19 @@ def test_verification_catches_a_corrupted_plan():
     )
     assert not all(c.passed for c in propagation_checks(problem, bent))
     assert not all(c.passed for c in constraint_checks(problem, bent))
+
+
+def test_no_start_defeats_the_solver_by_rounding():
+    """One start in twenty used to stall just short of the solver's tolerance. Which one depends on
+    the last digits of the input, so this tries a spread of them."""
+    random, stalled = np.random.default_rng(1), []
+    for _ in range(60):
+        r = random.normal([300, -150, 1495], [50, 50, 30])
+        v = random.normal([-10, 5, -65], 2)
+        problem = descent(
+            r=r, v=v, tf=50.0, thrust=(2050.0, 20950.0), glide_slope_half_angle_deg=45
+        )
+        solution = GFoldGuidance(intervals=100).solve(problem)
+        if solution.status is not GuidanceStatus.SOLVED:
+            stalled.append((r, v, solution.diagnostics.message))
+    assert not stalled

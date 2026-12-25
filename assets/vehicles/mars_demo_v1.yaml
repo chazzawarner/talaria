@@ -9,4 +9,5 @@ engine:
   min_thrust_n: 1000
   max_thrust_n: 22000
   isp_s: 300
+sources: {dry_mass_kg: chosen, initial_propellant_kg: chosen, engine: chosen, visual: chosen}
 visual: {body_radius_m: 1.6, body_height_m: 2.2}

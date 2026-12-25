@@ -26,7 +26,7 @@ from ..arms import Arm, Closing, Gripper, out_from
 from ..config import NonNegative, Positive, Vec3
 from ..control import ideal_rigid_navigation, lvlh
 from ..proximity import joined
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..thrusters import Thrusters
 from ..tumbling import FACING, Body, Follower, StopFlight, Stopper, TumbleFlight, turn_between
 from ..turning import cross, matrix
@@ -832,4 +832,124 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("orbital_capture", Scenario, execute, plot)
+ABOUT = About(
+    goal="Catch a tumbling craft that was not built to be caught: match its turning, close "
+    "arms round it so that it cannot leave, grip it, and bring the pair to rest.",
+    equations=(
+        Equation(
+            "dynamics",
+            "Each craft",
+            r"\ddot r = -\frac{\mu\, r}{\lVert r \rVert^3} + \frac{F_u + F_{\text{contact}}}{m}",
+            (r"\mu",),
+        ),
+        Equation(
+            "dynamics",
+            "Target",
+            r"I\,\dot\omega = -\omega \times I\,\omega + \tau_{\text{contact}}",
+            (r"I",),
+        ),
+        Equation("dynamics", "Grip", r"\lVert F_t \rVert \le \mu_f\, F_n", (r"\mu_f",)),
+        Equation(
+            "control", "Position", r"a = \omega_c^2\, e + 2\,\omega_c\, \dot e", (r"\omega_c",)
+        ),
+        Equation(
+            "control",
+            "Attitude",
+            r"\dot\omega = \omega_a^2\, \theta + 2\,\omega_a\, \dot\theta",
+            (r"\omega_a",),
+        ),
+        Equation(
+            "control",
+            "Arms start to close",
+            r"d \le d_t, \quad \lVert r_{yz} \rVert \le b",
+            (
+                r"d_t",
+                r"b",
+            ),
+        ),
+        Equation(
+            "control",
+            "Slowing the pair",
+            r"\lVert \dot\omega_{\text{ref}} \rVert = \gamma",
+            (r"\gamma",),
+        ),
+        Equation(
+            "limits", "Each thruster", r"T_i \in \{0,\, T_{\text{jet}}\}", (r"T_{\text{jet}}",)
+        ),
+        Equation(
+            "limits", "Each pulse", r"t_{\text{on}} \in \{0,\, \tau,\, 2\tau,\, \dots\}", (r"\tau",)
+        ),
+        Equation(
+            "limits",
+            "Keep out until lined up",
+            r"\lVert r \rVert \ge r_{\text{out}}",
+            (r"r_{\text{out}}",),
+        ),
+        Equation("start", "Orbit", r"\lVert r(0) \rVert = a_0", (r"a_0",)),
+        Equation("start", "Apart", r"r_c(0) - r_t(0) = h_0", (r"h_0",)),
+        Equation("start", "Tumble", r"\omega(0) = \omega_0", (r"\omega_0",)),
+        Equation(
+            "succeeds",
+            "Sideways offset",
+            r"\lVert r_{yz} \rVert \le r_{\text{max}}",
+            (r"r_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Sideways speed",
+            r"\lVert v_{yz} \rVert \le u_{\text{max}}",
+            (r"u_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds", "Misaligned", r"\alpha \le \alpha_{\text{max}}", (r"\alpha_{\text{max}}",)
+        ),
+        Equation(
+            "succeeds",
+            "Turning unmatched",
+            r"\lVert \Delta\omega \rVert \le \delta_{\text{max}}",
+            (r"\delta_{\text{max}}",),
+        ),
+        Equation("succeeds", "Load from each arm", r"F_n \le F_{\text{max}}", (r"F_{\text{max}}",)),
+        Equation("succeeds", "Hooks behind the target", r"x_{\text{hook}} < x_{\text{far face}}"),
+        Equation(
+            "succeeds",
+            "Pair's attitude",
+            r"\Theta \le \Theta_{\text{max}}",
+            (r"\Theta_{\text{max}}",),
+        ),
+    ),
+    symbols=(
+        Symbol(r"\mu", "The planet's pull", "scenario.orbit.mu_m3_s2"),
+        Symbol(r"a_0", "Radius of the orbit", "scenario.orbit.radius_m"),
+        Symbol(r"h_0", "Starting place, from the target", "scenario.flight.hold_m"),
+        Symbol(r"\omega_0", "Tumble", "scenario.target.tumble_deg_s"),
+        Symbol(r"I", "Target inertia", "scenario.target.inertia_kg_m2"),
+        Symbol(r"\mu_f", "Friction", "scenario.chaser.friction"),
+        Symbol(r"T_{\text{jet}}", "Each thruster", "scenario.chaser.thrusters.thrust_n"),
+        Symbol(r"\tau", "Shortest pulse", "scenario.chaser.thrusters.tick_ms"),
+        Symbol(r"\omega_c", "Position bandwidth", "scenario.flight.bandwidth_rad_s"),
+        Symbol(r"\omega_a", "Attitude bandwidth", "scenario.flight.attitude_bandwidth_rad_s"),
+        Symbol(r"r_{\text{out}}", "Keep-out radius", "scenario.flight.meeting.keep_out_m"),
+        Symbol(r"d_t", "Gap when the arms start", "scenario.flight.trigger_m"),
+        Symbol(r"b", "Most offset when the arms start", "scenario.flight.envelope_m"),
+        Symbol(r"\gamma", "Slowing", "scenario.stop.slowing_deg_s2"),
+        Symbol(r"r_{\text{max}}", "Most sideways offset", "scenario.gates.lateral_m"),
+        Symbol(r"u_{\text{max}}", "Most sideways speed", "scenario.gates.lateral_m_s"),
+        Symbol(r"\alpha_{\text{max}}", "Most misaligned", "scenario.gates.misaligned_deg"),
+        Symbol(r"\delta_{\text{max}}", "Most turning unmatched", "scenario.gates.mismatch_deg_s"),
+        Symbol(r"F_{\text{max}}", "Most load", "scenario.gates.peak_load_n"),
+        Symbol(
+            r"\Theta_{\text{max}}",
+            "Most attitude error of the pair",
+            "scenario.gates.pair_attitude_deg",
+        ),
+    ),
+    evidence=(
+        "No flight has done this, so nothing is compared with one",
+        "Momentum, against the tide and the thrusters added up apart from the simulator",
+        "The same orders flown at half the time step",
+    ),
+    craft=("chaser", "target"),
+)
+
+PROBLEM = Problem("orbital_capture", Scenario, execute, plot, ABOUT)

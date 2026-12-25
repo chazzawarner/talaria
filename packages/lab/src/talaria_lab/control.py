@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 from numpy.typing import NDArray
 from talaria_contracts import (
@@ -16,7 +18,7 @@ from talaria_contracts import (
     TruthState,
 )
 
-from .config import Control
+from .config import Control, Navigation
 from .turning import cross
 
 Vector = NDArray[np.float64]
@@ -32,6 +34,31 @@ def ideal_navigation(truth: TruthState) -> NavigationState:
         truth.frame,
         source="ideal",
     )
+
+
+class Navigator:
+    """Navigation with stated errors. It starts from `ideal_navigation`, like everything else in
+    flight software, and never sees the truth itself. The same seed gives the same errors."""
+
+    def __init__(self, errors: Navigation | None):
+        self._errors = errors
+        if errors:
+            self._random = np.random.default_rng(errors.seed)
+            self._bias = self._draw(errors.bias.position_m, errors.bias.velocity_m_s)
+
+    def _draw(self, position: float, velocity: float) -> tuple[Vector, Vector]:
+        return self._random.normal(0, position, 3), self._random.normal(0, velocity, 3)
+
+    def read(self, exact: NavigationState) -> NavigationState:
+        if not self._errors:
+            return exact
+        noise = self._draw(self._errors.noise.position_m, self._errors.noise.velocity_m_s)
+        return replace(
+            exact,
+            position_m=exact.position_m + self._bias[0] + noise[0],
+            velocity_m_s=exact.velocity_m_s + self._bias[1] + noise[1],
+            source="simulated errors",
+        )
 
 
 def ideal_rigid_navigation(truth: RigidTruth) -> RigidNavigation:
@@ -77,6 +104,10 @@ class Tracker:
         w = config.bandwidth_rad_s
         self._kp, self._kd, self._ki = 3 * w**2, 3 * w, w**3
         self._integral = np.zeros(3)
+
+    def follow(self, reference: Trajectory) -> None:
+        """Take up another plan. What has been learnt about steady errors is kept."""
+        self._reference = reference
 
     def command(self, nav: NavigationState, until_ns: int) -> ThrustCommand:
         ref = self._reference

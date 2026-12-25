@@ -25,6 +25,7 @@ from talaria_contracts import (
 from .config import Vehicle
 
 RTOL, ATOL = 1e-10, 1e-10
+TINY_N = 1e-100  # below this the square of a force loses digits, so it is scaled up first
 
 
 def derivative(
@@ -67,16 +68,14 @@ class PointMassPlant:
         self._state = state
 
     def _achievable(self, command: NDArray[np.float64], mass: float) -> NDArray[np.float64]:
-        magnitude = float(np.linalg.norm(command))
-        if magnitude == 0 or mass <= self._vehicle.dry_mass_kg:
+        largest = float(np.abs(command).max())
+        if largest == 0 or mass <= self._vehicle.dry_mass_kg:
             return np.zeros(3)
-        if magnitude < 1e-100:  # its squares have run out of digits
-            command = command / np.abs(command).max()
-            magnitude = float(np.linalg.norm(command))
-            return np.asarray(command / magnitude * self._vehicle.engine.min_thrust_n)
         engine = self._vehicle.engine
-        allowed = float(np.clip(magnitude, engine.min_thrust_n, engine.max_thrust_n))
-        return command / magnitude * allowed
+        unit = largest if largest < TINY_N else 1.0
+        magnitude = float(np.linalg.norm(command / unit))
+        allowed = float(np.clip(magnitude * unit, engine.min_thrust_n, engine.max_thrust_n))
+        return command / unit / magnitude * allowed
 
     def advance(self, command: ThrustCommand, until_ns: int) -> AdvanceResult:
         if self._state is None:

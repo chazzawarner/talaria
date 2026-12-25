@@ -11,15 +11,15 @@
    (paper case, 40 intervals, 400 kg). It is reported as a numerical failure, which is safe but
    less informative.
 
-5. "Infeasible" is taken on the solver's word: the one status we do not check. Clarabel returns a
-   certificate with it. Can we check that ourselves, exponential cones included?
+5. Answered: "infeasible" comes with a certificate, and every run checks it, exponential cones included.
 
 **Flight behaviour**
 
-6. What should the terminal phase be? A plan that ends at zero height and speed has no tolerance
-   for height error. Options: end above the surface with a slow constant descent, or replan late.
-7. What is the safe action when a replan fails mid-flight? Needed before fault tests.
-8. How much thrust reserve is enough? 5% was chosen, not derived. Dispersions should set it.
+6. Answered: plan to a point above the ground, then come straight down at a steady speed. From 5 m at 0.7 m/s, a metre of error
+   in height still touches down under 1 m/s.
+7. Answered: keep flying the plan it has. What if that plan is itself no longer safe, after a real fault?
+8. How much thrust reserve is enough? The 5% chosen covers an engine about 5% weak: in
+   [1000 landings](test-results.md#a-thousand-landings) every failure had one at least 4.7% weak. How weak can a real one be?
 9. Attitude lag is ignored, and thrust direction can jump at a switch. How much does a rate limit
    cost?
 
@@ -75,53 +75,67 @@
     about its limit of 1%, or 0.04 mm. In 24 short landings on different slopes and at different masses, 7 went
     over it, by up to 2.6 times. Should the limit have a floor in millimetres, or the contact step be shorter?
 
+**Navigation and campaigns**
+
+31. When is a node-graph editor worth building? When a scenario has parts to connect, not just values to set: a choice of sensors
+    feeding a choice of estimators, or phases that lead to different phases. Two problems needing that would settle it.
+32. The noise (0.2 m, 0.05 m/s), bias (1 m, 0.02 m/s) and spreads in `mars_descent_noisy` and its campaign are chosen. What would a real
+    radar and inertial unit give? Every percentage a campaign reports depends on them.
+33. Noise is independent from one reading to the next. Real sensors drift, and drop out.
+34. Only descents can have navigation errors. The other problems see the truth.
+
+**Changing the landing site**
+
+35. How should guidance choose a new site in a Mars descent? A plan that ends anywhere but the target is refused today, so it cannot. The
+    problem would have to say which sites are allowed, and the check would accept a plan ending at any of them. The app already shows a move.
+
 **Docking with the station**
 
-31. Crew Dragon's real ring swings for about 20 s after contact and ours does not. What are its stiffness and
+36. Crew Dragon's real ring swings for about 20 s after contact and ours does not. What are its stiffness and
     damping? None are published; the swing's period, 4 to 5 s, could be used to fit them.
-32. Which way does each Draco fire? Directions are inferred from the shape of the hull.
-33. What is a Draco's shortest pulse? 20 ms is chosen. It sets how finely the craft can be held.
-34. Which sign convention do NASA's cross products of inertia for the station follow?
-35. How should a craft back off after a missed capture? Needed before sensors or faults are added.
-36. How often would it dock with real sensors? Nothing here has noise.
+37. Which way does each Draco fire? Directions are inferred from the shape of the hull.
+38. What is a Draco's shortest pulse? 20 ms is chosen. It sets how finely the craft can be held.
+39. Which sign convention do NASA's cross products of inertia for the station follow?
+40. How should a craft back off after a missed capture? Needed before sensors or faults are added.
+41. How often would it dock with real sensors? Nothing here has noise.
 
 **Caught by a tower**
 
-37. What does a returning Starship weigh? 175 t at ignition is inferred. Any published figure would test it.
-38. How does the real ship steer across the arms while it falls? Ours cannot. Yaw is the likely answer.
-39. How would guidance choose its own moment to light, and spare throttle for later? Most of what defeats this
+42. What does a returning Starship weigh? 175 t at ignition is inferred. Any published figure would test it.
+43. How does the real ship steer across the arms while it falls? Ours cannot. Yaw is the likely answer.
+44. How would guidance choose its own moment to light, and spare throttle for later? Most of what defeats this
     flight comes from a fixed timetable.
-40. How do the real arms hold a ship still? Ours rocks on its pins by 3°, and is within 1° after 15 s.
-41. How wrong is the air in mid-flip? Lift there is 25 to 45% below the one flow solution we have.
-42. Which way does the pattern of engines face, belly or back? It sets how far the ship leans on its last one.
+45. How do the real arms hold a ship still? Ours rocks on its pins by 3°, and is within 1° after 15 s.
+46. How wrong is the air in mid-flip? Lift there is 25 to 45% below the one flow solution we have.
+47. Which way does the pattern of engines face, belly or back? It sets how far the ship leans on its last one.
 
 **Filling a Starship in orbit**
 
-43. How will a real transfer compare? None has flown. When one does, its flow, push and time to settle test this.
-44. How hard do 100 to 1,500 t of sideways slosh shake two joined ships? Nothing here says.
-45. Where are Starship's thrusters, how strong are they, and what is their specific impulse? Settling's cost goes as one over it.
-46. How can a 100 t depot settle at 1e-4 g on 100 lb of gas an hour, as published? It implies a specific impulse near 790 s.
-47. How stiff are the probes, and what load can they take? Everything about them but their number and place is chosen.
+48. How will a real transfer compare? None has flown. When one does, its flow, push and time to settle test this.
+49. How hard do 100 to 1,500 t of sideways slosh shake two joined ships? Nothing here says.
+50. Where are Starship's thrusters, how strong are they, and what is their specific impulse? Settling's cost goes as one over it.
+51. How can a 100 t depot settle at 1e-4 g on 100 lb of gas an hour, as published? It implies a specific impulse near 790 s.
+52. How stiff are the probes, and what load can they take? Everything about them but their number and place is chosen.
 
 **Orion docking with Starship**
 
-48. How still will Starship hold itself? The docking standard's 0.2°/s is far too loose for a port 33 m from the middle. Is there a tighter agreement
+53. How still will Starship hold itself? The docking standard's 0.2°/s is far too loose for a port 33 m from the middle. Is there a tighter agreement
     between NASA and SpaceX?
-49. Where do Orion's six pods sit and which way does each nozzle point? It sets how well Orion could hold the pair if Starship could not.
-50. Where exactly is the port on Starship's nose, and how much does the test article weigh?
-51. How much does swinging of Orion's wings, or 20 t of slosh, disturb a pair held this gently? Neither is modelled.
-52. Should Basilisk's gravity-gradient model be put on each craft? Alone, neither is turned by gravity here.
+54. Where do Orion's six pods sit and which way does each nozzle point? It sets how well Orion could hold the pair if Starship could not.
+55. Where exactly is the port on Starship's nose, and how much does the test article weigh?
+56. How much does swinging of Orion's wings, or 20 t of slosh, disturb a pair held this gently? Neither is modelled.
+57. Should Basilisk's gravity-gradient model be put on each craft? Alone, neither is turned by gravity here.
 
 **Flight software**
 
-53. Do Basilisk's attitude control (`mrpFeedback`, `mrpPD`) and thruster allocation (`forceTorqueThrForceMapping`,
+58. Do Basilisk's attitude control (`mrpFeedback`, `mrpPD`) and thruster allocation (`forceTorqueThrForceMapping`,
     `thrFiringRemainder`) do as well as ours? If so, use them. If not, say why in the decision log.
 
 **ClearSpace-1 catching PROBA-1**
 
-54. How does PROBA-1 turn, and how fast? No measurement was found. The line it turns about matters as much as the rate: at 5°/s some are caught and some not.
-55. How hard may it be pressed, and where? OHB keeps to a limit that is not published. Ours, 200 N, is chosen.
-56. Does the real servicer drift as ours does once its controls are off, and how does it allow for that? Closing more slowly is the simplest cure we found.
-57. How often would it be caught? One tumble at each rate was flown, with perfect navigation.
-58. Which end of PROBA-1 is approached, and does the launch ring there get in the way of the deck or the arms? Here contact ignores it.
-59. Should MuJoCo hold each motor to its torque? The lab does it every 20 ms, by moving where the joint's spring rests.
+59. How does PROBA-1 turn, and how fast? No measurement was found. The line it turns about matters as much as the rate: at 5°/s some are caught and some not.
+60. How hard may it be pressed, and where? OHB keeps to a limit that is not published. Ours, 200 N, is chosen.
+61. Does the real servicer drift as ours does once its controls are off, and how does it allow for that? Closing more slowly is the simplest cure we found.
+62. How often would it be caught? One tumble at each rate was flown, with perfect navigation.
+63. Which end of PROBA-1 is approached, and does the launch ring there get in the way of the deck or the arms? Here contact ignores it.
+64. Should MuJoCo hold each motor to its torque? The lab does it every 20 ms, by moving where the joint's spring rests.

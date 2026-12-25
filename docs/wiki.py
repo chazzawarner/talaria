@@ -1,6 +1,7 @@
 """Write the documents as GitHub wiki pages: `python docs/wiki.py OUT_DIR`.
 
-The files here stay the originals. The brief in `handoff/` is left out, being history.
+The files here stay the originals. The brief in `handoff/`, the decision records and the
+project's own planning are left out; links to them go to the repository.
 """
 
 import os
@@ -13,8 +14,17 @@ DOCS = REPO / "docs"
 URL = "https://github.com/chazzawarner/talaria"
 SECTIONS = {
     "Start Here": ["problems", "architecture", "frames"],
+    "Build On It": ["make-your-own", "interfaces", "scenario-fields"],
     "Evidence": ["test-results", "verification", "math/pdg"],
-    "Direction": ["plan", "decision-log", "open-questions", "design-review"],
+}
+LEFT_OUT = {
+    "handoff",
+    "adr",
+    "plan.md",
+    "decision-log.md",
+    "open-questions.md",
+    "design-review.md",
+    "keep-out-zones.md",
 }
 
 
@@ -23,41 +33,45 @@ def title(path: Path) -> str:
 
 
 def page(path: Path) -> str:
-    """The name of a document's page. Decision records are too long-winded for theirs."""
-    if path.parent.name == "adr":
-        number, _, rest = path.stem.partition("-")
-        return f"ADR-{int(number):02}-{rest}"
+    """The name of a document's page."""
     return re.sub(r"[^\w]+", "-", title(path)).strip("-")
 
 
 def convert(path: Path, pages: dict[Path, str]) -> str:
+    def find(target: str) -> Path:
+        file = Path(os.path.normpath(path.parent / target))
+        if not file.exists():
+            raise SystemExit(f"error: {path.relative_to(REPO)} links to {target}, which is missing")
+        return file
+
     def link(match: re.Match[str]) -> str:
         target, hash_, anchor = match[1].partition("#")
         if "://" in target or not target:
             return match[0]
-        file = Path(os.path.normpath(path.parent / target))
-        if not file.exists():
-            raise SystemExit(f"error: {path.relative_to(REPO)} links to {target}, which is missing")
+        file = find(target)
         if file in pages:
             return f"]({URL}/wiki/{pages[file]}{hash_}{anchor})"
         kind = "tree" if file.is_dir() else "blob"
         return f"]({URL}/{kind}/main/{file.relative_to(REPO)}{hash_}{anchor})"
 
+    def picture(match: re.Match[str]) -> str:
+        if "://" in match[2]:
+            return match[0]
+        return f'{match[1]}="{URL}/raw/main/{find(match[2]).relative_to(REPO)}"'
+
     text = re.sub(r"\]\(([^)\s]+)\)", link, path.read_text())
-    # The wiki prints the page's name above it, which for a decision record is not its title.
-    return text if path.parent.name == "adr" else text.split("\n", 1)[1].lstrip()
+    text = re.sub(r'\b(src|srcset)="([^"]+)"', picture, text)
+    return text.split("\n", 1)[1].lstrip()  # the wiki prints the title above the page
 
 
 def main(out: Path) -> None:
-    files = [f for f in sorted(DOCS.rglob("*.md")) if "handoff" not in f.parts]
+    files = [f for f in sorted(DOCS.rglob("*.md")) if not LEFT_OUT & set(f.relative_to(DOCS).parts)]
     pages = {f: page(f) for f in files}
     if len({name.lower() for name in pages.values()}) < len(pages):
         raise SystemExit("error: two documents would have the same page")
     sections = {name: [DOCS / f"{d}.md" for d in docs] for name, docs in SECTIONS.items()}
     listed = {f for docs in sections.values() for f in docs}
-    records = [f for f in files if f.parent.name == "adr"]
-    sections["More"] = [f for f in files if f not in listed and f not in records]
-    sections["Decision Records"] = records
+    sections["More"] = [f for f in files if f not in listed]
 
     def contents(level: str) -> str:
         return "\n".join(

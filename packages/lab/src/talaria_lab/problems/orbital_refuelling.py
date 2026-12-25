@@ -22,7 +22,7 @@ from talaria_contracts import ICRF, NS_PER_S, RigidTruth
 from ..config import NonNegative, Positive
 from ..control import ideal_rigid_navigation, lvlh
 from ..proximity import AttitudeHold, Flight, Pilot, TargetHold
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..tanks import FACING, STAGES, StackFlight, StackOrders, StackPilot, Tanker, joined
 from ..thrusters import Allocator
 from ..turning import cross, matrix
@@ -961,4 +961,127 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("orbital_refuelling", Scenario, execute, plot)
+ABOUT = About(
+    goal="Dock one ship to the side of another like it, lock the two, push so that the liquid "
+    "lies over the outlets, and move propellant from tank to tank.",
+    equations=(
+        Equation(
+            "dynamics",
+            "Each craft",
+            r"\ddot r = -\frac{\mu\, r}{\lVert r \rVert^3} + \frac{F_u + F_{\text{contact}}}{m}",
+            (r"\mu",),
+        ),
+        Equation(
+            "dynamics",
+            "Probes",
+            r"F_s = -k\,s - c\,\dot s",
+            (
+                r"k",
+                r"c",
+            ),
+        ),
+        Equation(
+            "dynamics", "Tanks", r"\dot m_{\text{giver}} = -\dot m_{\text{taker}} = -w", (r"w",)
+        ),
+        Equation("dynamics", "Oxygen to methane", r"m_{O_2} / m_{CH_4} = \varrho", (r"\varrho",)),
+        Equation(
+            "control", "Position", r"a = \omega_c^2\, e + 2\,\omega_c\, \dot e", (r"\omega_c",)
+        ),
+        Equation(
+            "control",
+            "Attitude",
+            r"\dot\omega = \omega_a^2\, \theta + 2\,\omega_a\, \dot\theta",
+            (r"\omega_a",),
+        ),
+        Equation("control", "Settling push", "a_z = a_s", ("a_s",)),
+        Equation("control", "Valves open after", r"t_{\text{open}} = t_s", ("t_s",)),
+        Equation(
+            "limits", "Each thruster", r"T_i \in \{0,\, T_{\text{jet}}\}", (r"T_{\text{jet}}",)
+        ),
+        Equation(
+            "limits", "Each pulse", r"t_{\text{on}} \in \{0,\, \tau,\, 2\tau,\, \dots\}", (r"\tau",)
+        ),
+        Equation(
+            "limits", "Probe stroke", r"\lvert s \rvert \le s_{\text{max}}", (r"s_{\text{max}}",)
+        ),
+        Equation("start", "Orbit", r"\lVert r(0) \rVert = a_0", (r"a_0",)),
+        Equation("start", "Propellant to give from", r"m_c(0) = m_{c,0}", (r"m_{c,0}",)),
+        Equation("start", "Propellant to add to", r"m_t(0) = m_{t,0}", (r"m_{t,0}",)),
+        Equation(
+            "succeeds",
+            "Closing speed",
+            r"v_x \in [v_{\text{min}}, v_{\text{max}}]",
+            (r"[v_{\text{min}}, v_{\text{max}}]",),
+        ),
+        Equation(
+            "succeeds",
+            "Sideways speed",
+            r"\lVert v_{yz} \rVert \le u_{\text{max}}",
+            (r"u_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Sideways offset",
+            r"\lVert r_{yz} \rVert \le r_{\text{max}}",
+            (r"r_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Pitch and yaw",
+            r"\lVert \alpha_{yz} \rVert \le \alpha_{\text{max}}",
+            (r"\alpha_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Roll",
+            r"\lvert \alpha_x \rvert \le \rho_{\text{max}}",
+            (r"\rho_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds", "Load on probes and locks", r"F \le F_{\text{max}}", (r"F_{\text{max}}",)
+        ),
+        Equation("succeeds", "Propellant moved", r"\int w\, dt = \Delta m", (r"\Delta m",)),
+        Equation("succeeds", "Outlets covered while open", r"h_{\text{outlet}} > 0"),
+    ),
+    symbols=(
+        Symbol(r"\mu", "The planet's pull", "scenario.orbit.mu_m3_s2"),
+        Symbol(r"a_0", "Radius of the orbit", "scenario.orbit.radius_m"),
+        Symbol(r"m_{c,0}", "Tanker's propellant", "scenario.chaser.propellant_kg"),
+        Symbol(r"m_{t,0}", "Target's propellant", "scenario.target.propellant_kg"),
+        Symbol(r"\varrho", "Mixture ratio", "scenario.ship.mixture_ratio"),
+        Symbol(r"T_{\text{jet}}", "Each thruster", "scenario.ship.thrusters.thrust_n"),
+        Symbol(r"\tau", "Shortest pulse", "scenario.ship.thrusters.tick_ms"),
+        Symbol(r"\omega_c", "Position bandwidth", "scenario.flight.bandwidth_rad_s"),
+        Symbol(r"\omega_a", "Attitude bandwidth", "scenario.flight.attitude_bandwidth_rad_s"),
+        Symbol(r"k", "Probe frame stiffness", "scenario.mechanism.stiffness_n_m"),
+        Symbol(r"c", "Probe frame damping", "scenario.mechanism.damping_n_s_m"),
+        Symbol(r"s_{\text{max}}", "Probe travel", "scenario.mechanism.travel_m"),
+        Symbol(
+            r"[v_{\text{min}}, v_{\text{max}}]",
+            "Closing speed allowed",
+            "scenario.capture_limits.closing_m_s",
+        ),
+        Symbol(r"u_{\text{max}}", "Most sideways speed", "scenario.capture_limits.lateral_m_s"),
+        Symbol(r"r_{\text{max}}", "Most sideways offset", "scenario.capture_limits.lateral_m"),
+        Symbol(
+            r"\alpha_{\text{max}}", "Most pitch and yaw", "scenario.capture_limits.pitch_yaw_deg"
+        ),
+        Symbol(r"\rho_{\text{max}}", "Most roll", "scenario.capture_limits.roll_deg"),
+        Symbol(
+            r"F_{\text{max}}", "Most load on probes and locks", "scenario.mechanism.peak_load_n"
+        ),
+        Symbol(r"a_s", "Settling push", "scenario.stack.settling_m_s2"),
+        Symbol(r"t_s", "Settling time", "scenario.stack.settle_s"),
+        Symbol(r"w", "Flow", "scenario.stack.flow_kg_s"),
+        Symbol(r"\Delta m", "Propellant to move", "scenario.stack.moved_kg"),
+    ),
+    evidence=(
+        "No flight has done this, so nothing is compared with one",
+        "Mass and momentum, with the thrusters, the tide and the liquid in the pipes added up"
+        " apart from the simulator",
+        "The same orders flown at half the time step",
+    ),
+    craft=("ship", "mechanism"),
+)
+
+PROBLEM = Problem("orbital_refuelling", Scenario, execute, plot, ABOUT)

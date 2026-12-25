@@ -100,7 +100,7 @@ Smaller decisions, all 2026-12-23:
 | The scenario meant to fail has Orion steering, untold | Starship untold passes easily, as it is most of the pair |
 | Catching a craft is its own problem, `orbital_capture`, beside docking | There is no ring, port or latch to share, and the target tumbles |
 | The servicer is steered by the refuelling pilot's own law, now `steering_torque` | No new controller. Basilisk's `mrpFeedback` was looked at: the same kind of law, but with one gain for all three axes, so an uneven pair would settle at a different speed about each. Ours scales with the whole inertia. Earlier runs give the same record to the last bit |
-| Thrusters are chosen as for docking | Already there. Whether Basilisk's would do is [open question 53](open-questions.md) |
+| Thrusters are chosen as for docking | Already there. Whether Basilisk's would do is [open question 58](open-questions.md) |
 | Nothing is latched. Motors, contact and friction hold the target | As on the real craft, and it makes slipping something that can be measured |
 | The arms cage the target before they touch it | One touch sends a loose target away. It happened to Intelsat VI |
 | Controls go off when the arms start to close | As OHB describes. Steering on is an option, to show what it would buy |
@@ -110,6 +110,33 @@ Smaller decisions, all 2026-12-23:
 | Momentum is judged against all the speed between the two, not the closing speed alone | Two craft that circle each other have much more of it. The share allowed, a millionth, is unchanged |
 | A catch that jams fails a check of its own, hooks not behind the target | The run failed with every check green, and the app could not say why |
 | The scenario meant to fail starts 10 m out | From 100 m the climb settles the tanker's liquid by itself, and it passed |
+| Diagrams are draw.io files in `docs/diagrams`, drawn by `export.sh` into light and dark SVGs (2026-12-24) | Owner's choice. Anyone can edit them, and GitHub shows the SVGs without a plugin |
+| Mathematics is LaTeX, as GitHub renders it (2026-12-24) | Owner's choice. It works in the repository and the wiki |
+| The wiki and the README leave out the plan, open questions and decision records (2026-12-24) | Owner's choice. They are for people working on Talaria, and stay in `docs/` |
+| Formal checks run on any scenario, not one proof for each (2026-12-24) | Owner's choice. The model assumes nothing about guidance, and a proved checker reads each plan. What does not apply says "not run" |
+| When to plan again belongs to guidance, not to the scenario or Talaria (2026-12-24) | Owner's choice. Talaria used to ask on a timer set in the scenario, and to predict where the lander would be. Guidance now offers plans when it likes (`InFlightGuidance`), and Talaria checks, records and flies them. The noisy descent flew bit for bit the same after the move |
+| A campaign's tubes count only the spread across the path, at one time (2026-12-24) | Being early is not being off the path. So 95% is the chance at any one moment, not of staying inside all the way |
+| The Lean checker is proved sound and works in exact fractions | A plan it accepts is safe at every instant. Proving G-FOLD itself would say nothing about a plan from anything else |
+| Lean's proofs need Mathlib, several GB, so they are built at night; the checker does not | Anyone can run `verify` after a 700 MB download |
+| A new plan starts at a set moment, a little after it is asked for, and a late one is thrown away | A plan is right only for the state it starts from |
+| When a new plan fails, the lander keeps the one it has | That one was checked, and is valid to its own end. There is always something safe to fly |
+| How long the solver takes is stated in the scenario, not measured | A run must repeat on another machine |
+| A descent may end above the ground and come straight down | A plan ending at zero height and speed has no room for an error in height |
+| Campaigns give Wilson's interval on a pass rate, and intervals from order alone on quantiles | Both hold for few runs, and the second for any distribution |
+| Landing zones are wider than the spread of the runs | They say where the **next** should land, so they allow for estimating the spread. The share of runs inside is shown beside, to test the normal shape |
+| A campaign's run depends only on the seed and its own number | Any one can be flown again alone, and in any order |
+| Files say where their numbers came from, in `sources`, which runs ignore | It was in comments, which nothing could show. Explaining a number must not make it a new experiment, so it is left out of the run's name |
+| Problems describe themselves in the library, and the app shows that | One place to write it, and it works without a window |
+| The Problem page is the standard form: minimise, over, subject to, and what is given (2026-12-24) | Owner's choice, and how papers state such problems. A limit the scenario leaves unset is left out. Problems that only fly and judge have "succeeds if" and no cost |
+| The Problem page shows no flight results | Owner's choice. It says what was asked; Checks and Signals say what happened |
+| The Craft page is a tree of parts tied to the model, moved by the flight or by hand | Owner's choice. Sliders stop at the scenario's limits, and only what is recorded is marked. Where a number came from is in its hover and in `describe` |
+| The app shows names and numbers, not sentences | Owner's choice. Goals and evidence are printed by `describe` |
+| Legends do not change during a flight | Owner's choice. A legend that changes has to be read again |
+| The docking corridor is the scenario's to set | It was fixed in the code, so nobody could see or change it. The old values are the defaults, and the flight is the same bit for bit |
+| A change of landing site is marked on the timeline and in the picture, with the distance | Owner's choice. The app compares the sites recorded; guidance need not announce it. Only Moon landings can change it: a Mars plan that ends anywhere but the target is refused |
+| The app draws equations as MathML | WebKit and Chromium lay it out themselves, so no fonts are shipped |
+| The list of input fields is written from the code, and a test compares them | A hand-written one would be wrong within a week |
+| No node-graph editor yet | A scenario is a flat file with about 20 values. Worth it when people must choose how parts connect: see [open question 31](open-questions.md) |
 
 ## Mistakes worth remembering
 
@@ -174,3 +201,17 @@ Smaller decisions, all 2026-12-23:
   other sign. The closing speed does most of it, and closing more slowly caught a tumble that had been lost. Work the sum out before believing the story.
 - Parts of a scenario that may be left out never showed in New Run, and nothing said so. The test that each number is a setting found it,
   once a scenario used one.
+- About one descent in 25 was refused for no reason. Clarabel stopped a hair short of its 1e-9 tolerance, depending on
+  rounding. The first fix seemed to work because it was tried only on starts already known to fail; on fresh ones it failed as
+  often, elsewhere. Judge a fix on cases that did not suggest it. A stalled solve is now repeated with other settings, at the same
+  tolerance. One scenario flown once had hidden this: a campaign found it in a minute.
+- A plan answering for another moment passed every check, because the checks judged it against the question it answered and not
+  the one asked. The lander would have flown it. Found by guidance written to answer the wrong question.
+- Asked for 1e-158 N, both plants gave 13 micronewtons less than the engine's least thrust: the square of so small a number loses
+  its digits. No flight asks for that. Random inputs found it two days after the test was written, so its inputs are now fixed cases.
+- The script that plants bugs reported every one missed. The test runner stops with another exit code when run in parallel, and only
+  one code was counted as "caught". A harness needs a bug it is known to catch.
+- Two branches had fixed one bug in the same function, and git joined the two fixes into code that used a value before making it. There
+  was no conflict to see. The type checker found it. After a merge, run everything, and read what both sides had touched.
+- The Craft page took any modelled craft for Blue Ghost, the only one there was when it was written, and would have stopped on all the
+  others. No test of either branch could show it. It came out by opening every kind of craft on every page.

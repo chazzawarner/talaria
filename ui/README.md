@@ -3,6 +3,13 @@
 A desktop window onto recorded runs. It lists `runs/`, opens any `run.json`, and starts new runs
 through the library, with any setting changed. It simulates nothing.
 
+| View | Shows |
+|---|---|
+| Trajectory, Signals, Checks | The flight, its numbers over time, and what was checked |
+| Problem | What is being solved: its equations, with this run's numbers, and what answers are compared with |
+| Craft | The craft up close, and where each of its numbers came from |
+| Campaign | Many flights of one scenario: landing zone, pass rate with its interval, failures, spread over time |
+
     npm install
     npm run app          # the app
     npm run dev          # then http://localhost:5199/design.html for the design system
@@ -30,7 +37,8 @@ None of these opens a window.
   changing `tests/fuzz/`.
 - The page's tests use a stand-in for the Rust side (`tests/backend.ts`). Only `scripts/smoke.sh` tests the two together.
 - `tests/fixtures/` holds real records. For the problems after landing, `tests/thin.py` left out most rows and
-  changed none. `tests/scenarios/` is what `src-tauri/src/library.py show` prints.
+  changed none. `tests/describe.py` remakes `tests/descriptions/`, what the library says of each problem.
+  `tests/campaigns/` holds a real campaign. `tests/scenarios/` is what `src-tauri/src/library.py show` prints.
 - `node scripts/screenshots.mjs RUNS_DIR ../docs/images` remakes the pictures in the main README from real runs.
 - None of this is evidence about physics or guidance. That is `docs/verification.md`.
 
@@ -51,13 +59,18 @@ None of these opens a window.
 - **Say a failure twice at most.** Beside the title, and once where it says what failed. Everything else
   stays neutral, and red is used for nothing else.
 - **The arrangement is the person's.** `dock.tsx`: panels can be dragged, tabbed, split, repeated or
-  closed, and are saved as they go. There is one Checks panel, since a second could only repeat it. Playback sits outside the panels because it drives all of them.
+  closed, and are saved as they go. There is one Checks panel and one Problem panel, since a second could only repeat it. Playback sits outside the panels because it drives all of them.
 - **What is not recorded is labelled.** Craft are drawn at their recorded size and attitude. A landing run
   records no attitude, so its lander points along the recorded force, and the legend says so. A size is
   never guessed: a craft without one is a dot marked "Size Not Recorded". From far off a dot marks any craft.
 - **No landing in the layout.** `scene.ts` says what each problem puts in 3D, and `signals.ts` is the only
   place that knows telemetry names. The panels know neither. A signal or a problem they have never seen
   still opens, with its signals under their recorded names, its checks and its result.
+- **Statistics are the library's.** `campaign.ts` reads them and draws them. It counts nothing itself but the bars
+  of a histogram. A campaign takes the place of a run's panels; one of its runs is flown again to be opened.
+- **The library explains a problem.** The Problem and Craft views show what `talaria describe` says, so a new
+  problem needs nothing here. A number whose source the file does not state says "Not Stated". Equations are
+  drawn as MathML by KaTeX, with no fonts of its own.
 - **A real place is drawn from its images.** `Moon.tsx` has Blue Ghost's landing site and `BlueGhost.tsx` its
   lander. Every moving part follows the record. Exhaust, dust, stones and fine ground are invented, and the
   legend says so. Another site gets no ground.

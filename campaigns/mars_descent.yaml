@@ -1,0 +1,16 @@
+schema: talaria.campaign/1
+name: mars_descent_spread
+description: The noisy descent from a spread of starts, with an engine and gravity that are not quite as expected.
+scenario: ../scenarios/mars_descent_noisy.yaml
+runs: 200
+seed: 1
+# Standard deviations, chosen and not measured.
+vary:
+  scenario.initial.position_m.0: {normal: 50}
+  scenario.initial.position_m.1: {normal: 50}
+  scenario.initial.position_m.2: {normal: 30}
+  scenario.initial.velocity_m_s.0: {normal: 2}
+  scenario.initial.velocity_m_s.1: {normal: 2}
+  scenario.initial.velocity_m_s.2: {normal: 2}
+  scenario.truth.thrust_scale: {normal: 0.01}
+  scenario.truth.gravity_m_s2.2: {normal: 0.01}
