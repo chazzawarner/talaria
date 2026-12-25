@@ -163,3 +163,10 @@ test('the settings of a sky crane say which engine, which leg and which part of 
   expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([])
   expect(all.map((s) => s.label).filter((l) => l.includes('_'))).toEqual([])
 })
+
+test('how fast a throttle moves and how a bridle damps end alike, and are not in the same unit', () => {
+  const landing = settings(others.find((f) => f.files.scenario.name === 'perseverance')!, '')
+  const unit = (path: string) => landing.find((s) => s.path === path)!.unit
+  expect(unit('scenario.stage.engines.slew_n_s')).toBe('N/s')
+  expect(unit('scenario.bridles.damping_n_s')).toBe('N s')
+})
