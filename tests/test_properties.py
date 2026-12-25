@@ -3,7 +3,7 @@
 import numpy as np
 import pytest
 from conftest import plant_for
-from hypothesis import assume, given, settings
+from hypothesis import assume, example, given, settings
 from hypothesis import strategies as st
 from talaria_contracts import (
     NS_PER_S,
@@ -91,6 +91,8 @@ def test_splitting_a_step_changes_nothing(backend, force, velocity, first, secon
 @BOTH
 @settings(deadline=None)
 @given(vectors(40000), st.floats(1000, 1800), st.floats(0.1, 200))
+@example(np.array([0, 0, 8.67440127e-159]), 1001.0, 1.0)  # its square loses digits
+@example(np.array([5e-324, 5e-324, 0]), 1001.0, 1.0)  # the smallest numbers there are
 def test_plant_stays_within_physical_limits(backend, force, mass, height):
     result = plant_at(backend, 0, height=height, mass=mass).advance(
         ThrustCommand(force, 0, NS_PER_S), NS_PER_S

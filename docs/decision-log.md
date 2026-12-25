@@ -137,5 +137,7 @@ Smaller decisions, all 2026-12-23:
   tolerance. One scenario flown once had hidden this: a campaign found it in a minute.
 - A plan answering for another moment passed every check, because the checks judged it against the question it answered and not
   the one asked. The lander would have flown it. Found by guidance written to answer the wrong question.
+- Asked for 1e-158 N, both plants gave 13 micronewtons less than the engine's least thrust: the square of so small a number loses
+  its digits. No flight asks for that. Random inputs found it two days after the test was written, so its inputs are now fixed cases.
 - The script that plants bugs reported every one missed. The test runner stops with another exit code when run in parallel, and only
   one code was counted as "caught". A harness needs a bug it is known to catch.
