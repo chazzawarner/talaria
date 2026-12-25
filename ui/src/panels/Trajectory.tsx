@@ -19,6 +19,7 @@ import { State, useTip } from './State'
 /** Its images are megabytes, so they are fetched only when a run needs them. */
 const Moon = lazy(() => import('./Moon').then((m) => ({ default: m.Moon })))
 const Starbase = lazy(() => import('./Starbase').then((m) => ({ default: m.Starbase })))
+const Jezero = lazy(() => import('./Jezero').then((m) => ({ default: m.Jezero })))
 const Earth = lazy(() => import('./Earth').then((m) => ({ default: m.Earth })))
 
 const ANGLE: P = [0.75, -1, 0.42]
@@ -66,7 +67,7 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
         <Canvas key={theme + scene.up + !!site} flat shadows={site && 'percentage'} gl={{ logarithmicDepthBuffer: !!site }} frameloop="demand" dpr={[1, 2]} camera={{ fov: 35, up: [0, 0, scene.up], near: scene.size / 20000, far: scene.size * 40, ...(site && { near: 0.05, far: 1e7 }) }}>
           <Camera rig={rig} follow={follow} scene={scene} />
           {site && <Suspense><Ground scene={scene} /></Suspense>}
-          {scene.ground && <group rotation={[0, scene.ground.slope, 0]}><Grid size={scene.size} /><NearGround /></group>}
+          {scene.ground && <group rotation={[0, scene.ground.slope, scene.ground.downhill ?? 0, 'ZYX']}><Grid size={scene.size} /><NearGround /></group>}
           {scene.orbitPlane && <group rotation={[Math.PI / 2, 0, 0]}><Grid size={scene.size * 1.4} /></group>}
           {scene.glideHalfAngleDeg !== undefined && <GlideSlope angle={scene.glideHalfAngleDeg} size={scene.size} top={scene.top} />}
           {scene.corridor && <CorridorNow of={scene.corridor} />}
@@ -86,14 +87,16 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
           </>}
           {scene.planDots.length > 0 && <li title="The plan's own points. Nothing is drawn between them"><DotsIcon />Plan</li>}
           {scene.pushLabel && <li title={scene.pushNote}><i className="key" style={{ background: 'var(--force)', height: 3 }} />{scene.pushLabel}</li>}
-          {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : c.shape.kind === 'model' && c.shape.model.startsWith('starship') ? <ShipIcon /> : c.shape.kind === 'model' && c.shape.model === 'clearspace_1' ? <ClawIcon /> : c.shape.kind === 'model' && c.shape.model === 'proba_1' ? <BoxIcon /> : c.shape.kind === 'model' && c.shape.model !== 'blue_ghost' ? <PortIcon turned={c.shape.model !== 'iss'} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
+          {scene.craft.map((c) => <li key={c.label} title={c.tagNote}>{c.shape.kind === 'point' ? <i className="key dot" /> : c.shape.kind === 'port' ? <PortIcon turned={c.shape.port < 0} /> : c.shape.kind === 'model' && c.shape.model.startsWith('starship') ? <ShipIcon /> : c.shape.kind === 'model' && c.shape.model === 'clearspace_1' ? <ClawIcon /> : c.shape.kind === 'model' && c.shape.model === 'proba_1' ? <BoxIcon /> : c.shape.kind === 'model' && c.shape.model === 'sky_crane' ? <CraneIcon /> : c.shape.kind === 'model' && c.shape.model === 'perseverance' ? <RoverIcon /> : c.shape.kind === 'model' && c.shape.model !== 'blue_ghost' ? <PortIcon turned={c.shape.model !== 'iss'} /> : <LanderIcon />}{c.label} {c.tag && <Tag>{c.tag}</Tag>}</li>)}
         </>}
         {scene.glideHalfAngleDeg !== undefined && <li><MeshIcon color="limit" />Glide Slope</li>}
         {scene.liquidNote && ['Oxygen', 'Methane'].map((name, i) => <li key={name} title={scene.liquidNote}><i className="key" style={{ background: `var(--axis-${i + 1})`, height: 6 }} />{name}</li>)}
+        {scene.ropeNote && <li title={scene.ropeNote}><i className="key" style={{ background: 'var(--text-dim)', height: 2 }} />Bridles</li>}
         {scene.latchNote && <li title={scene.latchNote}><i className="key" style={{ background: 'var(--limit)', height: 3 }} />Latched</li>}
         {site?.name === 'blue_ghost_m1' && <li title="NASA's Lunar Reconnaissance Orbiter Camera images and heights of the real place. Stones and pits under a metre are too small for them and are invented, and so is the dust. Images: NASA/GSFC/Arizona State University"><MeshIcon color="text-dim" />Mare Crisium <Tag>Fine Detail Invented</Tag></li>}
         {site?.name === 'earth_orbit' && <li title={`The ground is NASA's Blue Marble image. The clouds, where the sun is and which way the craft pass over the ground are invented${scene.craft.some((c) => c.shape.kind === 'model' && c.shape.model === 'iss') ? ". So is how the station's solar arrays and radiators are turned" : ''}`}><MeshIcon color="text-dim" />Earth <Tag>Light And Clouds Invented</Tag></li>}
         {site?.name === 'starbase' && <li title="The ground is an aerial photograph of Starbase from October 2024 (USDA) and a satellite image (USGS). The tower's outline and height are from a map and pictures of it; its details, the launch mount and the haze are invented. The sun is where it was for the photograph. On the day it was cloudy"><MeshIcon color="text-dim" />Starbase <Tag>Light And Detail Invented</Tag></li>}
+        {site?.name === 'jezero' && <li title="Images and heights of the real place from NASA's Mars Reconnaissance Orbiter, made into maps by the U.S. Geological Survey. The images are grey, so the colours are judged by eye. Stones and ripples under 25 cm, the haze and the dust are invented. The sun is where it was. Images: NASA/JPL-Caltech/University of Arizona and NASA/JPL-Caltech/MSSS"><MeshIcon color="text-dim" />Jezero Crater <Tag>Colour And Fine Detail Invented</Tag></li>}
         {scene.corridor && <li title="The chaser closes in only while the middle of its ring is inside"><MeshIcon color="limit" />Approach Corridor</li>}
         {flown && scene.aim && <li title="The place in space this phase of the flight is heading for"><i className="mark aim" />Aim Point</li>}
         {flown && scene.sites && <li><i className="mark site" />Landing Site</li>}
@@ -127,13 +130,15 @@ function Ground({ scene }: { scene: Scene }) {
   const [site, craft] = [scene.site!, scene.craft[0]!]
   if (site.name === 'earth_orbit') return <Earth radius={site.radius} orbit={site.orbit} round={site.round[k] ?? 0} on={eye(craft, k) ?? [0, 0, 0]} />
   if (site.name === 'starbase') return <Starbase bearing={site.bearing} rail={site.rail} along={site.along} give={site.give[k] ?? []} on={eye(craft, k) ?? [0, 0, 0]} />
+  if (site.name === 'jezero') return <Jezero radius={site.radius} stage={craft.path[k] ?? [0, 0, 0]} firing={site.firing(k)} k={k} on={eye(craft, k) ?? [0, 0, 0]} />
   return <Moon radius={site.radius} craft={craft.path[k]} altitude={site.altitude[k] ?? 0} firing={site.firing(k)} k={k} />
 }
 
 /** Where the camera looks when it follows a craft. */
 function eye(c: Scene['craft'][number], k: number): P | undefined {
   const at = c.path[k]
-  return at && c.eye ? new Vector3(...c.eye).applyQuaternion(c.turn(k)).add(new Vector3(...at)).toArray() : at
+  const from = typeof c.eye === 'function' ? c.eye(k) : c.eye
+  return at && from ? new Vector3(...from).applyQuaternion(c.turn(k)).add(new Vector3(...at)).toArray() : at
 }
 
 /** A surface is keyed by a patch of mesh, so it is not read as a line. */
@@ -143,6 +148,8 @@ const LanderIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden
 
 const ShipIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M8 0c1.4 1 2 2.4 2 4v7H6V4c0-1.6.6-3 2-4z" fill="var(--craft)" /><path d="M6 7 4 9v2h2zM10 7l2 2v2h-2z" fill="var(--craft-dark)" /></svg>
 const ClawIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M1 2h5v8H1z" fill="var(--craft)" /><path d="M6 3l3-2h4l1.5 2M6 9l3 2h4l1.5-2" fill="none" stroke="var(--craft)" strokeWidth="1.4" /></svg>
+const CraneIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M2 3h12v3H2z" fill="var(--craft)" /><path d="M3 6 2 9M13 6l1 3" stroke="var(--craft-dark)" strokeWidth="2" /><path d="M8 6v5" stroke="var(--craft)" /></svg>
+const RoverIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M3 4h9v3H3zM10 1h3v2h-1v2h-1V3h-1z" fill="var(--craft)" />{[3, 8, 13].map((x) => <circle key={x} cx={x} cy="9.5" r="1.8" fill="var(--craft-dark)" />)}</svg>
 const BoxIcon = () => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><path d="M3 2h10v8H3z" fill="var(--craft)" /><path d="M6.3 2v8M9.7 2v8" stroke="var(--craft-dark)" strokeWidth="1.2" /></svg>
 const PortIcon = ({ turned }: { turned: boolean }) => <svg className="swatch" viewBox="0 0 16 12" aria-hidden><g transform={turned ? 'matrix(-1 0 0 1 16 0)' : undefined}><path d="M1 2h10v8H1z" fill="var(--craft)" /><path d="M11 4h3v4h-3z" fill="var(--craft-dark)" /></g></svg>
 
@@ -212,11 +219,11 @@ function Camera({ rig, follow, scene }: { rig: RefObject<Rig | null>; follow: bo
     const at = new Vector3(...now)
     // Up is away from the middle of the Moon, which is not the site's up from hundreds of kilometres off.
     if (site?.name === 'blue_ghost_m1') camera.up.set(now[0], now[1], now[2] + site.radius).normalize()
-    // On the Moon, from the south and a little above, where the sun is to one side. In orbit, from beside the path on the sunny side. At Starbase, from beside the arms.
-    place(at, !entered ? offset() : site?.name === 'earth_orbit' ? new Vector3(0.3, -1, -0.3).setLength(tall * (scene.craft[0]!.away ?? 2.3)) : site?.name === 'starbase' ? new Vector3(-0.75, -1, 0.12).setLength(tall * 2.9) : site ? new Vector3(-0.42, -1, 0.16).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), camera.up)).setLength(tall * 3.4) : offset().clampLength(0, tall * 11))
+    // On the Moon, from the south and a little above, where the sun is to one side. In orbit, from beside the path on the sunny side. At Starbase, from beside the arms. On Mars, from the sunny side, far enough to see both craft with the bridles out.
+    place(at, !entered ? offset() : site?.name === 'earth_orbit' ? new Vector3(0.3, -1, -0.3).setLength(tall * (scene.craft[0]!.away ?? 2.3)) : site?.name === 'starbase' ? new Vector3(-0.75, -1, 0.12).setLength(tall * 2.9) : site?.name === 'jezero' ? new Vector3(-0.9, -1, 0.1).setLength(tall * 6.5) : site ? new Vector3(-0.42, -1, 0.16).applyQuaternion(new Quaternion().setFromUnitVectors(new Vector3(0, 0, 1), camera.up)).setLength(tall * 3.4) : offset().clampLength(0, tall * 11))
   }, [follow, now, scene])
   // Near the ground, stay above it.
-  const low = site?.name === 'starbase' && now && now[2] < 400 ? 1.62 : site?.name === 'blue_ghost_m1' && (site.altitude[k] ?? 0) < 300 ? 1.5 : Math.PI
+  const low = site?.name === 'starbase' && now && now[2] < 400 ? 1.62 : site?.name === 'blue_ghost_m1' && (site.altitude[k] ?? 0) < 300 ? 1.5 : site?.name === 'jezero' && now && now[2] < 300 ? 1.56 : Math.PI
   return <OrbitControls ref={controls as never} makeDefault enableDamping={false} enablePan={!follow} maxPolarAngle={low} minDistance={closest} maxDistance={scene.size * 12} />
 }
 
@@ -398,7 +405,7 @@ function Flight({ scene }: { scene: Scene }) {
     </>}
     {others.map((c) => c.path.length > 1 && <Line key={c.label} points={c.path} color={ink('flown')} lineWidth={1.2} transparent depthWrite={false} opacity={0.7} renderOrder={2} />)}
     {scene.burns.map((b) => <group key={b.k} position={b.at}><Arrow from={[0, 0, 0]} push={b} long={scene.size * 0.16} thick={scene.size * 0.0035} /></group>)}
-    {scene.ground && <Below at={now} slope={scene.ground.slope} footprint={first!} touching={!!first!.touching?.(k)} />}
+    {scene.ground && <Below at={now} slope={scene.ground.slope} downhill={scene.ground.downhill} footprint={first!} touching={!!first!.touching?.(k)} />}
     {!scene.site && <><ambientLight intensity={1.3} /><directionalLight position={[-1, -2 * scene.up, 3 * scene.up]} intensity={2.4} /></>}
     {scene.craft.map((c) => <Craft key={c.label} craft={c} k={k} />)}
   </>
@@ -420,12 +427,12 @@ export function Dots({ at, color = 'plan', cross = false, size = 8, over = false
 }
 
 /** Where the craft is over the ground, straight down: a shadow in the air, a ring once it touches. */
-function Below({ at, slope, footprint: { shape }, touching }: { at: P; slope: number; footprint: Scene['craft'][number]; touching: boolean }) {
+function Below({ at, slope, downhill = 0, footprint: { shape }, touching }: { at: P; slope: number; downhill?: number; footprint: Scene['craft'][number]; touching: boolean }) {
   const wide = shape.kind === 'legged' ? shape.footprint : shape.kind === 'lander' ? shape.radius * 1.6 : 1
-  const ground = -at[0] * Math.tan(slope)
+  const ground = -(at[0] * Math.cos(downhill) + at[1] * Math.sin(downhill)) * Math.tan(slope)
   return <>
     <Line points={[at, [at[0], at[1], ground]]} color={token('text-faint')} lineWidth={1} />
-    <mesh position={[at[0], at[1], ground]} rotation={[0, slope, 0]} renderOrder={5}>
+    <mesh position={[at[0], at[1], ground]} rotation={[0, slope, downhill, 'ZYX']} renderOrder={5}>
       {touching ? <ringGeometry args={[wide * 1.1, wide * 1.22, 40]} /> : <circleGeometry args={[wide * 0.75, 32]} />}
       <meshBasicMaterial color={token('text-dim')} transparent opacity={touching ? 0.75 : 0.28} depthTest={false} side={DoubleSide} />
     </mesh>

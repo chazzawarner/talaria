@@ -1,0 +1,873 @@
+{
+ "schema": "talaria.description/2",
+ "problem": "sky_crane",
+ "name": "perseverance",
+ "description": "Mars 2020's descent stage lands Perseverance in Jezero crater on 18 February 2021: from letting go of the parachute, through a sideways divert, to lowering the rover on bridles and flying away. docs/perseverance.md says what is published, measured, inferred and chosen.",
+ "goal": "Land a rover from a stage that must not land itself: divert to the site on engines, stop in the air, lower the rover on ropes that can only pull, notice that it stands, let go of it, and fly the stage away.",
+ "equations": [
+  {
+   "role": "dynamics",
+   "name": "Each craft",
+   "latex": "m\\,\\dot v = m\\,g + \\sum_i T_i + F_{\\text{bridles}} + F_{\\text{contact}}",
+   "uses": [
+    "g"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Stage's turning",
+   "latex": "I\\,\\dot\\omega = -\\omega \\times I\\,\\omega + \\sum_i r_i \\times T_i",
+   "uses": [
+    "I"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Pull of a bridle",
+   "latex": "F = \\max\\!\\left(0,\\ \\frac{k\\,(\\ell - L) + c\\,(\\dot\\ell - \\dot L)}{L}\\right)",
+   "uses": [
+    "k",
+    "c"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Propellant",
+   "latex": "\\dot m = -\\sum_i \\frac{T_i}{I_{sp}(T_i)\\, g_0}",
+   "uses": [
+    "I_{sp}"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "End of the divert",
+   "latex": "r_z(t_1) = h_1, \\quad v_z(t_1) = -u_1",
+   "uses": [
+    "t_1",
+    "h_1",
+    "u_1"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Slowing",
+   "latex": "\\dot v_z = a_s",
+   "uses": [
+    "a_s"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Height",
+   "latex": "a = \\omega_h^2\\, e + 2\\,\\omega_h\\, \\dot e",
+   "uses": [
+    "\\omega_h"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Attitude",
+   "latex": "\\dot\\omega = \\omega_a^2\\, \\theta + 2\\,\\omega_a\\, \\dot\\theta",
+   "uses": [
+    "\\omega_a"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Rover is down",
+   "latex": "\\bar m_e < m_d, \\quad \\sigma(m_e) < s_d \\quad (\\tau_w)",
+   "uses": [
+    "m_d",
+    "s_d",
+    "\\tau_w"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Each engine",
+   "latex": "T_{\\text{min}} \\le T_i \\le T_{\\text{max}}",
+   "uses": [
+    "T_{\\text{min}}",
+    "T_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Change of thrust",
+   "latex": "\\lvert \\dot T_i \\rvert \\le \\dot T_{\\text{max}}",
+   "uses": [
+    "\\dot T_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Lean",
+   "latex": "\\phi \\le \\phi_{\\text{max}}",
+   "uses": [
+    "\\phi_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Position",
+   "latex": "r(0) = r_0",
+   "uses": [
+    "r_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Velocity",
+   "latex": "v(0) = v_0",
+   "uses": [
+    "v_0"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Sink rate at touch",
+   "latex": "\\lvert v_z + u_t \\rvert \\le \\Delta u",
+   "uses": [
+    "u_t",
+    "\\Delta u"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Sideways speed at touch",
+   "latex": "\\lVert v_{xy} \\rVert \\le v_d",
+   "uses": [
+    "v_d"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Width of the box the stage keeps to",
+   "latex": "\\max r_{xy} - \\min r_{xy} \\le b",
+   "uses": [
+    "b"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Swing",
+   "latex": "\\psi \\le \\psi_{\\text{max}}",
+   "uses": [
+    "\\psi_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Load in the bridles when cut",
+   "latex": "\\sum_j F_j \\le F_{\\text{cut}}",
+   "uses": [
+    "F_{\\text{cut}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Tilt at rest",
+   "latex": "\\alpha \\le \\alpha_{\\text{max}}",
+   "uses": [
+    "\\alpha_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Stage flies away",
+   "latex": "\\lVert r_s - r_r \\rVert_{xy} \\ge d",
+   "uses": [
+    "d"
+   ]
+  }
+ ],
+ "symbols": [
+  {
+   "latex": "g",
+   "meaning": "Gravity",
+   "path": "scenario.gravity_m_s2",
+   "value": 3.715,
+   "source": "inferred: from the planet's pull at the site's radius"
+  },
+  {
+   "latex": "r_0",
+   "meaning": "Start",
+   "path": "scenario.initial.position_m",
+   "value": [
+    -609.2,
+    452.5,
+    2166.5
+   ],
+   "source": "measured: from NAIF's reconstructed track and attitude"
+  },
+  {
+   "latex": "v_0",
+   "meaning": "Starting velocity",
+   "path": "scenario.initial.velocity_m_s",
+   "value": [
+    11.93,
+    -2.73,
+    -80.41
+   ],
+   "source": "measured: from NAIF's reconstructed track and attitude"
+  },
+  {
+   "latex": "I",
+   "meaning": "Stage inertia at the start",
+   "path": "scenario.stage.inertia_kg_m2",
+   "value": [
+    620.0,
+    500.0,
+    1000.0
+   ],
+   "source": "chosen"
+  },
+  {
+   "latex": "k",
+   "meaning": "Stiffness of a metre of bridle",
+   "path": "scenario.bridles.stiffness_n",
+   "value": 1000000.0,
+   "source": "measured: from ringing at 4 to 5 Hz in the reconstructed track, a weak basis"
+  },
+  {
+   "latex": "c",
+   "meaning": "Damping of a metre of bridle",
+   "path": "scenario.bridles.damping_n_s",
+   "value": 3400.0,
+   "source": "chosen"
+  },
+  {
+   "latex": "I_{sp}",
+   "meaning": "Specific impulse, by thrust",
+   "path": "scenario.stage.engines.impulse",
+   "value": [
+    [
+     30.0,
+     150.0
+    ],
+    [
+     150.0,
+     190.0
+    ],
+    [
+     300.0,
+     205.0
+    ],
+    [
+     700.0,
+     216.0
+    ],
+    [
+     1200.0,
+     220.5
+    ],
+    [
+     1500.0,
+     222.3
+    ],
+    [
+     2150.0,
+     224.5
+    ],
+    [
+     2950.0,
+     226.5
+    ],
+    [
+     3250.0,
+     227.3
+    ]
+   ],
+   "source": "measured: read off a published curve"
+  },
+  {
+   "latex": "T_{\\text{min}}",
+   "meaning": "Least thrust of an engine",
+   "path": "scenario.stage.engines.least_n",
+   "value": 330.0,
+   "source": "chosen"
+  },
+  {
+   "latex": "T_{\\text{max}}",
+   "meaning": "Most thrust of an engine",
+   "path": "scenario.stage.engines.most_n",
+   "value": 3200.0,
+   "source": "published: MSL and Mars 2020 papers"
+  },
+  {
+   "latex": "\\dot T_{\\text{max}}",
+   "meaning": "Fastest change of thrust",
+   "path": "scenario.stage.engines.slew_n_s",
+   "value": 17000.0,
+   "source": "measured: least that the reconstructed track needs"
+  },
+  {
+   "latex": "t_1",
+   "meaning": "Length of the divert",
+   "path": "scenario.flight.approach.duration_s",
+   "value": 29.71875,
+   "source": "measured: from NAIF's reconstructed track, and published times"
+  },
+  {
+   "latex": "h_1",
+   "meaning": "Height at its end",
+   "path": "scenario.flight.approach.height_m",
+   "value": 254.0,
+   "source": "measured: from NAIF's reconstructed track, and published times"
+  },
+  {
+   "latex": "u_1",
+   "meaning": "Sink rate at its end",
+   "path": "scenario.flight.approach.sink_m_s",
+   "value": 32.3,
+   "source": "measured: from NAIF's reconstructed track, and published times"
+  },
+  {
+   "latex": "a_s",
+   "meaning": "Slowing",
+   "path": "scenario.flight.deceleration_m_s2",
+   "value": 5.42,
+   "source": "measured: from NAIF's reconstructed track, and published times"
+  },
+  {
+   "latex": "\\omega_h",
+   "meaning": "Height bandwidth, hanging",
+   "path": "scenario.flight.hanging.height",
+   "value": 1.3,
+   "source": "inferred: from the published crossover frequencies"
+  },
+  {
+   "latex": "\\omega_a",
+   "meaning": "Attitude bandwidth, hanging",
+   "path": "scenario.flight.hanging.attitude",
+   "value": 3.1,
+   "source": "inferred: from the published crossover frequencies"
+  },
+  {
+   "latex": "m_d",
+   "meaning": "Mass held up, below",
+   "path": "scenario.flight.watch.mean_kg",
+   "value": 1300.0,
+   "source": "published: JPL as-flown report"
+  },
+  {
+   "latex": "s_d",
+   "meaning": "Its spread, below",
+   "path": "scenario.flight.watch.spread_kg",
+   "value": 800.0,
+   "source": "published: JPL as-flown report"
+  },
+  {
+   "latex": "\\tau_w",
+   "meaning": "Time looked back over",
+   "path": "scenario.flight.watch.window_s",
+   "value": 1.5,
+   "source": "published: JPL as-flown report"
+  },
+  {
+   "latex": "\\phi_{\\text{max}}",
+   "meaning": "Most lean",
+   "path": "scenario.flight.max_lean_deg",
+   "value": 45.0,
+   "source": "measured: from NAIF's reconstructed track, and published times"
+  },
+  {
+   "latex": "u_t",
+   "meaning": "Sink rate at touch",
+   "path": "scenario.gates.sink_m_s",
+   "value": 0.75,
+   "source": null
+  },
+  {
+   "latex": "\\Delta u",
+   "meaning": "Most it may be off",
+   "path": "scenario.gates.sink_off_m_s",
+   "value": 0.1,
+   "source": null
+  },
+  {
+   "latex": "v_d",
+   "meaning": "Most sideways speed",
+   "path": "scenario.gates.drift_m_s",
+   "value": 0.3,
+   "source": null
+  },
+  {
+   "latex": "b",
+   "meaning": "Widest box",
+   "path": "scenario.gates.box_m",
+   "value": 0.3,
+   "source": null
+  },
+  {
+   "latex": "\\psi_{\\text{max}}",
+   "meaning": "Most swing",
+   "path": "scenario.gates.swing_deg",
+   "value": 1.0,
+   "source": null
+  },
+  {
+   "latex": "F_{\\text{cut}}",
+   "meaning": "Most load when cut",
+   "path": "scenario.gates.left_in_bridles_n",
+   "value": 50.0,
+   "source": null
+  },
+  {
+   "latex": "\\alpha_{\\text{max}}",
+   "meaning": "Most tilt",
+   "path": "scenario.gates.tilt_deg",
+   "value": 30.0,
+   "source": null
+  },
+  {
+   "latex": "d",
+   "meaning": "Least distance flown",
+   "path": "scenario.gates.flies_m",
+   "value": 150.0,
+   "source": null
+  }
+ ],
+ "evidence": [
+  "The landing of 18 February 2021: NAIF's reconstructed track, and JPL's and NASA's reports",
+  "Momentum, angular momentum and mass, added up apart from the simulation",
+  "A half time step"
+ ],
+ "craft": [
+  {
+   "name": "stage",
+   "values": [
+    {
+     "path": "scenario.stage.visual",
+     "value": "sky_crane",
+     "source": null
+    },
+    {
+     "path": "scenario.stage.dry_mass_kg",
+     "value": 688.2,
+     "source": "published: JPL as-flown report"
+    },
+    {
+     "path": "scenario.stage.propellant_kg",
+     "value": 383.3,
+     "source": "published: JPL as-flown report, less what was burnt before"
+    },
+    {
+     "path": "scenario.stage.inertia_kg_m2",
+     "value": [
+      620.0,
+      500.0,
+      1000.0
+     ],
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.stage.height_m",
+     "value": 1.9,
+     "source": "measured: from NAIF's reconstructed track"
+    },
+    {
+     "path": "scenario.stage.engines.least_n",
+     "value": 330.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.stage.engines.most_n",
+     "value": 3200.0,
+     "source": "published: MSL and Mars 2020 papers"
+    },
+    {
+     "path": "scenario.stage.engines.idle_n",
+     "value": 30.0,
+     "source": "inferred: throttled to 1% of full"
+    },
+    {
+     "path": "scenario.stage.engines.slew_n_s",
+     "value": 17000.0,
+     "source": "measured: least that the reconstructed track needs"
+    },
+    {
+     "path": "scenario.stage.engines.impulse",
+     "value": [
+      [
+       30.0,
+       150.0
+      ],
+      [
+       150.0,
+       190.0
+      ],
+      [
+       300.0,
+       205.0
+      ],
+      [
+       700.0,
+       216.0
+      ],
+      [
+       1200.0,
+       220.5
+      ],
+      [
+       1500.0,
+       222.3
+      ],
+      [
+       2150.0,
+       224.5
+      ],
+      [
+       2950.0,
+       226.5
+      ],
+      [
+       3250.0,
+       227.3
+      ]
+     ],
+     "source": "measured: read off a published curve"
+    },
+    {
+     "path": "scenario.stage.engines.layout.0.position_m",
+     "value": [
+      1.06,
+      1.4,
+      -0.6
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.0.exhaust",
+     "value": [
+      0.0,
+      0.3827,
+      -0.9239
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.0.lowers",
+     "value": true,
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.1.position_m",
+     "value": [
+      0.82,
+      1.4,
+      -0.6
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.1.exhaust",
+     "value": [
+      0.0,
+      0.0872,
+      -0.9962
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.1.lowers",
+     "value": false,
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.2.position_m",
+     "value": [
+      1.06,
+      -1.4,
+      -0.6
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.2.exhaust",
+     "value": [
+      0.0,
+      -0.3827,
+      -0.9239
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.2.lowers",
+     "value": true,
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.3.position_m",
+     "value": [
+      0.82,
+      -1.4,
+      -0.6
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.3.exhaust",
+     "value": [
+      0.0,
+      -0.0872,
+      -0.9962
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.3.lowers",
+     "value": false,
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.4.position_m",
+     "value": [
+      -1.06,
+      1.4,
+      -0.6
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.4.exhaust",
+     "value": [
+      0.0,
+      0.3827,
+      -0.9239
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.4.lowers",
+     "value": true,
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.5.position_m",
+     "value": [
+      -0.82,
+      1.4,
+      -0.6
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.5.exhaust",
+     "value": [
+      0.0,
+      0.0872,
+      -0.9962
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.5.lowers",
+     "value": false,
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.6.position_m",
+     "value": [
+      -1.06,
+      -1.4,
+      -0.6
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.6.exhaust",
+     "value": [
+      0.0,
+      -0.3827,
+      -0.9239
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.6.lowers",
+     "value": true,
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.7.position_m",
+     "value": [
+      -0.82,
+      -1.4,
+      -0.6
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.7.exhaust",
+     "value": [
+      0.0,
+      -0.0872,
+      -0.9962
+     ],
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    },
+    {
+     "path": "scenario.stage.engines.layout.7.lowers",
+     "value": false,
+     "source": "measured: scaled from a drawing of Curiosity's stage. The outer engines' lean is published"
+    }
+   ]
+  },
+  {
+   "name": "rover",
+   "values": [
+    {
+     "path": "scenario.rover.visual",
+     "value": "perseverance",
+     "source": null
+    },
+    {
+     "path": "scenario.rover.mass_kg",
+     "value": 1025.0,
+     "source": "published: NASA press kit"
+    },
+    {
+     "path": "scenario.rover.body_inertia_kg_m2",
+     "value": [
+      200.0,
+      440.0,
+      550.0
+     ],
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.body_height_m",
+     "value": 0.85,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.body_size_m",
+     "value": [
+      2.0,
+      1.3,
+      0.5
+     ],
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.eyes_m",
+     "value": [
+      [
+       0.6,
+       0.0,
+       1.1
+      ],
+      [
+       -0.3,
+       0.52,
+       1.1
+      ],
+      [
+       -0.3,
+       -0.52,
+       1.1
+      ]
+     ],
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.legs.pivot_m",
+     "value": [
+      0.1,
+      0.85
+     ],
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.legs.bogie_m",
+     "value": [
+      -0.55,
+      0.55
+     ],
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.legs.wheels_ahead_m",
+     "value": [
+      1.165,
+      0.0,
+      -1.095
+     ],
+     "source": "published: NTRS 20140003460, for Curiosity"
+    },
+    {
+     "path": "scenario.rover.legs.wheels_out_m",
+     "value": 1.0625,
+     "source": "published: NTRS 20140003460, for Curiosity"
+    },
+    {
+     "path": "scenario.rover.legs.wheel_radius_m",
+     "value": 0.2625,
+     "source": "published: 52.5 cm across"
+    },
+    {
+     "path": "scenario.rover.legs.wheel_width_m",
+     "value": 0.33,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.legs.rocker_kg",
+     "value": 10.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.legs.front_kg",
+     "value": 20.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.legs.rear_kg",
+     "value": 10.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.legs.bogie_kg",
+     "value": 15.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.legs.wheel_kg",
+     "value": 15.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.legs.stowed_deg",
+     "value": 35.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.legs.spring_n_m_rad",
+     "value": 300.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.rover.legs.damping_n_m_s_rad",
+     "value": 600.0,
+     "source": "chosen"
+    }
+   ]
+  },
+  {
+   "name": "bridles",
+   "values": [
+    {
+     "path": "scenario.bridles.stiffness_n",
+     "value": 1000000.0,
+     "source": "measured: from ringing at 4 to 5 Hz in the reconstructed track, a weak basis"
+    },
+    {
+     "path": "scenario.bridles.damping_n_s",
+     "value": 3400.0,
+     "source": "chosen"
+    }
+   ]
+  }
+ ],
+ "calculated": {}
+}

@@ -13,7 +13,7 @@ export function precise(v: number): string {
 
 /** A recorded setting of any kind, with its unit. */
 export function quantity(v: unknown, unit = ''): string {
-  if (Array.isArray(v)) return Array.isArray(v[0]) ? `${v.length} Places` : `${v.map((x) => quantity(x)).join(', ')} ${unit}`
+  if (Array.isArray(v)) return Array.isArray(v[0]) ? `${v.length} ${v[0].length === 2 ? 'Points' : 'Places'}` : `${v.map((x) => quantity(x)).join(', ')} ${unit}`
   if (typeof v !== 'number') return titled(String(v))
   const plain = Number.isInteger(v) && Math.abs(v) < 1e7 ? String(v) : precise(v)
   return `${plain}${unit === '°' || !unit ? unit : ` ${unit}`}`

@@ -10,10 +10,20 @@ import yaml
 from conftest import ROOT
 from scipy.integrate import solve_ivp
 from scipy.spatial.transform import Rotation
+from talaria_contracts import (
+    MARS_LOCAL_ENU,
+    Capability,
+    FlatGravityPointMass,
+    NavigationState,
+    PathConstraints,
+    PoweredDescentProblem,
+)
+from talaria_gfold import GFoldGuidance
 from talaria_lab import campaign, cli
 from talaria_lab.config import load
 from talaria_lab.experiment import execute
 from talaria_lab.problems import solve
+from talaria_lab.verification import constraint_checks, propagation_checks
 from test_basilisk import compare
 
 SCENARIOS = ROOT / "scenarios"
@@ -26,6 +36,7 @@ MEANT_TO_FAIL = {
     "starship_refuelling_unsettled": "drew_gas",
     "artemis_iii_orion_not_told": "lost_attitude",
     "clearspace_1_too_fast": "held_askew",
+    "perseverance_let_go_too_soon": "dropped_the_rover",
 }
 NAMES = sorted(p.stem for p in SCENARIOS.glob("*.yaml"))
 
@@ -142,6 +153,92 @@ def test_an_orion_that_is_not_told_swings_the_pair_as_one_equation_says():
     swung = np.abs(by_hand - order(np.minimum(t, lasts))[0]).max()
     assert record.results["worst_pair_error_deg"] == pytest.approx(swung, rel=0.03)
     assert swung > 5  # the limit it breaks
+
+
+# Seconds each phase of Perseverance's landing lasted, the height it began at, and propellant used,
+# from the as-flown timeline and the powered guidance paper: docs/perseverance.md. Those that the
+# scenario sets are left out here.
+FLOWN = {
+    "constant_velocity": (4.24, 254.3, 13.4),
+    "constant_deceleration": (5.89, 118.6, 45.6),
+    "throttle_down": (2.53, 21.7, 7.8),
+    "ready": (7.59, 13.4, 22.5),
+}
+
+
+@pytest.fixture(scope="module")
+def perseverance():
+    record = solve(read("perseverance"))
+    return record, {k: np.array(v) for k, v in record.telemetry.items()}
+
+
+@pytest.mark.example
+def test_perseverance_lands_as_it_did(perseverance):
+    record, log = perseverance
+    r, t = record.results, log["time_s"]
+    names = [k.removesuffix("_starts_s") for k in r if k.endswith("_starts_s")]
+    for name, (lasts, height, used) in FLOWN.items():
+        begins, ends = (r[f"{n}_starts_s"] for n in (name, names[names.index(name) + 1]))
+        assert ends - begins == pytest.approx(lasts, abs=0.7), name
+        assert np.interp(begins, t, log["position_m"][:, 2]) == pytest.approx(height, abs=2.5), name
+        assert r[f"{name}_used_kg"] == pytest.approx(used, rel=0.12), name
+    assert r["approach_used_kg"] == pytest.approx(167.5, rel=0.05)
+    divert = t < r["constant_velocity_starts_s"]
+    assert log["lean_deg"][divert].max() == pytest.approx(38.9, abs=2)
+    assert r["touch_sink_m_s"] == pytest.approx(0.766, abs=0.05)
+    assert r["touch_drift_m_s"] < 0.0376
+
+
+@pytest.mark.example
+def test_perseverance_could_have_diverted_on_less(perseverance):
+    """The least propellant from the same start to the same end of the divert, the mass of the two
+    being pushed by all eight engines at their best impulse."""
+    record, log = perseverance
+    t, engines = log["time_s"], record.scenario.stage.engines
+    i, j = (
+        np.searchsorted(t, record.results[f"{n}_starts_s"])
+        for n in ("approach", "constant_velocity")
+    )
+    up = engines.pushes[:, 2].sum()
+
+    def least(final_s):
+        problem = PoweredDescentProblem(
+            NavigationState(
+                0, log["position_m"][i], log["velocity_m_s"][i], log["mass_kg"][i] + 1025,
+                MARS_LOCAL_ENU,
+            ),
+            log["position_m"][j], log["velocity_m_s"][j], final_s,
+            Capability(688.2 + 1025, engines.least_n * up, engines.most_n * up, 227.3 * up / 8),
+            FlatGravityPointMass(np.array([0, 0, -3.715])), PathConstraints(max_tilt_deg=45),
+        )  # fmt: skip
+        solution = GFoldGuidance(intervals=60).solve(problem)
+        path = solution.trajectory
+        assert all(
+            c.passed for c in constraint_checks(problem, path) + propagation_checks(problem, path)
+        )
+        return solution.diagnostics.metrics["fuel_kg"]
+
+    used = log["mass_kg"][i] - log["mass_kg"][j]
+    assert used - least(t[j] - t[i]) == pytest.approx(13, abs=2)  # in the same time
+    assert used - least(24.0) == pytest.approx(24, abs=2)  # in the best
+
+
+@pytest.mark.example
+@pytest.mark.parametrize("window_s, outcome", [(1.5, "landed"), (0.5, "dropped_the_rover")])
+def test_a_long_look_forgives_a_watch_that_starts_too_soon(window_s, outcome):
+    scenario = read("perseverance_let_go_too_soon")
+    scenario["flight"]["watch"]["window_s"] = window_s
+    assert solve(scenario).outcome == outcome
+
+
+@pytest.mark.example
+def test_a_slope_of_thirty_degrees_tips_the_rover():
+    scenario = read("perseverance")
+    del scenario["reference"]
+    scenario["ground"]["slope_deg"] = 30
+    record = solve(scenario)
+    assert record.outcome == "tipped_over"
+    assert record.results["left_in_bridles_n"] > 1000  # it was let go before it stood
 
 
 def solid(mass_kg, radius_m, length_m):

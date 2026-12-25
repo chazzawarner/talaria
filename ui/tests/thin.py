@@ -14,7 +14,7 @@ log = d["telemetry"]
 n = len(log["time_s"])
 keep = set(range(0, n, max(1, n // 150))) | {n - 2, n - 1}
 MARKED = ("delta_v_m_s", "contact_force_n", "latched", "hooked", "locked", "pin_contact",
-          "caged", "held")  # fmt: skip
+          "caged", "held", "wheels_down", "bridles_cut")  # fmt: skip
 for name in MARKED:
     on = [bool(any(v) if isinstance(v, list) else v) for v in log.get(name, [])]
     changes = [i for i in range(n) if on and on[i] != (on[i - 1] if i else False)]

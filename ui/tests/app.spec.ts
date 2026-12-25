@@ -508,6 +508,8 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
   ['artemis_iii_orion_not_told', 'Failed', ['Range', 'Closing Speed', 'Lateral Offset', 'Thrusters Firing', 'Target Thrusters Firing', 'Pair Attitude Error']],
   ['clearspace_1_proba_1', 'Passed', ['Gap', 'Turn Rate', 'Lateral Offset', 'Arm Joints', 'Arm Load', 'Thrusters Firing']],
   ['clearspace_1_too_fast', 'Failed', ['Gap', 'Turn Rate', 'Lateral Offset', 'Arm Joints', 'Arm Load', 'Thrusters Firing']],
+  ['perseverance', 'Passed', ['Rover Position', 'Stage Velocity', 'Lean', 'Engine Thrust', 'Mass Held Up', 'Bridle Pull']],
+  ['perseverance_let_go_too_soon', 'Failed', ['Rover Position', 'Stage Velocity', 'Lean', 'Engine Thrust', 'Mass Held Up', 'Bridle Pull']],
   ['starship_flight15', 'Passed', ['Height Above Arms', 'Velocity', 'Pitch', 'Throttle', 'Flap Fold', 'Arm Travel']],
   ['starship_engine_out', 'Failed', ['Height Above Arms', 'Velocity', 'Pitch', 'Throttle', 'Flap Fold', 'Arm Travel']],
   ['starship_refuelling', 'Passed', ['Range', 'Closing Speed', 'Chaser Propellant', 'Target Propellant', 'Flow', 'Attitude Error']],
@@ -517,7 +519,7 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
 for (const [name, verdict, plots] of PROBLEMS)
   test(`${name} opens, draws and plays`, async ({ page }) => {
     // Without a graphics card each frame of a real place and a modelled craft is slow to draw.
-    if (/^(blue_ghost|crew_dragon|starship|artemis|clearspace)/.test(name) && process.platform === 'linux') test.setTimeout(180_000)
+    if (/^(blue_ghost|crew_dragon|starship|artemis|clearspace|perseverance)/.test(name) && process.platform === 'linux') test.setTimeout(180_000)
     await start(page)
     await open(page, `^${name} `)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)

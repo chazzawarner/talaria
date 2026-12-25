@@ -31,6 +31,10 @@ export type Shape =
   /** Starship as it docks: x out of the side that docks, z out of the nose, about a point `low` above its skirt. Liquids and `tanks`
    *  are in heights over the skirt. A tanker has `gear`: probes, and lines that reach across once `locked`. */
   | { kind: 'model'; model: 'starship_in_orbit'; low: number; port: number; connection: number; jets: Jet[]; firing: number[][]; tanks: Tank[]; kg: number[][]; middle: number[][]; flow: number[][]; gear?: { probes: number[][]; tilt: number[][]; latched: number[]; locked: number[] } }
+  /** A stage about its centre of mass. `thrust` is each engine's, of at most `most`; `bridles` are the ends of those still holding the rover. */
+  | { kind: 'model'; model: 'sky_crane'; jets: Jet[]; most: number; thrust: number[][]; bridles: (k: number) => P[] }
+  /** The rover about its body, and how far each part of its legs has turned since they were `folded`. */
+  | { kind: 'model'; model: 'perseverance'; folded: number; legs: number[][] }
   | { kind: 'point' }
 /** What carries the soft capture ring: x out of its port. */
 export type Ringed = { port: number; jets: Jet[]; firing: number[][]; ring: number[][]; tilt: number[][]; latched: number[]; hooked: number[] }
@@ -43,7 +47,7 @@ export type Jet = { position_m: P; exhaust: P }
 /** One of the modelled shapes. */
 export type Model<M extends string> = Extract<Shape, { kind: 'model'; model: M }>
 export type Craft = {
-  key?: 'chaser' | 'target'
+  key?: 'chaser' | 'target' | 'stage' | 'rover'
   label: string
   /** What about its drawing is not recorded. */
   tag?: string
@@ -63,7 +67,7 @@ export type Craft = {
   /** How far off the camera starts in orbit, in lengths of the craft. 2.3 if none. */
   away?: number
   /** What the camera follows, in body axes. The centre of mass if none. */
-  eye?: P
+  eye?: P | ((k: number) => P)
 }
 export type Scene = {
   craft: Craft[]
@@ -78,12 +82,15 @@ export type Scene = {
   top: number
   /** Which way along the third axis is up on screen. */
   up: 1 | -1
-  ground?: { slope: number }
+  /** It falls by `slope`, in radians, towards `downhill`, in radians from the first axis to the second. */
+  ground?: { slope: number; downhill?: number }
   /** A real place, drawn from images of it, with the light it has there. */
   site?: { radius: number } & (
     /** A launch tower whose arms point along `bearing`, their pads at `rail` and pushed down by `give`. */
     | { name: 'starbase'; bearing: number; rail: number; along: number; give: number[][] }
     | { name: 'blue_ghost_m1'; altitude: number[]; firing: (k: number) => number }
+    /** `firing` is the most any engine gives, as a share of the most it can. */
+    | { name: 'jezero'; firing: (k: number) => number }
     /** Over a planet, seen from axes that turn with the orbit: how far round it is at each row. */
     | { name: 'earth_orbit'; orbit: number; round: number[] }
   )
@@ -93,6 +100,8 @@ export type Scene = {
   burns: { k: number; at: P; dir: P; share: number }[]
   pushLabel?: string
   pushNote?: string
+  /** The ropes between two craft. */
+  ropeNote?: string
   /** What is drawn over the hull to show the propellant inside. */
   liquidNote?: string
   /** Where a craft is drawn with a mark once it has latched. */
@@ -117,6 +126,10 @@ export const swivelled = (swivel: number[] | undefined, engine: number) =>
 export const folded = (hinge: P, fold?: number) => new Quaternion().setFromAxisAngle(new Vector3(...hinge), radians(fold))
 /** Where the stand-in lander's nozzle swivels and where it ends, as shares of its height. */
 export const STAND_IN = { top: 0.42, end: 0.2 }
+
+/** How far each part of a rover's leg, as recorded from folded, has turned from down, in radians. The recorded order is rocker, front, rear and bogie, left and then right. */
+export const fromDown = (row: number[] | undefined, folded: number) => ['left', 'right'].flatMap((side, i) =>
+  ([['rocker', 0], ['front', 1], ['rear', -1], ['bogie', 1]] as const).map(([part, way], j) => ({ name: `${part}_${side}`, turn: radians((row?.[4 * i + j] ?? way * folded) - way * folded) })))
 
 const STILL = new Quaternion()
 const UP = new Vector3(0, 0, 1)
@@ -354,6 +367,41 @@ const PROBLEMS: Record<string, (r: RunRecord, path: P[], from: (p?: number[]) =>
       craft: [{ label: 'Starship', path, turn: facing(r, 'quaternion'), ...look }],
       site: { name: 'starbase', radius: 6371000, bearing: tower.bearing_deg, rail: tower.rail_height_m, along: tower.catch_m, give: rows('arm_travel_m') },
       ...(modelled ? { pushLabel: 'Exhaust', pushNote: 'Leaves each engine the way it is recorded to point. Its length is the throttle. Its look is invented' } : {}),
+    }
+  },
+  sky_crane(r, path) {
+    const { stage, rover, ground } = r.scenario
+    const under = vectors(r.telemetry, 'rover_position_m') as P[] | undefined
+    if (!stage || !rover || !under || !ground) return
+    const rows = <T,>(key: string) => (r.telemetry[key] as T[] | undefined) ?? []
+    const [turn, roverTurn, thrust, cut] = [facing(r, 'quaternion'), facing(r, 'rover_quaternion'), rows<number[]>('thrust_n'), rows<number | boolean>('bridles_cut')]
+    /** A place in the world, from the stage and along its axes. */
+    const seen = (p: Vector3, k: number) => p.sub(new Vector3(...path[k]!)).applyQuaternion(turn(k).invert()).toArray() as P
+    const [modelled, drawn] = [stage.visual === 'sky_crane', rover.visual === 'perseverance']
+    const most = stage.engines.most_n as number
+    const cutAt = r.results.cut_s ?? Infinity
+    const high = rover.body_height_m as number
+    // Between the two while they fly together, and then the stage as it leaves.
+    const eye = (k: number) => seen(new Vector3(...path[k]!).lerp(new Vector3(...under[k]!), 0.5 * Math.min(1, Math.max(0, 1 - (r.time[k]! - cutAt) / 3))), k)
+    // The images are of one place, which slopes as the real rover came to stand. Any other slope has only a grid.
+    const there = drawn && ground.slope_deg === 1.2 && ground.downhill_deg === 40
+    return {
+      craft: [
+        { key: 'stage', label: 'Descent Stage', path, turn, ...(modelled ? {
+          shape: { kind: 'model', model: 'sky_crane', jets: stage.engines.layout, most, thrust, bridles: (k) => (cut[k] ? [] : rover.eyes_m.map(([x, y, z]: P) => seen(new Vector3(x, y, z - high).applyQuaternion(roverTurn(k)).add(new Vector3(...under[k]!)), k))) },
+          spine: [[-1.2, 0, 0], [1.2, 0, 0]] as [P, P], girth: 0.5, tall: 3, eye,
+          tag: 'Detail Judged By Eye', tagNote: "Both craft are drawn from NASA's photographs. The engines' places are measured from a drawing of Curiosity's stage. Its boxes, pipes and antennas are guesses. NASA's and JPL's marks are left out",
+        } : UNSIZED) },
+        { key: 'rover', label: drawn ? 'Perseverance' : 'Rover', path: under, turn: roverTurn, ...(drawn ? {
+          shape: { kind: 'model', model: 'perseverance', folded: rover.legs.stowed_deg, legs: rows('leg_deg') }, spine: [[-1.2, 0, 0], [1.2, 0, 0]] as [P, P], girth: 0.5, tall: 3,
+        } : UNSIZED) },
+      ],
+      target: [0, 0, 0],
+      ...(there ? { site: { name: 'jezero', radius: 3391936, firing: (k) => Math.max(0, ...(thrust[k] ?? [])) / most } } : { ground: { slope: radians(ground.slope_deg), downhill: radians(90 - ground.downhill_deg) } }),
+      ...(modelled ? {
+        ropeNote: 'Drawn straight from the stage to the rover until the row where they are cut. What then hangs from the stage, and the cable for power and data, are not simulated',
+        pushLabel: 'Exhaust', pushNote: 'Its length is the recorded thrust of each engine. Its look is invented: burnt hydrazine can hardly be seen',
+      } : {}),
     }
   },
   rendezvous(r, path) {

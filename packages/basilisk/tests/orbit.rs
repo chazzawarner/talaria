@@ -163,3 +163,29 @@ fn nonsense_is_refused() {
     };
     assert!(Scene::in_orbit(CRAFT, nowhere, STEP, &[], &[]).is_err());
 }
+
+#[test]
+fn what_holds_two_craft_together_is_read_with_the_planet_where_it_is_now() {
+    // Steps are short: at 20 ms the latch reads up to 4.5% of the turning's share too low.
+    // Held 40 m apart, along the line to the planet at first. The tide turns the pair, and pulls on what holds it.
+    let model = r#"<mujoco><worldbody>
+      <body name="a" pos="0 0 0"><freejoint/><inertial pos="0 0 0" mass="4e5" diaginertia="1e4 1e4 1e4"/></body>
+      <body name="b" pos="40 0 0"><freejoint/><inertial pos="0 0 0" mass="1e5" diaginertia="1e4 1e4 1e4"/></body>
+    </worldbody><equality><weld name="held" body1="a" body2="b" active="false"/></equality></mujoco>"#;
+    let mut scene = Scene::in_orbit(model, orbit(), S / 200, &[], &[]).unwrap();
+    scene.latch("held", true).unwrap();
+    for minutes in [10, 20, 30] {
+        scene.advance(minutes * 60 * S).unwrap();
+        let (a, b) = (scene.body("a").unwrap(), scene.body("b").unwrap());
+        let up = scene.origin().unwrap().position_m;
+        let far = apart(up, [0.0; 3]);
+        let along: f64 = (0..3)
+            .map(|i| (b.position_m[i] - a.position_m[i]) / 40.0 * up[i] / far)
+            .sum();
+        // The tide stretches the pair by n^2 (3 cos^2 - 1) of its length, and turning by its rate squared.
+        let turning: f64 = a.omega_rad_s.iter().map(|w| w * w).sum();
+        let pull = 8e4 * 40.0 * (MU / far.powi(3) * (3.0 * along * along - 1.0) + turning);
+        let got = apart(scene.totals().unwrap().latch_force_n, [0.0; 3]);
+        assert!((got - pull).abs() < 1e-3 * pull, "{got} is not {pull}");
+    }
+}

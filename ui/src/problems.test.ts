@@ -4,21 +4,21 @@ import { Vector3 } from 'three'
 import { describe, expect, it, vi } from 'vitest'
 import { events } from './events'
 import { endTime, parseRecord } from './record'
-import { folded, type Model, sceneOf, swivelled } from './scene'
+import { folded, fromDown, type Model, sceneOf, swivelled } from './scene'
 import { signals, stateOf, valueAt } from './signals'
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { AUTO, speedFor } = await import('./store')
 
 const raw = (f: string) => JSON.parse(readFileSync(`tests/fixtures/${f}.json`, 'utf8'))
-const FILES = { docked: 'docking-ed9f59ff', fast: 'docking_too_fast-b72adb6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743', dragon: 'crew_dragon_demo2-76cdcc81', missed: 'crew_dragon_off_centre-0cd1371c', ship: 'starship_flight15-1dc758c1', lost: 'starship_engine_out-fa13879c', filled: 'starship_refuelling-be68752c', gassy: 'starship_refuelling_unsettled-028d9558', lunar: 'artemis_iii_docking-bde15bee', untold: 'artemis_iii_orion_not_told-fca21f8b', caught: 'clearspace_1_proba_1-9f8aee47', jammed: 'clearspace_1_too_fast-ceb6e611' }
+const FILES = { docked: 'docking-ed9f59ff', fast: 'docking_too_fast-b72adb6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743', dragon: 'crew_dragon_demo2-76cdcc81', missed: 'crew_dragon_off_centre-0cd1371c', ship: 'starship_flight15-1dc758c1', lost: 'starship_engine_out-fa13879c', filled: 'starship_refuelling-be68752c', gassy: 'starship_refuelling_unsettled-028d9558', lunar: 'artemis_iii_docking-bde15bee', untold: 'artemis_iii_orion_not_told-fca21f8b', caught: 'clearspace_1_proba_1-9f8aee47', jammed: 'clearspace_1_too_fast-ceb6e611', rover: 'perseverance-97046214', dropped: 'perseverance_let_go_too_soon-4982b160' }
 const open = (f: keyof typeof FILES) => { const d = raw(FILES[f]); const r = parseRecord(JSON.stringify(d)); return { d, r, scene: sceneOf(r)!, by: (key: string) => signals(r).find((s) => s.key === key)! } }
 const world = (f: keyof typeof FILES, craft: number, k: number, body: [number, number, number]) => { const c = open(f).scene.craft[craft]!; return new Vector3(...body).applyQuaternion(c.turn(k)).add(new Vector3(...c.path[k]!)) }
 
 describe('every problem', () => {
   it('keeps the verdict the library gave', () => {
     const got = Object.fromEntries(Object.keys(FILES).map((f) => { const { verdict } = open(f as 'docked').r; return [f, [verdict.passed, verdict.reason]] }))
-    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'], moon: [true, 'landed'], dragon: [true, 'docked'], missed: [false, 'not captured'], ship: [true, 'caught'], lost: [false, 'missed the arms'], filled: [true, 'refuelled'], gassy: [false, 'drew gas'], lunar: [true, 'docked'], untold: [false, 'lost attitude'], caught: [true, 'captured'], jammed: [false, 'held askew'] })
+    expect(got).toEqual({ docked: [true, 'docked'], fast: [false, 'not captured'], landed: [true, 'landed'], tipped: [false, 'tipped over'], attitude: [true, 'target reached'], orbit: [true, 'target reached'], moon: [true, 'landed'], dragon: [true, 'docked'], missed: [false, 'not captured'], ship: [true, 'caught'], lost: [false, 'missed the arms'], filled: [true, 'refuelled'], gassy: [false, 'drew gas'], lunar: [true, 'docked'], untold: [false, 'lost attitude'], caught: [true, 'captured'], jammed: [false, 'held askew'], rover: [true, 'landed'], dropped: [false, 'dropped the rover'] })
   })
   it('names every signal, draws a scene, and starts with a readable number of plots', () => {
     for (const f of Object.keys(FILES)) {
@@ -453,6 +453,92 @@ describe('ClearSpace-1 catching PROBA-1', () => {
     expect(['lateral_m', 'lateral_m_s', 'misaligned_deg', 'mismatch_deg_s'].map((k) => by(k).limits)).toEqual([undefined, undefined, undefined, undefined])
     expect(by('arm_deg').parts[3]).toBe('Capture 2 Shoulder')
     expect(by('closing_m_s').limits).toBeUndefined()
+  })
+})
+
+describe('Perseverance and its sky crane', () => {
+  type Shapes = [Model<'sky_crane'>, Model<'perseverance'>]
+  const crane = (f: 'rover' | 'dropped' = 'rover') => { const o = open(f); return { ...o, shapes: o.scene.craft.map((c) => c.shape) as Shapes, last: o.r.time.length - 1, cut: o.d.telemetry.bridles_cut.findIndex(Boolean) as number } }
+  it('draws both from their models over Jezero, and says what is judged and what is invented', () => {
+    const { scene, shapes, d } = crane()
+    expect(scene.craft.map((c) => [c.label, c.tag, c.key])).toEqual([['Descent Stage', 'Detail Judged By Eye', 'stage'], ['Perseverance', undefined, 'rover']])
+    expect(shapes).toMatchObject([{ model: 'sky_crane', jets: d.scenario.stage.engines.layout, most: 3200, thrust: d.telemetry.thrust_n }, { model: 'perseverance', folded: 35, legs: d.telemetry.leg_deg }])
+    expect([scene.site?.name, scene.ground, scene.up]).toEqual(['jezero', undefined, 1])
+    const k = d.telemetry.thrust_n.findIndex((row: number[]) => row[1] === 30 && row[0]! > 1000)
+    expect((scene.site as { firing: (k: number) => number }).firing(k)).toBeCloseTo(Math.max(...d.telemetry.thrust_n[k]) / 3200, 12)
+    delete d.scenario.stage.visual
+    delete d.scenario.rover.visual
+    expect(sceneOf(parseRecord(JSON.stringify(d)))!.craft.map((c) => [c.label, c.tag])).toEqual([['Descent Stage', 'Size Not Recorded'], ['Rover', 'Size Not Recorded']])
+  })
+  it('shows a grid that slopes as the scenario says where the images would not fit', () => {
+    const { d } = crane()
+    d.scenario.ground = { ...d.scenario.ground, slope_deg: 20, downhill_deg: 40 }
+    const { site, ground } = sceneOf(parseRecord(JSON.stringify(d)))!
+    expect(site).toBeUndefined()
+    // As the grid is turned: its first axis points down the slope, towards 40 degrees from north.
+    const down = new Vector3(1, 0, 0).applyAxisAngle(new Vector3(0, 1, 0), ground!.slope).applyAxisAngle(new Vector3(0, 0, 1), ground!.downhill!)
+    const [slope, way] = [20, 40].map((v) => (v * Math.PI) / 180) as [number, number]
+    expect(down.toArray().map((v) => v.toFixed(9))).toEqual([Math.cos(slope) * Math.sin(way), Math.cos(slope) * Math.cos(way), -Math.sin(slope)].map((v) => v.toFixed(9)))
+  })
+  it('draws the bridles as long as they were paid out while they pull, and none once cut', () => {
+    const { d, shapes: [stage], cut, last } = crane()
+    let compared = 0
+    for (let k = 0; k < cut; k++) stage.bridles(k).forEach((end, i) => {
+      if (d.telemetry.bridle_pull_n[k][i] < 100) return
+      // A pull of 6 kN stretches 8 m of bridle by 5 cm.
+      expect(Math.abs(Math.hypot(...end) - d.telemetry.bridle_out_m[k][i])).toBeLessThan(0.05)
+      compared++
+    })
+    expect(compared).toBeGreaterThan(200)
+    expect(cut).toBeGreaterThan(0)
+    expect([stage.bridles(cut), stage.bridles(last)]).toEqual([[], []])
+  })
+  it('stands the wheels on the ground at rest, and lifts them all when folded', () => {
+    const { d, last } = crane()
+    const { legs: g, body_height_m: high, legs: { stowed_deg } } = d.scenario.rover
+    const [Y, slope, way] = [new Vector3(0, 1, 0), (1.2 * Math.PI) / 180, (40 * Math.PI) / 180]
+    const up = new Vector3(Math.sin(slope) * Math.sin(way), Math.sin(slope) * Math.cos(way), Math.cos(slope))
+    /** The hubs as the model's joints carry them, from the rover's recorded point. */
+    const hubs = (row: number[] | undefined) => ([1, -1] as const).flatMap((side, i) => {
+      const [rocker, front, rear, bogie] = fromDown(row, stowed_deg).slice(4 * i).map((p) => p.turn) as [number, number, number, number]
+      const y = side * g.wheels_out_m
+      const [pivot, hinge] = [g.pivot_m, g.bogie_m].map(([x, z]: number[]) => new Vector3(x, y, z! - high)) as [Vector3, Vector3]
+      const [f, m, r] = g.wheels_ahead_m.map((x: number) => new Vector3(x, y, g.wheel_radius_m - high)) as [Vector3, Vector3, Vector3]
+      const about = (p: Vector3, at: Vector3, turn: number) => p.clone().sub(at).applyAxisAngle(Y, turn).add(at)
+      return [about(f, pivot, rocker + front), ...[m, r].map((p) => about(about(p, hinge, bogie), pivot, rocker + rear))]
+    })
+    for (const hub of hubs(d.telemetry.leg_deg[last])) expect(world('rover', 1, last, hub.toArray()).dot(up) - g.wheel_radius_m).toBeCloseTo(0, 1.7)
+    const [down, folded] = [hubs(undefined), hubs(Array(8).fill(0))]
+    down.forEach((p, i) => expect(folded[i]!.z - p.z).toBeGreaterThan(0.3))
+  })
+  it('follows both while they are joined, and the stage once it has gone', () => {
+    const { scene, cut, last } = crane()
+    const eye = scene.craft[0]!.eye as (k: number) => [number, number, number]
+    const middle = world('rover', 0, 0, [0, 0, 0]).lerp(world('rover', 1, 0, [0, 0, 0]), 0.5)
+    expect(world('rover', 0, 0, eye(0)).distanceTo(middle)).toBeLessThan(1e-6)
+    expect(Math.hypot(...eye(cut - 1))).toBeGreaterThan(3.5)
+    expect(Math.hypot(...eye(last))).toBeLessThan(1e-9)
+  })
+  it('marks each phase, the first wheel down and the cut, and no wheel for the one that drops the rover', () => {
+    const { r, d } = crane()
+    const all = events(r)
+    expect(all.map((e) => e.label)).toEqual(expect.arrayContaining(['Landed', 'Warm Up', 'Approach', 'Constant Velocity', 'Constant Deceleration', 'Throttle Down', 'Deploy', 'Ready', 'First Contact', 'Stop', 'Bridles Cut', 'Burn', 'Coast']))
+    for (const [label, key] of [['First Contact', 'touch_time_s'], ['Bridles Cut', 'cut_s']] as const) {
+      const late = all.find((e) => e.label === label)!.time - d.results[key]
+      expect(late).toBeGreaterThanOrEqual(-1e-9)
+      expect(late).toBeLessThan(0.07)
+    }
+    const lost = events(open('dropped').r)
+    expect(lost.find((e) => e.label === 'Bridles Cut')!.time).toBeLessThan(lost.find((e) => e.label === 'First Contact')?.time ?? Infinity)
+  })
+  it('names the two craft apart, and shows the line the ground is noticed by', () => {
+    const { r, by } = crane()
+    expect(['position_m', 'rover_position_m', 'rover_tilt_deg', 'speed'].map((k) => by(k).label)).toEqual(['Stage Position', 'Rover Position', 'Rover Tilt', 'Stage Speed'])
+    expect(stateOf(signals(r), 'rover').some((s) => s.label.startsWith('Stage'))).toBe(false)
+    expect(stateOf(signals(r), 'stage').some((s) => s.label.startsWith('Rover'))).toBe(false)
+    expect(by('effective_mass_kg').limits).toEqual([{ label: 'Down Below', value: 1300 }])
+    expect(by('thrust_n').limits).toEqual([{ label: 'Max', value: 3200 }])
+    expect(by('swing_deg').limits).toEqual([{ label: 'Max', value: 1 }])
   })
 })
 

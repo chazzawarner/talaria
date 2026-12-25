@@ -68,6 +68,7 @@ That would still be a Basilisk module, not an integrator of our own.
 |---|---|
 | Air on Starship, `cpp/air.h` | Ours, by the rules. Basilisk's drag is a ball or flat facets in thin air, with no lift from a long hull |
 | Liquid in tanks and pipes, `cpp/plumbing.h` | Ours, by the rules. The pipe returns a push; the tank sets its joint's stops. Basilisk's tanks attach only to its single-hub spacecraft. The liquid's fall has only a loose published comparison so far, so rule 4 is not fully met |
+| Ropes, `cpp/ropes.h` | Ours, by the rules. Basilisk has no rope. MuJoCo's gives the length and direction; its own pull would also push a slack rope and drag on one being paid out |
 | Latches regripped after a mass changes, `Grips` | A repair |
 | Pushes from thrusters and engines | Worked out by the lab, held for one control period, moved by Basilisk |
 | How fast throttles, swivels and flaps follow orders | **Not yet settled.** The lab steps these in Python. They are simple limits on rate, but they are states, so by this rule they belong in Basilisk. Move them when one needs to react within a control period |

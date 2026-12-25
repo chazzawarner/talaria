@@ -4,7 +4,7 @@ use pyo3::{exceptions::PyValueError, prelude::*};
 
 use crate::{
     Air, BASILISK_COMMIT, Body, Craft, CraftState, Error, Event, Gravity, MAX_STEP_NS, Orbit,
-    Plate, PointMass, Push, Scene, Slice, State, Totals, Vehicle,
+    Plate, PointMass, Push, Rope, Scene, Slice, State, Totals, Vehicle,
 };
 
 impl From<Error> for PyErr {
@@ -281,6 +281,37 @@ impl PyScene {
         Ok(self.0.pump(pipe, flow_kg_s, over_ns)?)
     }
 
+    fn rope(
+        &mut self,
+        tendon: &str,
+        stiffness_n: f64,
+        damping_n_s: f64,
+        paid_m: f64,
+    ) -> PyResult<usize> {
+        Ok(self.0.rope(tendon, stiffness_n, damping_n_s, paid_m)?)
+    }
+
+    fn pay_out(
+        &mut self,
+        rope: usize,
+        by_m: f64,
+        over_ns: u64,
+        gathering_ns: u64,
+        slowing_ns: u64,
+    ) -> PyResult<()> {
+        Ok(self
+            .0
+            .pay_out(rope, by_m, over_ns, gathering_ns, slowing_ns)?)
+    }
+
+    fn cut(&mut self, rope: usize) -> PyResult<()> {
+        Ok(self.0.cut(rope)?)
+    }
+
+    fn rope_state(&self, rope: usize) -> PyResult<Rope> {
+        Ok(self.0.rope_state(rope)?)
+    }
+
     fn mass(&self, name: &str) -> PyResult<f64> {
         Ok(self.0.mass(name)?)
     }
@@ -323,6 +354,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyScene>()?;
     m.add_class::<Body>()?;
     m.add_class::<Totals>()?;
+    m.add_class::<Rope>()?;
     m.add("BASILISK_COMMIT", BASILISK_COMMIT)?;
     m.add("MAX_STEP_NS", MAX_STEP_NS)
 }
