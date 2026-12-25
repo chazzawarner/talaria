@@ -291,8 +291,17 @@ impl PyScene {
         Ok(self.0.rope(tendon, stiffness_n, damping_n_s, paid_m)?)
     }
 
-    fn pay_out(&mut self, rope: usize, by_m: f64, over_ns: u64, slowing_ns: u64) -> PyResult<()> {
-        Ok(self.0.pay_out(rope, by_m, over_ns, slowing_ns)?)
+    fn pay_out(
+        &mut self,
+        rope: usize,
+        by_m: f64,
+        over_ns: u64,
+        gathering_ns: u64,
+        slowing_ns: u64,
+    ) -> PyResult<()> {
+        Ok(self
+            .0
+            .pay_out(rope, by_m, over_ns, gathering_ns, slowing_ns)?)
     }
 
     fn cut(&mut self, rope: usize) -> PyResult<()> {

@@ -82,12 +82,13 @@ fn a_stretched_rope_that_springs_back_never_pushes() {
 fn rope_paid_out_evenly_carries_the_weight_and_slows_to_a_stop() {
     let mut s = hook(1.0e6, 5.0e4, 5.0);
     s.advance(10 * S).unwrap();
-    // 7 m in 6 s, of which the last 1 s slows: 7 / 5.5 = 1.2727 m/s.
-    s.pay_out(0, 7.0, 6 * S, S).unwrap();
-    let rate = 7.0 / 5.5;
+    // 7 m in 6 s, of which 0.4 s gather speed and the last 1 s slows.
+    s.pay_out(0, 7.0, 6 * S, 2 * S / 5, S).unwrap();
+    let rate = 7.0 / 5.3;
     for (ms, out) in [
-        (2000, 2.0 * rate),
-        (5000, 5.0 * rate),
+        (200, 0.05 * rate),
+        (2000, 1.8 * rate),
+        (5000, 4.8 * rate),
         (5500, 7.0 - rate * 0.125),
         (6000, 7.0),
         (9000, 7.0),
@@ -101,7 +102,7 @@ fn rope_paid_out_evenly_carries_the_weight_and_slows_to_a_stop() {
     // Half way, moving steadily, it holds just the weight and falls at the rate of the rope.
     let mut s = hook(1.0e6, 5.0e4, 5.0);
     s.advance(10 * S).unwrap();
-    s.pay_out(0, 7.0, 6 * S, S).unwrap();
+    s.pay_out(0, 7.0, 6 * S, 2 * S / 5, S).unwrap();
     s.advance(13 * S).unwrap();
     let r = s.rope_state(0).unwrap();
     near(r.pull_n, 740.0, 1.0);
@@ -160,9 +161,9 @@ fn what_cannot_be_is_refused() {
     }
     assert!(s.cut(0).is_err());
     s.rope("rope", 1.0e4, 0.0, 5.0).unwrap();
-    assert!(s.pay_out(1, 1.0, S, 0).is_err());
-    assert!(s.pay_out(0, 0.0, S, 0).is_err());
-    assert!(s.pay_out(0, 1.0, S, 2 * S).is_err());
+    assert!(s.pay_out(1, 1.0, S, 0, 0).is_err());
+    assert!(s.pay_out(0, 0.0, S, 0, 0).is_err());
+    assert!(s.pay_out(0, 1.0, S, S / 2, S).is_err());
     s.advance(STEP).unwrap();
     assert!(s.rope("rope", 1.0e4, 0.0, 5.0).is_err());
 }

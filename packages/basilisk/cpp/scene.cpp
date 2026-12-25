@@ -314,14 +314,15 @@ int scene_rope(void* self, const char* tendon, double stiffness, double damping,
     });
 }
 
-// Pays out `by` more over so many seconds, slowing to a stop in the last `slowing` of them.
-int scene_pay_out(void* self, size_t rope, double by, double over, double slowing, uint64_t now) {
+// Pays out `by` more over so many seconds, gathering speed evenly in the first of them and losing it in the last.
+int scene_pay_out(void* self, size_t rope, double by, double over, double gathering, double slowing, uint64_t now) {
     return guarded(self, "pay out", [&](Scene& s) {
         auto& r = s.ropes.ropes.at(rope);
         r.paid = r.at(now).first;
         r.by = by;
         r.from = now;
         r.over = over;
+        r.gathering = gathering;
         r.slowing = slowing;
         s.stale = true;
         return 0;

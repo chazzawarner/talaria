@@ -1,0 +1,116 @@
+schema: talaria.sky_crane/1
+name: perseverance
+description: >-
+  Mars 2020's descent stage lands Perseverance in Jezero crater on 18 February 2021: from letting go
+  of the parachute, through a sideways divert, to lowering the rover on bridles and flying away.
+  docs/perseverance.md says what is published, measured, inferred and chosen.
+frame: mars_local_enu # origin on the ground at the landing site
+gravity_m_s2: 3.715
+stage:
+  visual: sky_crane
+  dry_mass_kg: 688.2
+  propellant_kg: 383.3 # 397.27 loaded, less 13.95 used before
+  inertia_kg_m2: [620, 500, 1000]
+  height_m: 1.9
+  engines:
+    least_n: 330
+    most_n: 3200
+    idle_n: 30
+    slew_n_s: 17000
+    impulse: [[30, 150], [150, 190], [300, 205], [700, 216], [1200, 220.5], [1500, 222.3], [2150, 224.5], [2950, 226.5], [3250, 227.3]]
+    layout: # front, rear; the outer of each pair is canted 22.5 degrees, the inner 5
+      - {position_m: [1.06, 1.4, -0.6], exhaust: [0, 0.3827, -0.9239], lowers: true}
+      - {position_m: [0.82, 1.4, -0.6], exhaust: [0, 0.0872, -0.9962], lowers: false}
+      - {position_m: [1.06, -1.4, -0.6], exhaust: [0, -0.3827, -0.9239], lowers: true}
+      - {position_m: [0.82, -1.4, -0.6], exhaust: [0, -0.0872, -0.9962], lowers: false}
+      - {position_m: [-1.06, 1.4, -0.6], exhaust: [0, 0.3827, -0.9239], lowers: true}
+      - {position_m: [-0.82, 1.4, -0.6], exhaust: [0, 0.0872, -0.9962], lowers: false}
+      - {position_m: [-1.06, -1.4, -0.6], exhaust: [0, -0.3827, -0.9239], lowers: true}
+      - {position_m: [-0.82, -1.4, -0.6], exhaust: [0, -0.0872, -0.9962], lowers: false}
+rover:
+  visual: perseverance
+  mass_kg: 1025
+  body_inertia_kg_m2: [200, 440, 550]
+  body_height_m: 0.85
+  body_size_m: [2.0, 1.3, 0.5]
+  eyes_m: [[0.6, 0, 1.1], [-0.3, 0.52, 1.1], [-0.3, -0.52, 1.1]]
+  legs:
+    pivot_m: [0.1, 0.85]
+    bogie_m: [-0.55, 0.55]
+    wheels_ahead_m: [1.165, 0, -1.095]
+    wheels_out_m: 1.0625
+    wheel_radius_m: 0.2625
+    wheel_width_m: 0.33
+    rocker_kg: 10
+    front_kg: 20
+    rear_kg: 10
+    bogie_kg: 15
+    wheel_kg: 15
+    stowed_deg: 35
+    spring_n_m_rad: 300
+    damping_n_m_s_rad: 600
+bridles: {stiffness_n: 1.0e+6, damping_n_s: 3400}
+ground: {slope_deg: 1.2, downhill_deg: 40, friction: 0.7}
+initial:
+  position_m: [-609.2, 452.5, 2166.5]
+  velocity_m_s: [11.93, -2.73, -80.41]
+  heading_deg: 129.3
+  pitch_deg: 3.7
+  roll_deg: 14.1
+  turning_deg_s: [4.3, -5.5, -1.9]
+flight:
+  period_us: 15625 # 64 a second
+  heading_deg: 135.6
+  free_fall_s: 0.96875
+  warm_up: {thrust_n: 670, duration_s: 0.21875}
+  turn_s: 1.078125
+  approach: {duration_s: 29.71875, height_m: 254.0, sink_m_s: 32.3}
+  deceleration_m_s2: 5.42
+  lowering_from_m: 22.4
+  lowering_sink_m_s: 0.75
+  settle_s: 2.53125
+  pay_out: {lowered_m: 7.172, duration_s: 6.2, gathering_s: 0.3, slowing_s: 0.5, legs_after_s: 1.5}
+  deploy_s: 8.96875
+  watch: {window_s: 1.5, mean_kg: 1300, spread_kg: 800}
+  fly_away: {stop_s: 0.59375, hover_s: 0.9375, lean_deg: 45, turn_s: 1.5, burn_s: 6.0, thrust_n: 1890, bearing_deg: 315.6}
+  alone: {attitude: 2.6, height: 2.5, steering: 0.42}
+  hanging: {attitude: 3.1, height: 1.3, steering: 0.19}
+  max_lean_deg: 45
+truth: {extra_thrust_n: 95}
+reference:
+  source: NAIF kernels m2020_edl_v01.bsp and .bc, and the EDL as-flown report; docs/perseverance.md
+  track_rms_m: 20
+  used_kg: 291.8
+  used_off: 0.05
+  sensed_s: 0.81
+  sensed_off_s: 0.3
+  flew_m: 668.9
+  flew_off: 0.1
+  track: # seconds from letting go of the backshell; east, north, up
+    - [0, -609.2, 452.5, 2166.5]
+    - [2, -585.6, 447.0, 1999.9]
+    - [4, -563.4, 442.2, 1834.6]
+    - [6, -537.8, 435.1, 1676.3]
+    - [8, -504.4, 419.9, 1525.2]
+    - [10, -461.3, 394.0, 1380.9]
+    - [12, -408.7, 356.9, 1243.6]
+    - [14, -348.7, 310.2, 1113.1]
+    - [16, -284.3, 256.9, 989.5]
+    - [18, -219.2, 200.8, 872.7]
+    - [20, -157.5, 146.0, 763.2]
+    - [22, -103.2, 96.5, 660.7]
+    - [24, -59.1, 55.8, 565.3]
+    - [26, -27.5, 26.2, 476.9]
+    - [28, -8.6, 8.3, 395.4]
+    - [30, -0.6, 0.9, 321.0]
+    - [32, 0.4, -0.1, 253.4]
+    - [34, 0.1, 0.1, 189.4]
+    - [36, -0.1, 0.2, 125.3]
+    - [38, -0.2, 0.3, 69.9]
+    - [40, -0.2, 0.2, 35.6]
+    - [42.17, -0.1, 0.1, 22.4]
+    - [44, -0.0, 0.0, 20.9]
+    - [48, 0.1, -0.0, 18.0]
+    - [52, 0.2, -0.1, 15.2]
+    - [56, 0.1, -0.1, 12.2]
+    - [60, 0.0, -0.0, 9.3]

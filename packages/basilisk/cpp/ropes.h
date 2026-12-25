@@ -17,9 +17,9 @@ struct Ropes : SysModel {
     struct Rope {
         std::string tendon;
         double stiffness, damping, paid;  // paid: how much was out when the latest paying out began
-        double by = 0;                    // how much more, at an even rate that slows evenly to nothing
+        double by = 0;                    // how much more: faster, then at an even rate, then slower to a stop
         uint64_t from = 0;
-        double over = 0, slowing = 0;     // seconds in all, and the last of them, in which it slows
+        double over = 0, gathering = 0, slowing = 0;  // seconds in all, and of them the first and the last
         bool cut = false;
         double length = 0, out = 0, pull = 0;  // as the scene last saw it
 
@@ -28,9 +28,11 @@ struct Ropes : SysModel {
             const double t = now > from ? static_cast<double>(now - from) * 1e-9 : 0;
             if (by == 0) return {paid, 0};
             if (t >= over) return {paid + by, 0};
-            const double rate = by / (over - slowing / 2), late = t - (over - slowing);
-            if (late <= 0) return {paid + rate * t, rate};
-            return {paid + rate * (t - late * late / (2 * slowing)), rate * (1 - late / slowing)};
+            const double rate = by / (over - (gathering + slowing) / 2), late = t - (over - slowing);
+            if (t < gathering) return {paid + rate * t * t / (2 * gathering), rate * t / gathering};
+            const double even = paid + rate * (t - gathering / 2);
+            if (late <= 0) return {even, rate};
+            return {even - rate * late * late / (2 * slowing), rate * (1 - late / slowing)};
         }
     };
     MJScene* scene = nullptr;

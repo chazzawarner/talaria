@@ -71,6 +71,7 @@ unsafe extern "C" {
         rope: usize,
         by: f64,
         over: f64,
+        gathering: f64,
         slowing: f64,
         now: u64,
     ) -> i32;
@@ -623,16 +624,21 @@ impl Scene {
         }
     }
 
-    /// Pays out `by_m` more from now, at an even rate that slows evenly to a stop over the last `slowing_ns`.
+    /// Pays out `by_m` more from now, over `over_ns`: gathering speed evenly over the first `gathering_ns`, then
+    /// at an even rate, and slowing evenly to a stop over the last `slowing_ns`.
     pub fn pay_out(
         &mut self,
         rope: usize,
         by_m: f64,
         over_ns: u64,
+        gathering_ns: u64,
         slowing_ns: u64,
     ) -> Result<(), Error> {
         self.is_rope(rope)?;
-        if !(by_m.is_finite() && by_m > 0.0) || over_ns == 0 || slowing_ns > over_ns {
+        if !(by_m.is_finite() && by_m > 0.0)
+            || over_ns == 0
+            || gathering_ns.saturating_add(slowing_ns) > over_ns
+        {
             return Err(Error::Invalid("a rope is paid out, over some time"));
         }
         let s = |ns: u64| ns as f64 * 1e-9;
@@ -643,6 +649,7 @@ impl Scene {
                 rope,
                 by_m,
                 s(over_ns),
+                s(gathering_ns),
                 s(slowing_ns),
                 self.time_ns,
             )
