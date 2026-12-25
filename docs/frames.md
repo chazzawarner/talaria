@@ -40,6 +40,10 @@ the Earth when level. Loads through the hooks are on Orion, about the port, alon
 centre of mass, with x out of the deck and y towards its first arm. PROBA-1's have x out of the end that is approached, along the box's edges. When they meet, the
 z axes agree and the x axes are opposed. The force on PROBA-1 is along its own axes.
 
+**Perseverance** lands in `mars_local_enu`, flat, with its origin where the rover is to touch the ground. The ground slopes through that point. Both
+craft's body axes have x ahead, y to the left and z up, and are parallel while the rover is latched to the stage. Positions of the stage are of its
+centre of mass; so are those of the rover. The axes do not turn with Mars: at the 85 m/s it starts with, that leaves out 0.012 m/s² at most.
+
 **`moon_site_enu`** is flat: far from the site its x runs above the curved ground. Velocities are those
 seen from the turning Moon. Its nearest registered frame is `SEZ_ROTATING`, with S = -y, E = x, Z = z. To
 reach `ICRF`, the run takes the Moon's pole as ICRF's Z axis, and the site's meridian as X when the run

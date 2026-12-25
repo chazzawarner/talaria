@@ -65,6 +65,7 @@ Each is checked against something we did not produce:
 | [Filling a Starship in orbit](docs/starship-refuelling.md) | No flight: none has done it yet. Conservation of mass and momentum, Euler's turbine equation, and settling times seen on Centaur, loosely |
 | [Orion docking with Starship](docs/artemis-iii.md) | No flight: planned for 2027. NASA's plan and studies, the docking standard's limits, and sums by hand |
 | [ClearSpace-1 catching PROBA-1](docs/clearspace-1.md) | No flight: planned for 2030. The 3°/s it is designed for, Euler's equations, and sums by hand |
+| [Landing Perseverance](docs/perseverance.md) | Mars 2020's reconstructed path, 8.5 m rms, partly by construction, and its propellant, to 3.6% |
 
 [Results](docs/test-results.md) has the numbers and their caveats. Some of the 2018 paper's inputs are not
 printed and had to be inferred, so part of that match is by construction.

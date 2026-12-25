@@ -487,6 +487,37 @@ behind it, the speed and the turning left between the two never read, and an ord
 **Earlier runs** of the station, Artemis III, refuelling and Blue Ghost give the telemetry of the app's stored records to the last bit. Starship's catch and
 `szmuk2018_out_of_plane` give that of the branch this one started from.
 
+## Landing Perseverance
+
+`perseverance`, Basilisk over MuJoCo. 24 of 24 checks pass. [Perseverance](perseverance.md) has the full comparison, other flights and what is by construction.
+
+| | Flown here | Real | Limit |
+|---|---|---|---|
+| Path, separation to touchdown | 8.5 m rms, 19 m at worst | NAIF's track | 20 m rms |
+| Propellant, powered approach to cut | 302.3 kg | 291.8 kg | 5% |
+| Sink, drift at touch | 0.750, 0.0005 m/s | 0.766, 0.038 m/s | 0.65 to 0.85, 0.3 m/s |
+| First contact to knowing it | 0.78 s | 0.81 s | 0.3 s apart |
+| Left in the bridles when cut | 0 N | | 50 N |
+| Box on the way down | 0.25 m | 0.30 m or less | 0.30 m |
+| How far the stage flew | 634 m | 669 m | 10% |
+| Greatest pull of a bridle | 6.1 kN | | |
+| Stage at first touch, at half the step | 0.3 mm | | 50 mm |
+
+**Meant to fail:** in `perseverance_let_go_too_soon` a quick watch takes the start of the lowering for a landing. The stage lets go with 4,400 N in the bridles and
+the rover falls 17 m. 16 of 20 checks pass.
+
+**Independent checks.** Momentum, spin and propellant are summed apart from the simulator. The pull of each bridle is worked out again from where the two craft are,
+and what the three gave the rover is compared with how it moved. A weight on a rope swings and bounces at the period worked out by hand. G-FOLD's plans for the same divert, both passed by
+`verification.py`, need 160 kg in the same time and 149 kg in their own, against 173: the flight does not beat the least.
+
+**Planted bugs caught:** 70, twelve of them in `cpp/ropes.h` and `scene.cpp`. Each recorded signal was set to zero in turn. Ten got past at first, and each now has a
+test. The last: with two ropes being paid out, cutting one set the other back to its length at time zero.
+
+**The everyday tests** take 53 s, against 57 s for the branch this one was merged with, on one Mac. The wall time varies by more than the new tests add; their
+processor time is 22 s more, spread over the cores (312 s against 290).
+
+**Earlier runs** of all 26 other scenarios give the same results and telemetry, to the last bit, as the branch this one was merged with.
+
 ## A thousand landings
 
 2026-12-24. `talaria campaign campaigns/mars_descent.yaml --runs 1000`: the nominal descent with noisy navigation, a new plan

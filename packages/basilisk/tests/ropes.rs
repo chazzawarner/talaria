@@ -167,3 +167,24 @@ fn what_cannot_be_is_refused() {
     s.advance(STEP).unwrap();
     assert!(s.rope("rope", 1.0e4, 0.0, 5.0).is_err());
 }
+
+#[test]
+fn cutting_one_rope_leaves_the_others_as_far_out_as_they_are() {
+    let tendon = |name| {
+        format!(
+            r#"<spatial name="{name}"><site site="hook"/><site site="eye"/></spatial></tendon>"#
+        )
+    };
+    let two = HOOK.replace("</tendon>", &tendon("other"));
+    let mut s = Scene::new(&two, [0.0, 0.0, -G], STEP, &["eye"]).unwrap();
+    for name in ["rope", "other"] {
+        let i = s.rope(name, 1.0e6, 5.0e4, 5.0).unwrap();
+        s.pay_out(i, 7.0, 6 * S, 2 * S / 5, S).unwrap();
+    }
+    s.advance(3 * S).unwrap();
+    let before = s.rope_state(0).unwrap();
+    s.cut(1).unwrap();
+    let after = s.rope_state(0).unwrap();
+    near(after.paid_m, 5.0 + 7.0 / 5.3 * 2.8, 1e-9);
+    near(after.pull_n, before.pull_n, 1e-6);
+}
