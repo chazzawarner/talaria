@@ -59,6 +59,23 @@ unsafe extern "C" {
         count: usize,
     ) -> i32;
     fn scene_pump(this: *mut c_void, pipe: usize, flow: f64, now: u64, until: u64) -> i32;
+    fn scene_rope(
+        this: *mut c_void,
+        tendon: *const c_char,
+        stiffness: f64,
+        damping: f64,
+        paid: f64,
+    ) -> i32;
+    fn scene_pay_out(
+        this: *mut c_void,
+        rope: usize,
+        by: f64,
+        over: f64,
+        slowing: f64,
+        now: u64,
+    ) -> i32;
+    fn scene_cut(this: *mut c_void, rope: usize) -> i32;
+    fn scene_rope_state(this: *mut c_void, rope: usize, out: *mut f64) -> i32;
     fn scene_mass(this: *mut c_void, name: *const c_char, out: *mut f64) -> i32;
     fn scene_planet(this: *mut c_void, r: *const f64, v: *const f64, now: u64) -> i32;
     fn scene_latch(this: *mut c_void, name: *const c_char, closed: i32) -> i32;
@@ -148,6 +165,17 @@ pub struct Orbit {
     pub velocity_m_s: [f64; 3],
 }
 
+/// A rope between two bodies, as things stand.
+#[cfg_attr(feature = "python", pyo3::pyclass(frozen, get_all))]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Rope {
+    /// Between its ends, along its way.
+    pub length_m: f64,
+    /// How much of it is out. When this is more than the length, it hangs slack.
+    pub paid_m: f64,
+    pub pull_n: f64,
+}
+
 pub struct Scene {
     raw: NonNull<c_void>,
     /// The scene's origin, where that falls round a planet. Basilisk flies it as a craft of its own.
@@ -159,6 +187,7 @@ pub struct Scene {
     /// Bodies that are liquid in a tank.
     tanks: Vec<String>,
     pipes: usize,
+    ropes: usize,
     step_ns: u64,
     time_ns: u64,
 }
@@ -262,6 +291,7 @@ impl Scene {
             plates: None,
             tanks: Vec::new(),
             pipes: 0,
+            ropes: 0,
             step_ns,
             time_ns: 0,
         })
@@ -550,6 +580,97 @@ impl Scene {
         // SAFETY: `raw` is live until drop, and the pipe exists.
         let status = unsafe { scene_pump(self.raw.as_ptr(), pipe, flow_kg_s, now, until) };
         Self::check(status, "")
+    }
+
+    /// Makes one of the model's tendons a rope of which `paid_m` is out, and gives its number. It pulls and
+    /// never pushes. `stiffness_n` and `damping_n_s` are those of a metre of it. Before the first step.
+    /// `potential_j` does not know of its stretch.
+    pub fn rope(
+        &mut self,
+        tendon: &str,
+        stiffness_n: f64,
+        damping_n_s: f64,
+        paid_m: f64,
+    ) -> Result<usize, Error> {
+        if self.time_ns != 0 {
+            return Err(Error::Invalid("ropes are tied before the first step"));
+        }
+        finite(&[stiffness_n, damping_n_s, paid_m])?;
+        if stiffness_n <= 0.0 || damping_n_s < 0.0 || paid_m <= 0.0 {
+            return Err(Error::Invalid("the rope is not physical"));
+        }
+        let name = c(tendon)?;
+        // SAFETY: `raw` is live until drop; the name outlives the call.
+        let status = unsafe {
+            scene_rope(
+                self.raw.as_ptr(),
+                name.as_ptr(),
+                stiffness_n,
+                damping_n_s,
+                paid_m,
+            )
+        };
+        Self::check(status, tendon)?;
+        self.ropes += 1;
+        Ok(self.ropes - 1)
+    }
+
+    fn is_rope(&self, rope: usize) -> Result<(), Error> {
+        if rope < self.ropes {
+            Ok(())
+        } else {
+            Err(Error::Invalid("no such rope"))
+        }
+    }
+
+    /// Pays out `by_m` more from now, at an even rate that slows evenly to a stop over the last `slowing_ns`.
+    pub fn pay_out(
+        &mut self,
+        rope: usize,
+        by_m: f64,
+        over_ns: u64,
+        slowing_ns: u64,
+    ) -> Result<(), Error> {
+        self.is_rope(rope)?;
+        if !(by_m.is_finite() && by_m > 0.0) || over_ns == 0 || slowing_ns > over_ns {
+            return Err(Error::Invalid("a rope is paid out, over some time"));
+        }
+        let s = |ns: u64| ns as f64 * 1e-9;
+        // SAFETY: `raw` is live until drop, and the rope exists.
+        let status = unsafe {
+            scene_pay_out(
+                self.raw.as_ptr(),
+                rope,
+                by_m,
+                s(over_ns),
+                s(slowing_ns),
+                self.time_ns,
+            )
+        };
+        Self::check(status, "")
+    }
+
+    /// From here on the rope is not there.
+    pub fn cut(&mut self, rope: usize) -> Result<(), Error> {
+        self.is_rope(rope)?;
+        // SAFETY: as above.
+        Self::check(unsafe { scene_cut(self.raw.as_ptr(), rope) }, "")
+    }
+
+    pub fn rope_state(&self, rope: usize) -> Result<Rope, Error> {
+        self.is_rope(rope)?;
+        let mut o = [0.0; 3];
+        // SAFETY: as above, and `o` holds the 3 doubles written.
+        Self::check(
+            unsafe { scene_rope_state(self.raw.as_ptr(), rope, o.as_mut_ptr()) },
+            "",
+        )?;
+        finite(&o).map_err(|_| Error::Basilisk)?;
+        Ok(Rope {
+            length_m: o[0],
+            paid_m: o[1],
+            pull_n: o[2],
+        })
     }
 
     /// A body's own mass now, without those of the bodies it carries.

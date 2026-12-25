@@ -2,6 +2,7 @@
 // No exception crosses it. The caller must not overlap creating and freeing (see craft.cpp).
 #include "air.h"
 #include "plumbing.h"
+#include "ropes.h"
 #include "simulation/mujocoDynamics/NBodyGravity/NBodyGravity.h"
 #include "simulation/mujocoDynamics/_GeneralModuleFiles/MJScene.h"
 #include "simulation/dynamics/_GeneralModuleFiles/gravityEffector.h"
@@ -56,10 +57,12 @@ struct Scene {
     std::map<std::string, Message<SCMassPropsMsgPayload>> flows;
     Tanks tanks;
     Pipes pipes;
+    Ropes ropes;
     Grips grips;
     std::unique_ptr<MJScene> basilisk;
     double gravity[3];
     bool stale = true;  // MuJoCo's data does not match Basilisk's states yet
+    uint64_t now = 0;
 
     mjModel* model() { return basilisk->getMujocoModel(); }
     mjData* data() { return basilisk->getMujocoData(); }
@@ -68,7 +71,9 @@ struct Scene {
     void refresh() {
         if (!stale) return;
         restoreGravity();
-        basilisk->equationsOfMotion(0, 0);
+        // Ropes are paid out by the clock. Scenes without them are read as if at time zero, as they always were:
+        // in orbit that takes the planet from where it was long ago, which moves loads by under 1 part in 10,000.
+        basilisk->equationsOfMotion(ropes.scene ? static_cast<double>(now) * 1e-9 : 0, 0);
         stale = false;
     }
 };
@@ -293,6 +298,56 @@ int scene_pump(void* self, size_t pipe, double flow, uint64_t now, uint64_t unti
     });
 }
 
+// Makes one of the model's tendons a rope, of which `paid` metres are out. See ropes.h. Its number is how many
+// there were before it.
+int scene_rope(void* self, const char* tendon, double stiffness, double damping, double paid) {
+    return guarded(self, "rope", [&](Scene& s) {
+        if (mj_name2id(s.model(), mjOBJ_TENDON, tendon) < 0) return 2;
+        if (!s.ropes.scene) {
+            s.ropes.ModelTag = "ropes";
+            s.ropes.scene = s.basilisk.get();
+            s.basilisk->AddModelToDynamicsTask(&s.ropes);
+        }
+        s.ropes.ropes.push_back({tendon, stiffness, damping, paid});
+        s.stale = true;
+        return 0;
+    });
+}
+
+// Pays out `by` more over so many seconds, slowing to a stop in the last `slowing` of them.
+int scene_pay_out(void* self, size_t rope, double by, double over, double slowing, uint64_t now) {
+    return guarded(self, "pay out", [&](Scene& s) {
+        auto& r = s.ropes.ropes.at(rope);
+        r.paid = r.at(now).first;
+        r.by = by;
+        r.from = now;
+        r.over = over;
+        r.slowing = slowing;
+        s.stale = true;
+        return 0;
+    });
+}
+
+int scene_cut(void* self, size_t rope) {
+    return guarded(self, "cut", [&](Scene& s) {
+        s.ropes.ropes.at(rope).cut = true;
+        s.stale = true;
+        return 0;
+    });
+}
+
+// The distance between a rope's ends, how much of it is out, and how hard it pulls.
+int scene_rope_state(void* self, size_t rope, double out[3]) {
+    return guarded(self, "rope state", [&](Scene& s) {
+        s.refresh();
+        const auto& r = s.ropes.ropes.at(rope);
+        out[0] = r.length;
+        out[1] = r.out;
+        out[2] = r.pull;
+        return 0;
+    });
+}
+
 int scene_mass(void* self, const char* name, double* out) {
     return guarded(self, "mass", [&](Scene& s) {
         const int id = mj_name2id(s.model(), mjOBJ_BODY, name);
@@ -368,6 +423,7 @@ int scene_step(void* self, uint64_t now_ns, uint64_t until_ns) {
         s.pipes.begin(now_ns);
         s.basilisk->UpdateState(until_ns);
         s.pipes.end(until_ns);
+        s.now = until_ns;
         s.stale = false;
         return 0;
     });
