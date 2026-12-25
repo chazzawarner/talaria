@@ -338,8 +338,7 @@ class Computer:
             over = np.array([math.sin(b), math.cos(b), 0.0])
             to_q = self._facing(math.sin(lean) * over + math.cos(lean) * UP)
             self._turn = Turn(t, c.fly_away.turn_s, nav.quaternion, to_q)
-        if phase != HOVER:  # which goes on with the leg of the phase before
-            self._from = t
+        self._from = t  # hovering goes on with the leg of the stop, which stands still
 
     def _along_leg(self, t: float) -> Point:
         s, leg = t - self._from, self._leg

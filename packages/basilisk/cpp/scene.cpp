@@ -71,9 +71,8 @@ struct Scene {
     void refresh() {
         if (!stale) return;
         restoreGravity();
-        // Ropes are paid out by the clock. Scenes without them are read as if at time zero, as they always were:
-        // in orbit that takes the planet from where it was long ago, which moves loads by under 1 part in 10,000.
-        basilisk->equationsOfMotion(ropes.scene ? static_cast<double>(now) * 1e-9 : 0, 0);
+        // At the present time: ropes are paid out by the clock, and in orbit the planet has moved on.
+        basilisk->equationsOfMotion(static_cast<double>(now) * 1e-9, 0);
         stale = false;
     }
 };

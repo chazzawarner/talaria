@@ -188,7 +188,7 @@ class Reference(_Model):
     # Seconds, then east, north and up of the stage's centre of mass.
     track: tuple[tuple[NonNegative, Finite, Finite, Finite], ...] = Field(min_length=3)
     track_rms_m: Positive  # the most this flight may differ
-    used_kg: Positive  # propellant, from the first engine lit to the bridles cut
+    used_kg: Positive  # propellant, from the start to the bridles cut
     used_off: Positive  # share of it
     sensed_s: Positive  # from the first wheel down to the ground being noticed
     sensed_off_s: Positive
@@ -905,7 +905,7 @@ def execute(s: Scenario) -> Record:
             Check("half step: first touch comes sooner or later", late, HALF_STEP_TIME_TOL_S, "s"),
         ]  # fmt: skip
         if s.reference is not None:
-            _against_the_real_one(record, s.reference, left(NAMES[1]) - left(HOVER), sensed, flew)
+            _against_the_real_one(record, s.reference, left(NAMES[0]) - left(HOVER), sensed, flew)
     if run.outcome != "flown_away":
         return record
     if not down:

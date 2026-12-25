@@ -494,7 +494,7 @@ behind it, the speed and the turning left between the two never read, and an ord
 | | Flown here | Real | Limit |
 |---|---|---|---|
 | Path, separation to touchdown | 8.5 m rms, 19 m at worst | NAIF's track | 20 m rms |
-| Propellant, powered approach to cut | 302.3 kg | 291.8 kg | 5% |
+| Propellant, separation to cut | 302.3 kg | 291.8 kg | 5% |
 | Sink, drift at touch | 0.750, 0.0005 m/s | 0.766, 0.038 m/s | 0.65 to 0.85, 0.3 m/s |
 | First contact to knowing it | 0.78 s | 0.81 s | 0.3 s apart |
 | Left in the bridles when cut | 0 N | | 50 N |
@@ -516,7 +516,15 @@ test. The last: with two ropes being paid out, cutting one set the other back to
 **The everyday tests** take 53 s, against 57 s for the branch this one was merged with, on one Mac. The wall time varies by more than the new tests add; their
 processor time is 22 s more, spread over the cores (312 s against 290).
 
-**Earlier runs** of all 26 other scenarios give the same results and telemetry, to the last bit, as the branch this one was merged with.
+**Reviewed.** 38 more bugs were planted and each signal zeroed again. Eight got past: a phase that ends a period late, friction not read, legs not down at the touch,
+half-step timing, where propellant is counted from, the rover's speed at rest, and two of the books never seen to fail. Each has a test now. One bug changed nothing,
+because the line it removed did nothing.
+
+**A latch in orbit** is now read with the planet where it is. Two craft held 40 m apart for half an hour pull with what the tide and their turning give by hand, to 0.1%.
+Before, that reading was 5 to 34% low. The eight orbit scenarios keep their outcomes and paths. The largest change is in the locks of the unsettled refuelling, 7,016 N
+at most and not 6,993, against 20,000 allowed.
+
+**Earlier runs** of the other 18 scenarios give the same results and telemetry, to the last bit, as the branch this one was merged with.
 
 ## A thousand landings
 

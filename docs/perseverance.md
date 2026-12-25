@@ -22,7 +22,7 @@ In `scenarios/perseverance_let_go_too_soon.yaml` the watch for the ground starts
 |---|---|---|---|
 | Path from separation to touchdown | NAIF | 8.5 m off rms, 19 m at worst | Partly: it starts at the real state, and ends each phase at the real height and speed. The way between is ours |
 | Lean at its greatest | 38.9° | 37.8° | No |
-| Propellant, powered approach to cut | 291.8 kg | 302.3 kg, 3.6% more | No |
+| Propellant, separation to cut | 291.8 kg | 302.3 kg, 3.6% more | No |
 | – powered approach | 167.5 kg | 173.3 kg | No |
 | – constant velocity | 13.4 kg | 14.5 kg | No |
 | – constant deceleration | 45.6 kg | 47.2 kg | No |
@@ -37,7 +37,7 @@ In `scenarios/perseverance_let_go_too_soon.yaml` the watch for the ground starts
 | – the same, in NASA's simulation after landing | 641 m | 634 m | Partly, as above |
 | Rover at rest | leans 1.2° | 1.2° | Yes: the slope is taken from it |
 
-"Propellant" is from the start of the powered approach until the bridles are cut.
+"Propellant" is from letting go of the parachute until the bridles are cut. Lighting the engines and turning are in the total and not in the rows below it.
 
 **What cannot be compared.** The load in the bridles, the rover's swing, each engine's thrust and the wheels' motion were measured or
 estimated, but we found no record open to all. The height of the first contact is 0.15 to 0.2 m lower in the record than here. That is within what the record itself can say.

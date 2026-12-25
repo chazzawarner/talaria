@@ -239,6 +239,18 @@ def test_the_watch_starts_when_it_is_told_to():
         assert len(computer._seen) == 1
 
 
+def test_a_phase_ends_at_the_period_nearest_its_time():
+    period = FLIGHT.period_us / 1e6
+    for periods, ends in ((10.4, 10), (10.6, 11)):
+        flight = FLIGHT.model_copy(update={"free_fall_s": periods * period})
+        computer = cf.Computer(flight, known())
+        k = 0
+        while computer.phase == cf.FREE_FALL:
+            computer._advance(k * period, seen(k * period))
+            k += 1
+        assert k - 1 == ends
+
+
 def in_phase(name, nav, **changes):
     """A computer that has just entered this phase, seeing this."""
     computer = cf.Computer(FLIGHT, known(**changes))
@@ -570,6 +582,9 @@ def test_how_it_touches_is_read_from_the_rover_just_before():
     told = dict(time_s=12.5, sink_m_s=0.7, drift_m_s=0.5, tilt_deg=5, stage_height_m=8)
     assert run.touch == pytest.approx(told)
     assert run.legs_at_touch
+    run.legs_down[2] = False
+    sc._Landing._touched(run, stage, rover, 12.5)
+    assert not run.legs_at_touch
 
 
 def test_the_box_is_as_wide_as_the_stage_strays_each_way_while_it_slows_and_lowers():
@@ -608,12 +623,34 @@ def test_a_rover_on_too_steep_a_slope_does_not_stand():
     assert record.outcome in ("tipped_over", "not_at_rest") and not record.passed
 
 
+def test_a_rover_slides_where_the_slope_is_steeper_than_friction_holds():
+    record = solve(case(ground={"slope_deg": 20, "friction": 0.3}, gates={"box_m": 1.0}))
+    assert record.outcome == "not_at_rest"
+    for name in ("rover: moved after", "rover: speed at rest"):
+        assert not check(record, name).passed
+    end = record.telemetry["rover_velocity_m_s"][-1]
+    assert check(record, "rover: speed at rest").value == pytest.approx(math.hypot(*end))
+
+
 def test_a_stage_without_propellant_does_not_fly_on():
     record = solve(case(stage={"propellant_kg": 20.0}))
     assert record.outcome == "out_of_propellant" and not record.passed
 
 
 SHORT = {"give_up_s": 13.0}  # until the rover hangs
+
+
+def test_the_books_notice_a_rover_or_a_stage_that_moves_as_nothing_moved_it(monkeypatch):
+    """Gravity is a part in a thousand more in the scene than in the sums."""
+    true = Scene
+
+    def heavier(*args, gravity_m_s2, **more):
+        return true(*args, gravity_m_s2=tuple(1.001 * g for g in gravity_m_s2), **more)
+
+    monkeypatch.setattr(sc, "Scene", heavier)
+    record = solve(case())
+    for name in ("bridles: pull against how", "books: speed of the stage alone"):
+        assert not check(record, name).passed
 
 
 @pytest.mark.parametrize(
@@ -661,6 +698,8 @@ def test_the_half_step_flight_is_another_flight(landed):
     assert other.touch is not None and other.time_s < run.time_s
     moved = np.linalg.norm(other.stage_at_touch_m - run.stage_at_touch_m)
     assert 0 < moved == pytest.approx(landed.results["half_step_moves_m"])
+    late = abs(other.touch["time_s"] - run.touch["time_s"])
+    assert 0 < late == pytest.approx(check(landed, "half step: first touch").value)
 
 
 # Against the real one
@@ -697,6 +736,14 @@ def test_each_comparison_with_the_real_flight_can_fail(landed, wrong, fails):
     bad = [c.name for c in record.checks if not c.passed]
     assert len(record.checks) == 4
     assert bad == [] if fails is None else len(bad) == 1 and bad[0].startswith(fails)
+
+
+def test_the_propellant_compared_is_all_that_was_used_until_the_bridles_were_cut():
+    real = REAL | {"track": [[0, 0, 0, 0], [1, 0, 0, 0], [2, 0, 0, 0]]}
+    record = solve(case(reference=real))
+    log = {k: np.array(v) for k, v in record.telemetry.items()}
+    left = np.interp(record.results["cut_s"], log["time_s"], log["mass_kg"])
+    assert record.results["powered_used_kg"] == pytest.approx(log["mass_kg"][0] - left)
 
 
 @pytest.mark.parametrize(
