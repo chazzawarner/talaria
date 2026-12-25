@@ -85,6 +85,9 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
+/// Below this the square of a force loses digits, so it is scaled up first.
+const TINY_N: f64 = 1e-100;
+
 fn norm(v: [f64; 3]) -> f64 {
     v.iter().map(|x| x * x).sum::<f64>().sqrt()
 }
@@ -174,20 +177,27 @@ impl PointMass {
         if until_ns <= self.state.time_ns {
             return Err(Error::NotInFuture);
         }
-        let asked = norm(force_n);
-        if !asked.is_finite() {
+        if !norm(force_n).is_finite() {
             return Err(Error::Invalid("the force is not finite"));
         }
+        let largest = force_n.iter().fold(0.0_f64, |a, x| a.max(x.abs()));
+        let unit = if largest > 0.0 && largest < TINY_N {
+            largest
+        } else {
+            1.0
+        };
+        let magnitude = norm(force_n.map(|x| x / unit));
+        let asked = magnitude * unit;
         let v = self.vehicle;
         let propellant = self.state.mass_kg - v.dry_mass_kg;
-        let running = asked > 0.0 && propellant > 0.0;
+        let running = largest > 0.0 && propellant > 0.0;
         let thrust = if running {
             asked.clamp(v.min_thrust_n, v.max_thrust_n)
         } else {
             0.0
         };
         let force = if running {
-            force_n.map(|x| x / asked * thrust * v.thrust_scale)
+            force_n.map(|x| x / unit / magnitude * thrust * v.thrust_scale)
         } else {
             [0.0; 3]
         };

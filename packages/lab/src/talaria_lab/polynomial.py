@@ -10,6 +10,7 @@ import time
 
 import numpy as np
 from talaria_contracts import (
+    NS_PER_S,
     FlatGravityPointMass,
     GuidanceSolution,
     GuidanceStatus,
@@ -22,8 +23,28 @@ from .verification import violations
 
 
 class PolynomialGuidance:
-    def __init__(self, intervals: int = 100):
-        self.intervals = intervals
+    def __init__(
+        self,
+        intervals: int = 100,
+        replan_every_s: float | None = None,
+        replan_min_to_go_s: float = 1.0,
+    ):
+        """With `replan_every_s` it plans again in flight, once each plan is that old."""
+        if replan_every_s is not None and replan_every_s <= 0 or replan_min_to_go_s <= 0:
+            raise ValueError("replan_every_s and replan_min_to_go_s must be positive")
+        self.intervals, self.replan_every_s = intervals, replan_every_s
+        self.replan_min_to_go_s = replan_min_to_go_s
+
+    def update(self, problem: PoweredDescentProblem, plan: Trajectory) -> GuidanceSolution | None:
+        """A plan from where the craft is now. It takes microseconds, so it can start at once."""
+        age_ns = problem.initial.time_ns - plan.epoch_ns
+        if (
+            self.replan_every_s is None
+            or age_ns < round(self.replan_every_s * NS_PER_S)
+            or problem.final_time_s < self.replan_min_to_go_s
+        ):
+            return None
+        return self.solve(problem)
 
     def solve(self, problem: PoweredDescentProblem) -> GuidanceSolution:
         if not isinstance(problem.prediction, FlatGravityPointMass):

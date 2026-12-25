@@ -11,7 +11,7 @@ vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { AUTO, speedFor } = await import('./store')
 
 const raw = (f: string) => JSON.parse(readFileSync(`tests/fixtures/${f}.json`, 'utf8'))
-const FILES = { docked: 'docking-9b561ac2', fast: 'docking_too_fast-ffbf7b6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743' }
+const FILES = { docked: 'docking-ed9f59ff', fast: 'docking_too_fast-b72adb6f', landed: 'mars_touchdown-f50eb276', tipped: 'mars_touchdown_tips_over-61dee245', attitude: 'szmuk2018_out_of_plane-ba701c5e', orbit: 'carter1991_case3-0c2a5aa0', moon: 'blue_ghost_m1-448c0743' }
 const open = (f: keyof typeof FILES) => { const d = raw(FILES[f]); const r = parseRecord(JSON.stringify(d)); return { d, r, scene: sceneOf(r)!, by: (key: string) => signals(r).find((s) => s.key === key)! } }
 const world = (f: keyof typeof FILES, craft: number, k: number, body: [number, number, number]) => { const c = open(f).scene.craft[craft]!; return new Vector3(...body).applyQuaternion(c.turn(k)).add(new Vector3(...c.path[k]!)) }
 
@@ -187,4 +187,19 @@ describe('landing on the Moon', () => {
     expect(speedFor(undefined, { ...r, time }, 1)).toBe(AUTO)
     expect(speedFor(undefined, { ...r, time: time.slice(0, 2400) }, 1)).toBe(10)
   })
+})
+
+it('a plan changed in flight is drawn from where it began, and the row says which is flown', () => {
+  const r = parseRecord(readFileSync('tests/fixtures/mars_descent_replanned-polynomial-dedec991.json', 'utf8'))
+  const { plans, plan, craft } = sceneOf(r)!
+  expect(plan).toEqual([])
+  expect(plans!.paths).toHaveLength(11)
+  const [first, last] = [plans!.at(0), plans!.at(r.time.length - 1)]
+  expect([first, last]).toEqual([0, 10])
+  // Each begins on the path flown, and the first did not know where that would be.
+  const off = (p: number[], q: number[]) => Math.hypot(...p.map((v, i) => v - q[i]!))
+  const far = (p: number[]) => Math.min(...craft[0]!.path.map((q) => off(p, q)))
+  for (const path of plans!.paths) { expect(far(path[0]!)).toBeLessThan(25); expect(off(path.at(-1)!, [0, 0, 0])).toBeLessThan(0.01) }
+  const [k, t] = [Math.round(r.time.length * 0.7), r.time[Math.round(r.time.length * 0.7)]!]
+  expect(off(craft[0]!.path[k]!, plans!.paths[0]![Math.round((t / 42.5) * 100)]!)).toBeGreaterThan(15)
 })

@@ -1,0 +1,12 @@
+schema: talaria.vehicle/1
+id: small_lander
+fidelity: point_mass
+dry_mass_kg: 400
+initial_propellant_kg: 200
+engine:
+  type: ideal_thrust_vector
+  min_thrust_n: 500
+  max_thrust_n: 6000
+  isp_s: 290
+visual: {body_radius_m: 0.9, body_height_m: 1.2}
+sources: {dry_mass_kg: chosen, initial_propellant_kg: chosen, engine: chosen, visual: chosen}

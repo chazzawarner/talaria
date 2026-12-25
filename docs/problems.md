@@ -24,7 +24,8 @@ tests the design on something that is not a landing.
 For every problem: `run`, `replay` and `export` work, bugs planted in it are caught, and landing's
 records do not change.
 
-1. **Landing:** met; see [results](test-results.md). Replanning, noise and dispersions still to add.
+1. **Landing:** met; see [results](test-results.md). Replanning, noise and
+   dispersions too; see [a thousand landings](test-results.md#a-thousand-landings).
 2. **Touchdown:** resting force equals weight within 0.1%; no energy gained in contact; results stable
    when the time step is halved; tips over on the right side of the static limit.
    **Met**; see [results](test-results.md#touchdown).

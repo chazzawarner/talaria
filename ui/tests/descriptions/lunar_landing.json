@@ -1,0 +1,404 @@
+{
+ "schema": "talaria.description/2",
+ "problem": "lunar_landing",
+ "name": "blue_ghost_m1",
+ "description": "Firefly's Blue Ghost Mission 1 lands in Mare Crisium, 2 March 2025: from 20 km up at 1.7 km/s to the spot where it still stands. docs/blue-ghost.md says what is measured, inferred and chosen.",
+ "goal": "Take a lander from orbital speed to standing on the Moon, as Blue Ghost did on 2 March 2025: brake, pitch over, move away from hazards, and set down on legs that crush.",
+ "equations": [
+  {
+   "role": "minimise",
+   "name": "Effort and time, each phase",
+   "latex": "\\int_0^{t_{go}} \\left(\\Gamma + \\tfrac{1}{2}\\lVert a - g \\rVert^2\\right) dt",
+   "uses": []
+  },
+  {
+   "role": "over",
+   "name": "Acceleration",
+   "latex": "a(t), \\quad t_{go}",
+   "uses": []
+  },
+  {
+   "role": "dynamics",
+   "name": "Motion",
+   "latex": "\\ddot r = -\\frac{\\mu\\, r}{\\lVert r \\rVert^3} + \\frac{T}{m}",
+   "uses": [
+    "\\mu"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Each leg",
+   "latex": "F = F_{\\text{crush}}, \\quad \\dot s \\ge 0",
+   "uses": [
+    "F_{\\text{crush}}"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Each pulse",
+   "latex": "a = \\frac{6\\,(r_f - r)}{t_{go}^2} - \\frac{4v + 2v_f}{t_{go}}",
+   "uses": []
+  },
+  {
+   "role": "limits",
+   "name": "Main engine",
+   "latex": "T \\in \\{0,\\, T_{\\text{main}}\\}",
+   "uses": [
+    "T_{\\text{main}}"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Each thruster",
+   "latex": "T_i \\in \\{0,\\, T_{\\text{small}}\\}",
+   "uses": [
+    "T_{\\text{small}}"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Turn rate",
+   "latex": "\\lVert \\omega \\rVert \\le \\omega_{\\text{max}}",
+   "uses": [
+    "\\omega_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Leg stroke",
+   "latex": "0 \\le s \\le s_{\\text{max}}",
+   "uses": [
+    "s_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Distance",
+   "latex": "R\\,\\varphi(0) = d_0",
+   "uses": [
+    "R",
+    "d_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Height",
+   "latex": "h(0) = h_0",
+   "uses": [
+    "h_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Speed",
+   "latex": "\\lVert v(0) \\rVert = v_0",
+   "uses": [
+    "v_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Mass",
+   "latex": "m(0) = m_0",
+   "uses": [
+    "m_0"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Sink rate",
+   "latex": "-v_z \\le w_{\\text{max}}",
+   "uses": [
+    "w_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Drift",
+   "latex": "\\lVert v_{xy} \\rVert \\le u_{\\text{max}}",
+   "uses": [
+    "u_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Miss",
+   "latex": "\\lVert r - r_f \\rVert \\le r_{\\text{max}}",
+   "uses": [
+    "r_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Tilt at rest",
+   "latex": "\\alpha_{\\text{rest}} \\le \\alpha_{\\text{max}}",
+   "uses": [
+    "\\alpha_{\\text{max}}"
+   ]
+  }
+ ],
+ "symbols": [
+  {
+   "latex": "d_0",
+   "meaning": "Starting distance, over the ground",
+   "path": "scenario.initial.downrange_m",
+   "value": 505000.0,
+   "source": null
+  },
+  {
+   "latex": "h_0",
+   "meaning": "Starting height",
+   "path": "scenario.initial.altitude_m",
+   "value": 20000.0,
+   "source": "published: Firefly"
+  },
+  {
+   "latex": "v_0",
+   "meaning": "Starting speed",
+   "path": "scenario.initial.speed_m_s",
+   "value": 1695.0,
+   "source": "published: Firefly"
+  },
+  {
+   "latex": "m_0",
+   "meaning": "Starting mass",
+   "path": "scenario.initial.mass_kg",
+   "value": 1060.0,
+   "source": "chosen"
+  },
+  {
+   "latex": "\\mu",
+   "meaning": "The Moon's pull",
+   "path": "scenario.place.mu_m3_s2",
+   "value": 4902800100000.0,
+   "source": null
+  },
+  {
+   "latex": "R",
+   "meaning": "The Moon's radius there",
+   "path": "scenario.place.radius_m",
+   "value": 1733750.1,
+   "source": "measured: from orbiter heights"
+  },
+  {
+   "latex": "T_{\\text{main}}",
+   "meaning": "Main engine",
+   "path": "scenario.lander.main.thrust_n",
+   "value": 1100.0,
+   "source": "published: Firefly"
+  },
+  {
+   "latex": "T_{\\text{small}}",
+   "meaning": "Each thruster",
+   "path": "scenario.lander.rcs.thrust_n",
+   "value": 200.0,
+   "source": "published: Firefly"
+  },
+  {
+   "latex": "\\omega_{\\text{max}}",
+   "meaning": "Fastest turn",
+   "path": "scenario.flight.max_turn_rate_deg_s",
+   "value": 6.0,
+   "source": null
+  },
+  {
+   "latex": "F_{\\text{crush}}",
+   "meaning": "Crush force",
+   "path": "scenario.lander.legs.crush_force_n",
+   "value": 1500.0,
+   "source": "chosen"
+  },
+  {
+   "latex": "s_{\\text{max}}",
+   "meaning": "Leg travel",
+   "path": "scenario.lander.legs.travel_m",
+   "value": 0.11,
+   "source": "measured: what shows between pad and strut"
+  },
+  {
+   "latex": "w_{\\text{max}}",
+   "meaning": "Most sink rate",
+   "path": "scenario.gates.sink_rate_m_s",
+   "value": 1.5,
+   "source": null
+  },
+  {
+   "latex": "u_{\\text{max}}",
+   "meaning": "Most drift",
+   "path": "scenario.gates.drift_m_s",
+   "value": 0.3,
+   "source": null
+  },
+  {
+   "latex": "r_{\\text{max}}",
+   "meaning": "Most miss",
+   "path": "scenario.gates.miss_m",
+   "value": 3.0,
+   "source": null
+  },
+  {
+   "latex": "\\alpha_{\\text{max}}",
+   "meaning": "Most tilt at rest",
+   "path": "scenario.gates.rest_tilt_deg",
+   "value": 6.0,
+   "source": null
+  }
+ ],
+ "evidence": [
+  "The real lander's altimeter over its last 49 m, from NASA's cameras",
+  "Firefly's published times and heights"
+ ],
+ "craft": [
+  {
+   "name": "lander",
+   "values": [
+    {
+     "path": "scenario.lander.dry_mass_kg",
+     "value": 469.0,
+     "source": "published: Firefly"
+    },
+    {
+     "path": "scenario.lander.inertia_kg_m2",
+     "value": [
+      330.0,
+      330.0,
+      380.0
+     ],
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.lander.centre_of_mass_height_m",
+     "value": 0.95,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.lander.main.thrust_n",
+     "value": 1100.0,
+     "source": "published: Firefly"
+    },
+    {
+     "path": "scenario.lander.main.isp_s",
+     "value": 318.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.lander.rcs.thrust_n",
+     "value": 200.0,
+     "source": "published: Firefly"
+    },
+    {
+     "path": "scenario.lander.rcs.isp_s",
+     "value": 295.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.lander.rcs.positions_m",
+     "value": [
+      [
+       1.176,
+       -0.113
+      ],
+      [
+       1.176,
+       0.113
+      ],
+      [
+       0.113,
+       1.176
+      ],
+      [
+       -0.113,
+       1.176
+      ],
+      [
+       -1.176,
+       0.113
+      ],
+      [
+       -1.176,
+       -0.113
+      ],
+      [
+       -0.113,
+       -1.176
+      ],
+      [
+       0.113,
+       -1.176
+      ]
+     ],
+     "source": "measured: scaled from Firefly's drawings"
+    },
+    {
+     "path": "scenario.lander.rcs.window_ms",
+     "value": 250,
+     "source": "published: pulses at 4 Hz, as filmed"
+    },
+    {
+     "path": "scenario.lander.rcs.tick_ms",
+     "value": 10,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.yaw_torque_n_m",
+     "value": 15.0,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.legs.pad_offset_m",
+     "value": 1.165,
+     "source": "measured: scaled from Firefly's drawings"
+    },
+    {
+     "path": "scenario.lander.legs.joint_height_m",
+     "value": 0.06,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.legs.pad_radius_m",
+     "value": 0.2475,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.legs.strut_top_m",
+     "value": [
+      0.6,
+      1.75
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.lander.legs.crush_force_n",
+     "value": 1500.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.lander.legs.travel_m",
+     "value": 0.11,
+     "source": "measured: what shows between pad and strut"
+    },
+    {
+     "path": "scenario.lander.legs.piston_mass_kg",
+     "value": 1.5,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.legs.pad_mass_kg",
+     "value": 2.0,
+     "source": null
+    },
+    {
+     "path": "scenario.lander.visual",
+     "value": "blue_ghost",
+     "source": null
+    }
+   ]
+  }
+ ],
+ "calculated": {
+  "surface_gravity_m_s2": 1.6310646974944039,
+  "starting_propellant_kg": 591.0,
+  "main_thrust_over_starting_weight": 0.6362321805203341,
+  "thrusters_over_dry_weight": 2.0915870869596564
+ }
+}

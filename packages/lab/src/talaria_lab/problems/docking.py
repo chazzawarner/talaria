@@ -21,7 +21,7 @@ from talaria_contracts import NS_PER_S, TARGET_START_INERTIAL, RigidNavigation, 
 
 from ..config import Finite, NonNegative, Positive, Vec3
 from ..control import ideal_rigid_navigation
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..verification import Check
 
 Vector = NDArray[np.float64]
@@ -77,43 +77,54 @@ class Mechanism(_Model):
     ring_mass_kg: Positive = 50.0
     stiffness_n_m: Positive
     damping_n_s_m: NonNegative
-    travel_m: Positive
+    travel_m: Positive  # how far the ring can be pushed back
 
 
 class Limits(_Model):
     """Capture happens inside these. Defaults: IDSS Interface Definition Document, revision F,
     table 3.3.1.1-2."""
 
+    # least and most speed along the docking axis
     closing_m_s: tuple[NonNegative, Positive] = (0.05, 0.10)
-    lateral_m_s: Positive = 0.04
+    lateral_m_s: Positive = 0.04  # across it
     pitch_yaw_rate_deg_s: Positive = 0.20
     roll_rate_deg_s: Positive = 0.20
-    lateral_m: Positive = 0.10
+    lateral_m: Positive = 0.10  # most the ports may be off centre
     pitch_yaw_deg: Positive = 4.0
     roll_deg: Positive = 4.0
 
 
 class Start(_Model):
     range_m: Positive  # between the docking planes, ring extended
-    lateral_m: tuple[Finite, Finite] = (0.0, 0.0)
+    lateral_m: tuple[Finite, Finite] = (0.0, 0.0)  # how far off the docking axis, along y and z
     chaser_tilt_deg: Vec3 = (0.0, 0.0, 0.0)  # rotation vector
     target_rate_deg_s: Vec3 = (0.0, 0.0, 0.0)
 
 
+class Corridor(_Model):
+    """A cone that opens from the target's port, about its docking axis. The chaser closes in only
+    while the middle of its ring is inside, and holds its distance otherwise."""
+
+    radius_m: Positive = 0.05  # at the port
+    slope: NonNegative = 0.1  # metres wider for each metre away
+    lean_deg: Positive = 3.0  # most it may be turned from the target and still close in
+
+
 class Flight(_Model):
-    period_ms: Annotated[int, Field(gt=0)] = 100
-    contact_speed_m_s: Positive
-    far_speed_m_s: Positive = 0.3
+    period_ms: Annotated[int, Field(gt=0)] = 100  # time between commands
+    contact_speed_m_s: Positive  # to touch at
+    far_speed_m_s: Positive = 0.3  # most, further away
     bandwidth_rad_s: Positive = 0.3
     # What a real sensor would get wrong: where the port is, and which way it faces.
     aim_error_m: tuple[Finite, Finite] = (0.0, 0.0)
     aim_error_deg: Vec3 = (0.0, 0.0, 0.0)
+    corridor: Corridor = Corridor()
 
 
 class Truth(_Model):
-    step_us: Annotated[int, Field(gt=0, le=10_000)] = 5000
+    step_us: Annotated[int, Field(gt=0, le=10_000)] = 5000  # of the simulation
     settle_s: Positive = 60.0  # flown on after first contact
-    give_up_s: Positive = 300.0
+    give_up_s: Positive = 300.0  # ends the run if they have not touched
 
 
 class Scenario(ScenarioBase):
@@ -243,7 +254,6 @@ def capture_checks(at: Relative, limits: Limits) -> list[Check]:
 class Approach:
     """Flies down the docking axis, slowing to the contact speed, and only while lined up."""
 
-    CORRIDOR_M, CORRIDOR_SLOPE, CORRIDOR_DEG = 0.05, 0.1, 3.0
     SLOWS_FROM_M = 1.0
 
     def __init__(self, s: Scenario):
@@ -254,7 +264,8 @@ class Approach:
 
     def command(self, own: RigidNavigation, target: RigidNavigation) -> tuple[Vector, Vector]:
         """Force and torque in the chaser's axes."""
-        config, turn, turn_t = self._config, _attitude(own), _attitude(target)
+        config, corridor = self._config, self._config.corridor
+        turn, turn_t = _attitude(own), _attitude(target)
         axis = turn_t.apply([1.0, 0.0, 0.0])
         port = target.position_m + turn_t.apply(self._port)
         gap = port - own.position_m - turn.apply(self._face)
@@ -263,8 +274,8 @@ class Approach:
         lean = (turn.inv() * turn_t * self._aim).as_rotvec()
 
         lined_up = (
-            float(np.linalg.norm(lateral)) < self.CORRIDOR_M + self.CORRIDOR_SLOPE * away
-            and np.degrees(np.linalg.norm(lean)) < self.CORRIDOR_DEG
+            float(np.linalg.norm(lateral)) < corridor.radius_m + corridor.slope * away
+            and np.degrees(np.linalg.norm(lean)) < corridor.lean_deg
         )
         w = config.bandwidth_rad_s
         closing = config.contact_speed_m_s + w / 2 * max(away - self.SLOWS_FROM_M, 0.0)
@@ -567,4 +578,122 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("docking", Scenario, execute, plot)
+ABOUT = About(
+    goal="Fly a free craft down another's docking axis and touch it gently and straight "
+    "enough for a ring to latch and hold them together.",
+    equations=(
+        Equation(
+            "dynamics",
+            "Chaser",
+            r"m\ddot r = F_u + F_{\text{contact}}, \quad \lvert F_{u,i} \rvert \le F_{\text{max}}",
+            ("m", r"F_{\text{max}}"),
+        ),
+        Equation("dynamics", "Target", r"M\ddot R = -F_{\text{contact}}", ("M",)),
+        Equation(
+            "dynamics",
+            "Ring",
+            r"F_s = -k\,s - c\,\dot s, \quad 0 \le s \le s_{\text{max}}",
+            ("k", "c", r"s_{\text{max}}"),
+        ),
+        Equation("control", "Closing speed", r"v_x \to v_c", ("v_c",)),
+        Equation(
+            "control",
+            "Closes in while in the corridor",
+            r"\lVert r_{yz} \rVert < b + \kappa\, d",
+            ("b", r"\kappa"),
+        ),
+        Equation(
+            "control",
+            "And while pointing at it",
+            r"\lVert \alpha \rVert < \alpha_c",
+            (r"\alpha_c",),
+        ),
+        Equation("start", "Distance", "x(0) = d_0", ("d_0",)),
+        Equation("start", "Sideways offset", r"r_{yz}(0) = r_{yz,0}", (r"r_{yz,0}",)),
+        Equation("start", "Chaser attitude", r"\alpha(0) = \alpha_0", (r"\alpha_0",)),
+        Equation("start", "Target turn rate", r"\Omega(0) = \Omega_0", (r"\Omega_0",)),
+        Equation(
+            "succeeds",
+            "Closing speed",
+            r"v_x \in [v_{\text{min}}, v_{\text{max}}]",
+            (r"[v_{\text{min}}, v_{\text{max}}]",),
+        ),
+        Equation(
+            "succeeds",
+            "Sideways speed",
+            r"\lVert v_{yz} \rVert \le u_{\text{max}}",
+            (r"u_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Sideways offset",
+            r"\lVert r_{yz} \rVert \le r_{\text{max}}",
+            (r"r_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Pitch and yaw",
+            r"\lVert \alpha_{yz} \rVert \le \alpha_{\text{max}}",
+            (r"\alpha_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Roll",
+            r"\lvert \alpha_x \rvert \le \rho_{\text{max}}",
+            (r"\rho_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Pitch and yaw rate",
+            r"\lVert \omega_{yz} \rVert \le \omega_{\text{max}}",
+            (r"\omega_{\text{max}}",),
+        ),
+        Equation(
+            "succeeds",
+            "Roll rate",
+            r"\lvert \omega_x \rvert \le \sigma_{\text{max}}",
+            (r"\sigma_{\text{max}}",),
+        ),
+    ),
+    symbols=(
+        Symbol("m", "Chaser mass", "scenario.chaser.mass_kg"),
+        Symbol("M", "Target mass", "scenario.target.mass_kg"),
+        Symbol(r"F_{\text{max}}", "Most force, each axis", "scenario.chaser.max_force_n"),
+        Symbol("k", "Ring stiffness", "scenario.mechanism.stiffness_n_m"),
+        Symbol("c", "Ring damping", "scenario.mechanism.damping_n_s_m"),
+        Symbol(r"s_{\text{max}}", "Ring travel", "scenario.mechanism.travel_m"),
+        Symbol("v_c", "Closing speed aimed for", "scenario.control.contact_speed_m_s"),
+        Symbol("b", "Corridor radius at the port", "scenario.control.corridor.radius_m"),
+        Symbol(r"\kappa", "Corridor slope", "scenario.control.corridor.slope"),
+        Symbol(r"\alpha_c", "Most lean to close in", "scenario.control.corridor.lean_deg"),
+        Symbol("d_0", "Starting distance", "scenario.initial.range_m"),
+        Symbol(r"r_{yz,0}", "Starting sideways offset", "scenario.initial.lateral_m"),
+        Symbol(r"\alpha_0", "Starting chaser tilt", "scenario.initial.chaser_tilt_deg"),
+        Symbol(r"\Omega_0", "Target turn rate", "scenario.initial.target_rate_deg_s"),
+        Symbol(
+            r"[v_{\text{min}}, v_{\text{max}}]",
+            "Closing speed allowed",
+            "scenario.capture_limits.closing_m_s",
+        ),
+        Symbol(r"u_{\text{max}}", "Most sideways speed", "scenario.capture_limits.lateral_m_s"),
+        Symbol(r"r_{\text{max}}", "Most sideways offset", "scenario.capture_limits.lateral_m"),
+        Symbol(
+            r"\alpha_{\text{max}}", "Most pitch and yaw", "scenario.capture_limits.pitch_yaw_deg"
+        ),
+        Symbol(r"\rho_{\text{max}}", "Most roll", "scenario.capture_limits.roll_deg"),
+        Symbol(
+            r"\omega_{\text{max}}",
+            "Most pitch and yaw rate",
+            "scenario.capture_limits.pitch_yaw_rate_deg_s",
+        ),
+        Symbol(r"\sigma_{\text{max}}", "Most roll rate", "scenario.capture_limits.roll_rate_deg_s"),
+    ),
+    evidence=(
+        "Linear and angular momentum, conserved through contact and latching",
+        "Impacts worked out by hand",
+        "The same flight at half the time step",
+    ),
+    craft=("chaser", "target", "mechanism"),
+)
+
+PROBLEM = Problem("docking", Scenario, execute, plot, ABOUT)

@@ -5,6 +5,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from .states import NS_PER_S
+
 Array = NDArray[np.float64]
 
 
@@ -52,6 +54,10 @@ class Trajectory:
     @property
     def duration_s(self) -> float:
         return float(self.time_s[-1])
+
+    @property
+    def end_ns(self) -> int:
+        return self.epoch_ns + round(self.duration_s * NS_PER_S)
 
     def sample(self, t: float) -> tuple[Array, Array, float, Array]:
         """(position, velocity, mass, thrust acceleration) at t seconds after the epoch."""

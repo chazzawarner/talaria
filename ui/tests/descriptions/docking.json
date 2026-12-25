@@ -1,0 +1,428 @@
+{
+ "schema": "talaria.description/2",
+ "problem": "docking",
+ "name": "docking",
+ "description": "A 10 t craft docks with a slowly turning 20 t one, off centre, crooked and in limits.",
+ "goal": "Fly a free craft down another's docking axis and touch it gently and straight enough for a ring to latch and hold them together.",
+ "equations": [
+  {
+   "role": "dynamics",
+   "name": "Chaser",
+   "latex": "m\\ddot r = F_u + F_{\\text{contact}}, \\quad \\lvert F_{u,i} \\rvert \\le F_{\\text{max}}",
+   "uses": [
+    "m",
+    "F_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Target",
+   "latex": "M\\ddot R = -F_{\\text{contact}}",
+   "uses": [
+    "M"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Ring",
+   "latex": "F_s = -k\\,s - c\\,\\dot s, \\quad 0 \\le s \\le s_{\\text{max}}",
+   "uses": [
+    "k",
+    "c",
+    "s_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Closing speed",
+   "latex": "v_x \\to v_c",
+   "uses": [
+    "v_c"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Closes in while in the corridor",
+   "latex": "\\lVert r_{yz} \\rVert < b + \\kappa\\, d",
+   "uses": [
+    "b",
+    "\\kappa"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "And while pointing at it",
+   "latex": "\\lVert \\alpha \\rVert < \\alpha_c",
+   "uses": [
+    "\\alpha_c"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Distance",
+   "latex": "x(0) = d_0",
+   "uses": [
+    "d_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Sideways offset",
+   "latex": "r_{yz}(0) = r_{yz,0}",
+   "uses": [
+    "r_{yz,0}"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Chaser attitude",
+   "latex": "\\alpha(0) = \\alpha_0",
+   "uses": [
+    "\\alpha_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Target turn rate",
+   "latex": "\\Omega(0) = \\Omega_0",
+   "uses": [
+    "\\Omega_0"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Closing speed",
+   "latex": "v_x \\in [v_{\\text{min}}, v_{\\text{max}}]",
+   "uses": [
+    "[v_{\\text{min}}, v_{\\text{max}}]"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Sideways speed",
+   "latex": "\\lVert v_{yz} \\rVert \\le u_{\\text{max}}",
+   "uses": [
+    "u_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Sideways offset",
+   "latex": "\\lVert r_{yz} \\rVert \\le r_{\\text{max}}",
+   "uses": [
+    "r_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Pitch and yaw",
+   "latex": "\\lVert \\alpha_{yz} \\rVert \\le \\alpha_{\\text{max}}",
+   "uses": [
+    "\\alpha_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Roll",
+   "latex": "\\lvert \\alpha_x \\rvert \\le \\rho_{\\text{max}}",
+   "uses": [
+    "\\rho_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Pitch and yaw rate",
+   "latex": "\\lVert \\omega_{yz} \\rVert \\le \\omega_{\\text{max}}",
+   "uses": [
+    "\\omega_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Roll rate",
+   "latex": "\\lvert \\omega_x \\rvert \\le \\sigma_{\\text{max}}",
+   "uses": [
+    "\\sigma_{\\text{max}}"
+   ]
+  }
+ ],
+ "symbols": [
+  {
+   "latex": "m",
+   "meaning": "Chaser mass",
+   "path": "scenario.chaser.mass_kg",
+   "value": 10000.0,
+   "source": "published: IDSS Interface Definition Document F, table 3.3.1.2-1"
+  },
+  {
+   "latex": "M",
+   "meaning": "Target mass",
+   "path": "scenario.target.mass_kg",
+   "value": 20000.0,
+   "source": "published: IDSS Interface Definition Document F, table 3.3.1.2-1"
+  },
+  {
+   "latex": "F_{\\text{max}}",
+   "meaning": "Most force, each axis",
+   "path": "scenario.chaser.max_force_n",
+   "value": 400.0,
+   "source": null
+  },
+  {
+   "latex": "k",
+   "meaning": "Ring stiffness",
+   "path": "scenario.mechanism.stiffness_n_m",
+   "value": 3000.0,
+   "source": "chosen"
+  },
+  {
+   "latex": "c",
+   "meaning": "Ring damping",
+   "path": "scenario.mechanism.damping_n_s_m",
+   "value": 6300.0,
+   "source": "chosen"
+  },
+  {
+   "latex": "s_{\\text{max}}",
+   "meaning": "Ring travel",
+   "path": "scenario.mechanism.travel_m",
+   "value": 0.3,
+   "source": null
+  },
+  {
+   "latex": "v_c",
+   "meaning": "Closing speed aimed for",
+   "path": "scenario.control.contact_speed_m_s",
+   "value": 0.075,
+   "source": null
+  },
+  {
+   "latex": "b",
+   "meaning": "Corridor radius at the port",
+   "path": "scenario.control.corridor.radius_m",
+   "value": 0.05,
+   "source": null
+  },
+  {
+   "latex": "\\kappa",
+   "meaning": "Corridor slope",
+   "path": "scenario.control.corridor.slope",
+   "value": 0.1,
+   "source": null
+  },
+  {
+   "latex": "\\alpha_c",
+   "meaning": "Most lean to close in",
+   "path": "scenario.control.corridor.lean_deg",
+   "value": 3.0,
+   "source": null
+  },
+  {
+   "latex": "d_0",
+   "meaning": "Starting distance",
+   "path": "scenario.initial.range_m",
+   "value": 5.0,
+   "source": null
+  },
+  {
+   "latex": "r_{yz,0}",
+   "meaning": "Starting sideways offset",
+   "path": "scenario.initial.lateral_m",
+   "value": [
+    0.6,
+    -0.4
+   ],
+   "source": null
+  },
+  {
+   "latex": "\\alpha_0",
+   "meaning": "Starting chaser tilt",
+   "path": "scenario.initial.chaser_tilt_deg",
+   "value": [
+    2.0,
+    -3.0,
+    4.0
+   ],
+   "source": null
+  },
+  {
+   "latex": "\\Omega_0",
+   "meaning": "Target turn rate",
+   "path": "scenario.initial.target_rate_deg_s",
+   "value": [
+    0.02,
+    0.05,
+    -0.1
+   ],
+   "source": null
+  },
+  {
+   "latex": "[v_{\\text{min}}, v_{\\text{max}}]",
+   "meaning": "Closing speed allowed",
+   "path": "scenario.capture_limits.closing_m_s",
+   "value": [
+    0.05,
+    0.1
+   ],
+   "source": null
+  },
+  {
+   "latex": "u_{\\text{max}}",
+   "meaning": "Most sideways speed",
+   "path": "scenario.capture_limits.lateral_m_s",
+   "value": 0.04,
+   "source": null
+  },
+  {
+   "latex": "r_{\\text{max}}",
+   "meaning": "Most sideways offset",
+   "path": "scenario.capture_limits.lateral_m",
+   "value": 0.1,
+   "source": null
+  },
+  {
+   "latex": "\\alpha_{\\text{max}}",
+   "meaning": "Most pitch and yaw",
+   "path": "scenario.capture_limits.pitch_yaw_deg",
+   "value": 4.0,
+   "source": null
+  },
+  {
+   "latex": "\\rho_{\\text{max}}",
+   "meaning": "Most roll",
+   "path": "scenario.capture_limits.roll_deg",
+   "value": 4.0,
+   "source": null
+  },
+  {
+   "latex": "\\omega_{\\text{max}}",
+   "meaning": "Most pitch and yaw rate",
+   "path": "scenario.capture_limits.pitch_yaw_rate_deg_s",
+   "value": 0.2,
+   "source": null
+  },
+  {
+   "latex": "\\sigma_{\\text{max}}",
+   "meaning": "Most roll rate",
+   "path": "scenario.capture_limits.roll_rate_deg_s",
+   "value": 0.2,
+   "source": null
+  }
+ ],
+ "evidence": [
+  "Linear and angular momentum, conserved through contact and latching",
+  "Impacts worked out by hand",
+  "The same flight at half the time step"
+ ],
+ "craft": [
+  {
+   "name": "chaser",
+   "values": [
+    {
+     "path": "scenario.chaser.mass_kg",
+     "value": 10000.0,
+     "source": "published: IDSS Interface Definition Document F, table 3.3.1.2-1"
+    },
+    {
+     "path": "scenario.chaser.inertia_kg_m2",
+     "value": [
+      17000.0,
+      42000.0,
+      42000.0
+     ],
+     "source": "published: IDSS Interface Definition Document F, table 3.3.1.2-1"
+    },
+    {
+     "path": "scenario.chaser.port_m",
+     "value": 3.5,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.visual.body_radius_m",
+     "value": 1.8,
+     "source": "inferred: an even cylinder of about this mass and inertia"
+    },
+    {
+     "path": "scenario.chaser.visual.body_length_m",
+     "value": 6.3,
+     "source": "inferred: an even cylinder of about this mass and inertia"
+    },
+    {
+     "path": "scenario.chaser.max_force_n",
+     "value": 400.0,
+     "source": null
+    },
+    {
+     "path": "scenario.chaser.max_torque_n_m",
+     "value": 400.0,
+     "source": null
+    }
+   ]
+  },
+  {
+   "name": "target",
+   "values": [
+    {
+     "path": "scenario.target.mass_kg",
+     "value": 20000.0,
+     "source": "published: IDSS Interface Definition Document F, table 3.3.1.2-1"
+    },
+    {
+     "path": "scenario.target.inertia_kg_m2",
+     "value": [
+      55000.0,
+      135000.0,
+      135000.0
+     ],
+     "source": "published: IDSS Interface Definition Document F, table 3.3.1.2-1"
+    },
+    {
+     "path": "scenario.target.port_m",
+     "value": 4.3,
+     "source": null
+    },
+    {
+     "path": "scenario.target.visual.body_radius_m",
+     "value": 2.3,
+     "source": "inferred: an even cylinder of about this mass and inertia"
+    },
+    {
+     "path": "scenario.target.visual.body_length_m",
+     "value": 8.0,
+     "source": "inferred: an even cylinder of about this mass and inertia"
+    }
+   ]
+  },
+  {
+   "name": "mechanism",
+   "values": [
+    {
+     "path": "scenario.mechanism.ring_radius_m",
+     "value": 0.6,
+     "source": null
+    },
+    {
+     "path": "scenario.mechanism.ring_mass_kg",
+     "value": 50.0,
+     "source": null
+    },
+    {
+     "path": "scenario.mechanism.stiffness_n_m",
+     "value": 3000.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.mechanism.damping_n_s_m",
+     "value": 6300.0,
+     "source": "chosen"
+    },
+    {
+     "path": "scenario.mechanism.travel_m",
+     "value": 0.3,
+     "source": null
+    }
+   ]
+  }
+ ],
+ "calculated": {}
+}

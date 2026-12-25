@@ -2,6 +2,7 @@
 import { titled } from './format'
 import { endTime, type RunRecord } from './record'
 import { signals, vectors } from './signals'
+import { landingSites } from './sites'
 
 export type TimelineEvent = {
   label: string
@@ -30,6 +31,11 @@ export function events(r: RunRecord): TimelineEvent[] {
   if (latched >= 0) out.push(at(latched, { label: 'Latched', detail: 'The first row recorded as latched' }))
   vectors(r.telemetry, 'delta_v_m_s')?.flatMap((v, row) => (v.some((x) => x !== 0) ? [row] : []))
     .forEach((row, i) => out.push(at(row, { label: `Burn ${i + 1}`, detail: 'A recorded change of velocity' })))
+  if (r.plans) (r.telemetry.plan_start_s as number[] | undefined)?.forEach((s, row, all) => {
+    const plan = r.plans!.findIndex((p) => Math.abs(p.start - s) < 1e-9)
+    if (row > 0 && s !== all[row - 1] && plan > 0) out.push(at(row, { label: `Plan ${plan + 1}`, detail: 'Guidance changed its plan' }))
+  })
+  for (const s of landingSites(r).slice(1)) out.push(at(s.k, { label: 'New Landing Site', detail: `Guidance moved it ${s.moved.toFixed(0)} m` }))
   const speed = signals(r).find((s) => s.key === 'speed')?.values[0]
   if (speed) out.push(at(speed.reduce((best, v, i) => (v > speed[best]! ? i : best), 0), { label: 'Top Speed', detail: 'Calculated: the row with the largest recorded velocity' }))
   const saturated = r.telemetry.saturated?.findIndex(Boolean) ?? -1

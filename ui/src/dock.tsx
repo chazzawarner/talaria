@@ -5,6 +5,8 @@ import { Button, Empty } from './design/components'
 import { Icon, Logo } from './design/Icon'
 import { useTheme } from './design/theme'
 import { Checks } from './panels/Checks'
+import { CraftView } from './panels/CraftView'
+import { Problem } from './panels/Problem'
 import { Signals } from './panels/Signals'
 import { Trajectory } from './panels/Trajectory'
 import type { RunRecord } from './record'
@@ -13,7 +15,7 @@ import { useStore } from './store'
 /** The arrangement belongs to the person: any panel can be moved, tabbed, split, repeated or closed.
  *  It is saved as they go. */
 const LAYOUT = 'talaria.layout.3'
-const KINDS = { trajectory: 'Trajectory', signals: 'Signals', checks: 'Checks' }
+const KINDS = { trajectory: 'Trajectory', signals: 'Signals', checks: 'Checks', problem: 'Problem', craft: 'Craft' }
 export type Kind = keyof typeof KINDS
 
 let dock: DockviewApi | undefined
@@ -30,14 +32,16 @@ export function arrange() {
   dock.addPanel({ id: 'signals', component: 'signals', title: 'Signals' })
   dock.addPanel({ id: 'trajectory', component: 'trajectory', title: 'Trajectory', position: { referencePanel: 'signals', direction: 'left' }, initialWidth: Math.round(dock.width * 0.5) })
   dock.addPanel({ id: 'checks', component: 'checks', title: 'Checks', position: { referencePanel: 'trajectory', direction: 'within' }, inactive: true })
+  dock.addPanel({ id: 'problem', component: 'problem', title: 'Problem', position: { referencePanel: 'trajectory', direction: 'within' }, inactive: true })
+  dock.addPanel({ id: 'craft', component: 'craft', title: 'Craft', position: { referencePanel: 'trajectory', direction: 'within' }, inactive: true })
 }
 
-/** Opens another panel as a tab beside the active one, ready to be dragged anywhere. A second Checks panel
- *  could only repeat the first, so that one is shown instead. */
+/** Opens another panel as a tab beside the active one, ready to be dragged anywhere. A second Checks or
+ *  Problem panel could only repeat the first, so that one is shown instead. */
 export function addPanel(kind: Kind, group = dock?.activeGroup) {
   if (!dock) return
-  const checks = kind === 'checks' && dock.getPanel('checks')
-  if (checks) return checks.api.setActive()
+  const only = (kind === 'checks' || kind === 'problem') && dock.getPanel(kind)
+  if (only) return only.api.setActive()
   let n = 1
   const id = () => (n === 1 ? kind : `${kind}-${n}`)
   while (dock.getPanel(id())) n++
@@ -50,6 +54,8 @@ function WithRun({ children }: { children: (r: RunRecord) => ReactNode }) {
 }
 const components = {
   trajectory: ({ api }: IDockviewPanelProps) => <WithRun>{(r) => <Trajectory record={r} panel={api.id} />}</WithRun>,
+  problem: () => <WithRun>{(r) => <Problem record={r} />}</WithRun>,
+  craft: () => <WithRun>{(r) => <CraftView record={r} />}</WithRun>,
   checks: () => <WithRun>{(r) => <Checks record={r} />}</WithRun>,
   signals: ({ api, params }: IDockviewPanelProps<{ choice?: Record<string, boolean> }>) =>
     <WithRun>{(r) => <Signals record={r} choice={params.choice ?? {}} onChoice={(choice) => { api.updateParameters({ choice }); save() }} />}</WithRun>,

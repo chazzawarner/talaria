@@ -12,7 +12,7 @@ const EXCEPT: Record<string, string> = { stiffness_n_m: 'N/m' }
 /** Names that only make sense with their unit beside them. */
 const NAMES: Record<string, string> = {
   contact_lateral_m: 'Contact Lateral Offset', contact_lateral_m_s: 'Contact Lateral Speed', contact_closing_m_s: 'Contact Closing Speed',
-  contact_pitch_yaw_deg: 'Contact Pitch And Yaw', contact_pitch_yaw_rate_deg_s: 'Contact Pitch And Yaw Rate', contact_time_s: 'First Contact',
+  contact_pitch_yaw_deg: 'Contact Pitch And Yaw', contact_pitch_yaw_rate_deg_s: 'Contact Pitch And Yaw Rate', contact_time_s: 'First Contact', rcs: 'RCS',
 }
 
 export const label = (s: string) => titled(s.replace(/(?<=[a-z])(?=[A-Z])/g, ' '))

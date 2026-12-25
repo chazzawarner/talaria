@@ -1,0 +1,14 @@
+schema: talaria.scenario/1
+name: crater_descent
+description: A small lander comes down into a crater from 600 m.
+frame: mars_local_enu
+vehicle: small_lander.yaml
+initial: {position_m: [120, 60, 600], velocity_m_s: [-4, 0, -30]}
+target: {position_m: [0, 0, 0], velocity_m_s: [0, 0, 0]}
+constraints: {glide_slope_half_angle_deg: 60}
+final_time: {fixed_s: 30}
+guidance:
+  algorithm: least_effort
+  config: {segments: 60}
+  gravity_m_s2: [0, 0, -3.711]
+truth: {gravity_m_s2: [0, 0, -3.711]}

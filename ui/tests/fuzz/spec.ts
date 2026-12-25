@@ -46,7 +46,7 @@ export const tooltipNamesItsPlot = always(now(() => ui.current.tip !== null && u
 
 const menu = registerCustomAction('menu', async (_, w, id: string) => (w as Page).backend!.menu(id))
 const rerecord = registerCustomAction('rerecord', async (_, w, id: string) => (w as Page).backend!.rerecord(id))
-const COMMANDS = ['play', 'faster', 'slower', 'next-event', 'previous-event', 'reset-layout', 'add-trajectory', 'add-signals', 'add-checks', 'toggle-sidebar', 'open-run', 'new-run', 'theme-dark', 'theme-light']
+const COMMANDS = ['play', 'faster', 'slower', 'next-event', 'previous-event', 'reset-layout', 'add-trajectory', 'add-signals', 'add-checks', 'add-problem', 'add-craft', 'toggle-sidebar', 'open-run', 'new-run', 'theme-dark', 'theme-light']
 const KEYS = [32, 35, 36, 37, 39] // Space, End, Home, Left, Right.
 
 const runs = extract(({ window: w }) => (w as Page).backend?.setup.listed ?? [])

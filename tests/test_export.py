@@ -79,3 +79,18 @@ def test_export_never_overwrites(bundle):
     runs = [str(p) for p in (tmp / "runs").iterdir()]
     assert cli.main(["export", *runs, "--out", str(tmp / "out.zip")]) == 2
     assert (tmp / "out.zip").read_bytes() == before
+
+
+def test_the_report_says_when_navigation_was_wrong(tmp_path):
+    scenario, vehicle = descent_case()
+    errors = dict(seed=3, noise=dict(position_m=0.2), bias=dict(velocity_m_s=0.01))
+    noisy = type(scenario).model_validate(
+        scenario.model_dump(by_alias=True) | dict(navigation=errors)
+    )
+    runs = [save(execute(s, vehicle), tmp_path / "runs") for s in (scenario, noisy)]
+    export(runs, tmp_path / "out.zip")
+    with zipfile.ZipFile(tmp_path / "out.zip") as z:
+        reports = [z.read(f"{r.name}/report.md").decode() for r in runs]
+    assert "ideal navigation" in " ".join(reports[0].split())
+    assert "ideal" not in reports[1]
+    assert "0.2 m" in reports[1] and "0.01 m/s" in reports[1]

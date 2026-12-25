@@ -44,6 +44,21 @@ fn run_scenario(
     workspace.run(&scenario, guidance.as_deref(), &changes)
 }
 
+#[tauri::command(async)]
+fn describe_inputs(workspace: State<Workspace>, inputs: serde_json::Value) -> Result<String, String> {
+    workspace.describe(&inputs)
+}
+
+#[tauri::command(async)]
+fn open_campaign(workspace: State<Workspace>, id: String) -> Result<String, String> {
+    workspace.open_campaign(&id)
+}
+
+#[tauri::command(async)]
+fn run_member(workspace: State<Workspace>, id: String, index: u32) -> Result<RunResult, String> {
+    workspace.member(&id, index)
+}
+
 /// For `TALARIA_SMOKE`: the page reports what it drew, then ends the program.
 #[tauri::command]
 fn smoke_line(line: String) {
@@ -73,6 +88,9 @@ fn main() {
             pick_run,
             open_scenario,
             run_scenario,
+            describe_inputs,
+            open_campaign,
+            run_member,
             smoke_line,
             smoke_choose,
             smoke_done

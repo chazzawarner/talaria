@@ -19,7 +19,7 @@ from talaria_contracts import MARS_LOCAL_ENU, NS_PER_S, RigidNavigation, RigidTr
 
 from ..config import Finite, Gravity, NonNegative, Positive, Vec3
 from ..control import ideal_rigid_navigation
-from ..record import Problem, Record, ScenarioBase
+from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
 from ..verification import Check
 
 LEGS = 4
@@ -50,7 +50,7 @@ class Legs(_Model):
     footprint_radius_m: Positive  # from the lander's axis to each foot
     stiffness_n_m: Positive
     damping_n_s_m: NonNegative
-    travel_m: Positive
+    travel_m: Positive  # how far a leg can shorten
     foot_mass_kg: Positive = 10.0
     foot_radius_m: Positive = 0.15
 
@@ -64,7 +64,7 @@ class Lander(_Model):
     legs: Legs
     max_thrust_n: Positive
     engine_lag_s: Positive  # first-order
-    max_torque_n_m: NonNegative
+    max_torque_n_m: NonNegative  # about each axis, to hold attitude
 
     @model_validator(mode="after")
     def _fits(self) -> Self:
@@ -88,21 +88,21 @@ class Start(_Model):
 
 
 class Flight(_Model):
-    period_ms: Annotated[int, Field(gt=0)] = 10
-    descent_speed_m_s: Positive
-    speed_gain_per_s: Positive = 2.0
+    period_ms: Annotated[int, Field(gt=0)] = 10  # time between commands
+    descent_speed_m_s: Positive  # held until contact
+    speed_gain_per_s: Positive = 2.0  # how hard it corrects its speed
     attitude_bandwidth_rad_s: Positive = 2.0
 
 
 class Truth(_Model):
     gravity_m_s2: Gravity
-    step_us: Annotated[int, Field(gt=0, le=5000)] = 1000
+    step_us: Annotated[int, Field(gt=0, le=5000)] = 1000  # of the simulation
     settle_s: Positive = 10.0  # flown on after first contact
-    give_up_s: Positive = 60.0
+    give_up_s: Positive = 60.0  # ends the run if nothing has touched
 
 
 class Gates(_Model):
-    rest_tilt_deg: Positive = 10.0
+    rest_tilt_deg: Positive = 10.0  # most lean at rest, from the slope, that still passes
 
 
 class Scenario(ScenarioBase):
@@ -447,4 +447,68 @@ def plot(record: Record, path: Path) -> None:
     plt.close(fig)
 
 
-PROBLEM = Problem("touchdown", Scenario, execute, plot)
+ABOUT = About(
+    goal="Bring a rigid lander down the last metres on four sprung legs. The engine stops when a "
+    "foot touches. Does it come to rest upright, within the travel of its legs?",
+    equations=(
+        Equation(
+            "dynamics", "Motion", r"m\ddot r = m g + T_{\text{real}} + \sum_i F_i", ("m", "g")
+        ),
+        Equation(
+            "dynamics",
+            "Engine",
+            r"\dot T_{\text{real}} = \frac{T - T_{\text{real}}}{\tau}, \quad "
+            r"0 \le T \le T_{\text{max}}",
+            (r"\tau", r"T_{\text{max}}"),
+        ),
+        Equation("dynamics", "Each leg", r"F = -k\,s - c\,\dot s", ("k", "c")),
+        Equation("dynamics", "Ground", r"z = -x \tan\beta", (r"\beta",)),
+        Equation("dynamics", "Friction", r"\lVert F_t \rVert \le \mu\, F_n", (r"\mu",)),
+        Equation(
+            "control",
+            "Descent",
+            r"T = m\left(\lvert g \rvert + k_v\,(-v_d - v_z)\right)",
+            ("m", "g", "k_v", "v_d"),
+        ),
+        Equation("start", "Clearance", r"h_{\text{sole}}(0) = h_0", ("h_0",)),
+        Equation("start", "Velocity", "v(0) = v_0", ("v_0",)),
+        Equation("start", "Tilt", r"\alpha(0) = \alpha_0", (r"\alpha_0",)),
+        Equation("succeeds", "Leg stroke", r"s \le s_{\text{max}}", (r"s_{\text{max}}",)),
+        Equation(
+            "succeeds",
+            "Tilt at rest",
+            r"\alpha_{\text{rest}} \le \alpha_{\text{max}}",
+            (r"\alpha_{\text{max}}",),
+        ),
+    ),
+    symbols=(
+        Symbol("m", "Mass", "scenario.lander.mass_kg"),
+        Symbol("g", "Gravity", "scenario.truth.gravity_m_s2"),
+        Symbol(r"\tau", "Engine lag", "scenario.lander.engine_lag_s"),
+        Symbol(r"T_{\text{max}}", "Most thrust", "scenario.lander.max_thrust_n"),
+        Symbol("k", "Leg stiffness", "scenario.lander.legs.stiffness_n_m"),
+        Symbol("c", "Leg damping", "scenario.lander.legs.damping_n_s_m"),
+        Symbol(r"s_{\text{max}}", "Leg travel", "scenario.lander.legs.travel_m"),
+        Symbol(r"\beta", "Slope of the ground", "scenario.ground.slope_deg"),
+        Symbol(r"\mu", "Friction", "scenario.ground.friction"),
+        Symbol("k_v", "Speed gain", "scenario.control.speed_gain_per_s"),
+        Symbol("v_d", "Descent speed", "scenario.control.descent_speed_m_s"),
+        Symbol("h_0", "Starting clearance", "scenario.initial.clearance_m"),
+        Symbol("v_0", "Starting velocity", "scenario.initial.velocity_m_s"),
+        Symbol(r"\alpha_0", "Starting tilt", "scenario.initial.tilt_deg"),
+        Symbol(
+            r"\alpha_{\text{max}}",
+            "Most tilt at rest, from the slope",
+            "scenario.gates.rest_tilt_deg",
+        ),
+    ),
+    evidence=(
+        "At rest, the ground pushes back with exactly the lander's weight",
+        "The ground never adds energy",
+        "The slope and speed at which a rigid lander tips, worked out by hand",
+        "The same flight at half the time step",
+    ),
+    craft=("lander",),
+)
+
+PROBLEM = Problem("touchdown", Scenario, execute, plot, ABOUT)

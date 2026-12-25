@@ -6,7 +6,7 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 from scipy.integrate import solve_ivp
-from talaria_contracts import PoweredDescentProblem, Trajectory
+from talaria_contracts import InfeasibilityProof, PoweredDescentProblem, Trajectory
 
 from .plant import derivative
 
@@ -18,6 +18,7 @@ SPEED_TOL_M_S = 1e-3
 THRUST_TOL_FRACTION = 1e-5  # of maximum thrust
 MASS_TOL_KG = 1e-2
 TILT_TOL_DEG = 1e-3
+INFEASIBLE_BEYOND = 1e4  # largest scaled unknown a real solution could have, with room to spare
 
 
 @dataclass(frozen=True)
@@ -79,6 +80,41 @@ def constraint_checks(problem: PoweredDescentProblem, trajectory: Trajectory) ->
         worst = float(np.degrees(np.arccos(cosine)).max()) if on.any() else 0.0
         checks.append(Check("plan: excess tilt", worst - limits.max_tilt_deg, TILT_TOL_DEG, "deg"))
     return checks
+
+
+def infeasibility_checks(proof: InfeasibilityProof) -> list[Check]:
+    """Whether the numbers a solver gave with "infeasible" prove it. Solves nothing.
+
+    In exact arithmetic A'z would be zero. It is not quite, which leaves room only for solutions
+    past some size. The problem is scaled so that a real one is of order one to a hundred.
+    """
+    z, b = proof.z, proof.b
+    if not len(z) == len(b) == sum(size for _, size in proof.cones):
+        return [Check("proof of infeasibility: its parts do not fit together", np.inf, 0.0, "")]
+    residual = np.zeros(int(proof.columns.max()) + 1)
+    np.add.at(residual, proof.columns.astype(int), proof.values * z[proof.rows.astype(int)])
+    gain = -float(b @ z)
+    room = float(np.abs(residual).sum()) * INFEASIBLE_BEYOND / gain if gain > 0 else np.inf
+    outside, at = -np.inf, 0
+    for kind, size in proof.cones:
+        part, at = z[at : at + size], at + size
+        if kind == "nonnegative" and size:
+            outside = max(outside, float(-part.min()))
+        elif kind == "second_order":
+            outside = max(outside, float(np.linalg.norm(part[1:]) - part[0]))
+        elif kind == "exponential":
+            # The dual of {(x, y, z): y e^(x/y) <= z, y > 0}.
+            u, v, w = part
+            if u < 0:
+                outside = max(outside, float(-u * np.exp(min(v / u - 1, 700.0)) - w))
+            else:
+                outside = max(outside, float(u), float(-v), float(-w))
+        elif kind != "zero":
+            outside = np.inf
+    return [
+        Check("proof of infeasibility: outside the dual cones", outside, 0.0, ""),
+        Check("proof of infeasibility: room left for a solution", room, 1.0, ""),
+    ]
 
 
 def violations(problem: PoweredDescentProblem, trajectory: Trajectory) -> list[str]:

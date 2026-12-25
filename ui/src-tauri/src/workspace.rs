@@ -36,11 +36,25 @@ impl RunSummary {
     }
 }
 
+/// One scenario flown many times, by `talaria campaign`.
+#[derive(Debug, Serialize, TS)]
+#[ts(export, export_to = "../../src/bindings/")]
+pub struct CampaignSummary {
+    pub id: String,
+    pub name: String,
+    pub runs: u32,
+    pub passed: u32,
+    pub created_utc: Option<String>,
+    /// Set when the record could not be read; the other fields are then empty.
+    pub error: Option<String>,
+}
+
 #[derive(Debug, Serialize, TS)]
 #[ts(export, export_to = "../../src/bindings/")]
 pub struct Listing {
     pub root: String,
     pub runs: Vec<RunSummary>,
+    pub campaigns: Vec<CampaignSummary>,
     /// File names inside `scenarios/`.
     pub scenarios: Vec<String>,
 }
@@ -78,6 +92,16 @@ struct Checked {
     passed: bool,
 }
 #[derive(Deserialize)]
+struct CampaignHead {
+    campaign: Named,
+    summary: Tally,
+}
+#[derive(Deserialize)]
+struct Tally {
+    runs: u32,
+    passed: u32,
+}
+#[derive(Deserialize)]
 struct Manifest {
     created_utc: String,
 }
@@ -102,7 +126,14 @@ impl Workspace {
     }
 
     pub fn list(&self) -> Listing {
-        let mut runs: Vec<_> = names(&self.root.join("runs"))
+        let recorded = names(&self.root.join("runs"));
+        let mut campaigns: Vec<_> = recorded
+            .iter()
+            .filter(|id| self.campaign(id).is_file())
+            .map(|id| self.campaign_summary(id.clone()))
+            .collect();
+        campaigns.sort_by(|a, b| b.created_utc.cmp(&a.created_utc).then(a.id.cmp(&b.id)));
+        let mut runs: Vec<_> = recorded
             .into_iter()
             .filter(|id| self.record(id).is_file())
             .map(|id| self.summary(id))
@@ -111,21 +142,67 @@ impl Workspace {
         let mut scenarios = names(&self.root.join("scenarios"));
         scenarios.retain(|n| n.ends_with(".yaml") || n.ends_with(".yml"));
         scenarios.sort();
-        Listing { root: self.root.display().to_string(), runs, scenarios }
+        Listing { root: self.root.display().to_string(), runs, campaigns, scenarios }
     }
 
     fn record(&self, id: &str) -> PathBuf {
         self.root.join("runs").join(id).join("run.json")
     }
 
+    fn campaign(&self, id: &str) -> PathBuf {
+        self.root.join("runs").join(id).join("campaign.json")
+    }
+
+    fn campaign_summary(&self, id: String) -> CampaignSummary {
+        let head = std::fs::read_to_string(self.campaign(&id))
+            .map_err(|e| e.to_string())
+            .and_then(|s| serde_json::from_str::<CampaignHead>(&s).map_err(|e| e.to_string()));
+        let created_utc = created(&self.campaign(&id));
+        match head {
+            Ok(h) => CampaignSummary {
+                id,
+                name: h.campaign.name,
+                runs: h.summary.runs,
+                passed: h.summary.passed,
+                created_utc,
+                error: None,
+            },
+            Err(error) => {
+                CampaignSummary { name: id.clone(), id, runs: 0, passed: 0, created_utc, error: Some(error) }
+            }
+        }
+    }
+
+    pub fn open_campaign(&self, id: &str) -> Result<String, String> {
+        self.known(id)?;
+        std::fs::read_to_string(self.campaign(id)).map_err(|e| e.to_string())
+    }
+
+    /// Flies one run of a campaign again, alone, and records it in full.
+    pub fn member(&self, id: &str, index: u32) -> Result<RunResult, String> {
+        self.known(id)?;
+        self.recording(self.library("member", Some(&self.campaign(id)), &json!({ "index": index }).to_string())?)
+    }
+
+    /// What the library says of a record's inputs, as JSON.
+    pub fn describe(&self, inputs: &Value) -> Result<String, String> {
+        printed(self.library("describe", None, &inputs.to_string())?)
+    }
+
+    /// Only names that are in `runs/`, so that no path can lead outside it.
+    fn known(&self, id: &str) -> Result<(), String> {
+        if names(&self.root.join("runs")).iter().any(|n| n == id) {
+            Ok(())
+        } else {
+            Err(format!("no run named {id}"))
+        }
+    }
+
     fn summary(&self, id: String) -> RunSummary {
         let head = std::fs::read_to_string(self.record(&id))
             .map_err(|e| e.to_string())
             .and_then(|s| serde_json::from_str::<Head>(&s).map_err(|e| e.to_string()));
-        let created_utc = std::fs::read_to_string(self.record(&id).with_file_name("manifest.json"))
-            .ok()
-            .and_then(|s| serde_json::from_str::<Manifest>(&s).ok())
-            .map(|m| m.created_utc);
+        let created_utc = created(&self.record(&id));
         match head {
             Ok(h) => RunSummary {
                 id,
@@ -157,19 +234,20 @@ impl Workspace {
     }
 
     pub fn open(&self, id: &str) -> Result<String, String> {
-        if !names(&self.root.join("runs")).iter().any(|n| n == id) {
-            return Err(format!("no run named {id}"));
-        }
+        self.known(id)?;
         std::fs::read_to_string(self.record(id)).map_err(|e| e.to_string())
     }
 
     /// A scenario file, its vehicle if it has one, and the library's own schema, as JSON.
     pub fn scenario(&self, scenario: &str) -> Result<String, String> {
-        let done = self.library("show", scenario, "")?;
-        if done.status.success() {
-            Ok(String::from_utf8_lossy(&done.stdout).into_owned())
+        printed(self.library("show", Some(&self.listed(scenario)?), "")?)
+    }
+
+    fn listed(&self, scenario: &str) -> Result<PathBuf, String> {
+        if self.list().scenarios.iter().any(|n| n == scenario) {
+            Ok(Path::new("scenarios").join(scenario))
         } else {
-            Err(String::from_utf8_lossy(&done.stderr).into_owned())
+            Err(format!("no scenario named {scenario}"))
         }
     }
 
@@ -182,20 +260,20 @@ impl Workspace {
         changes: &Map<String, Value>,
     ) -> Result<RunResult, String> {
         let request = json!({ "guidance": guidance, "changes": changes }).to_string();
-        let done = self.library("run", scenario, &request)?;
+        self.recording(self.library("run", Some(&self.listed(scenario)?), &request)?)
+    }
+
+    fn recording(&self, done: Output) -> Result<RunResult, String> {
         let stdout = String::from_utf8_lossy(&done.stdout);
         let output = format!("{stdout}{}", String::from_utf8_lossy(&done.stderr));
         Ok(RunResult { id: recorded(&stdout), output })
     }
 
-    fn library(&self, action: &str, scenario: &str, input: &str) -> Result<Output, String> {
-        if !self.list().scenarios.iter().any(|n| n == scenario) {
-            return Err(format!("no scenario named {scenario}"));
-        }
+    fn library(&self, action: &str, file: Option<&Path>, input: &str) -> Result<Output, String> {
         let mut child = Command::new(uv())
             .current_dir(&self.root)
             .args(["run", "python", "-c", include_str!("library.py"), action])
-            .arg(Path::new("scenarios").join(scenario))
+            .args(file)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -205,6 +283,20 @@ impl Workspace {
         let _ = child.stdin.take().map(|mut pipe| pipe.write_all(input.as_bytes()));
         child.wait_with_output().map_err(|e| e.to_string())
     }
+}
+
+fn printed(done: Output) -> Result<String, String> {
+    if done.status.success() {
+        Ok(String::from_utf8_lossy(&done.stdout).into_owned())
+    } else {
+        Err(String::from_utf8_lossy(&done.stderr).into_owned())
+    }
+}
+
+/// When a record was made, by the manifest beside it.
+fn created(record: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(record.with_file_name("manifest.json")).ok()?;
+    serde_json::from_str::<Manifest>(&text).ok().map(|m| m.created_utc)
 }
 
 /// The run folder named on the library's last line. Its exit code cannot tell a failed run,
@@ -248,6 +340,14 @@ mod tests {
             std::fs::create_dir_all(&run).unwrap();
             std::fs::write(run.join("run.json"), body).unwrap();
         }
+        for (id, body) in [
+            ("many", r#"{"campaign":{"name":"m"},"summary":{"runs":20,"passed":19},"runs":[]}"#),
+            ("half", r#"{"campaign":"#),
+        ] {
+            let folder = dir.path().join("runs").join(id);
+            std::fs::create_dir_all(&folder).unwrap();
+            std::fs::write(folder.join("campaign.json"), body).unwrap();
+        }
         std::fs::create_dir_all(dir.path().join("scenarios")).unwrap();
         std::fs::write(dir.path().join("scenarios/s.yaml"), "").unwrap();
         std::fs::write(dir.path().join("secret.json"), "{}").unwrap();
@@ -266,6 +366,18 @@ mod tests {
         assert_eq!((by("dock").problem.as_deref(), by("dock").error.as_deref()), (Some("docking"), None));
         assert!(by("torn").error.is_some() && !by("torn").passed);
         assert_eq!(["good", "bad", "dock", "torn"].map(|id| by(id).sound()), [true, false, true, false]);
+    }
+
+    #[test]
+    fn campaigns_are_listed_apart_from_runs() {
+        let (_dir, w) = workspace();
+        let l = w.list();
+        assert!(l.runs.iter().all(|r| r.id != "many" && r.id != "half"));
+        let by = |id: &str| l.campaigns.iter().find(|c| c.id == id).unwrap();
+        assert_eq!((by("many").runs, by("many").passed, by("many").error.is_none()), (20, 19, true));
+        assert!(by("half").error.is_some());
+        assert!(w.open_campaign("many").is_ok());
+        assert!(w.open_campaign("../many").is_err() && w.open_campaign("good").is_err());
     }
 
     #[test]
@@ -294,6 +406,8 @@ mod tests {
         let dock: Value = serde_json::from_str(&w.scenario("docking.yaml").unwrap()).unwrap();
         assert!(dock["schema"]["scenario"]["properties"]["chaser"].is_object());
         assert_eq!((&dock["files"]["vehicle"], &dock["algorithms"]), (&Value::Null, &json!([])));
+        let asked = w.describe(&json!({ "scenario": dock["files"]["scenario"] })).unwrap();
+        assert_eq!(serde_json::from_str::<Value>(&asked).unwrap()["problem"], "docking");
         let changes = json!({ "scenario.chaser.mass_kg": -1 });
         let refused = w.run("docking.yaml", None, changes.as_object().unwrap()).unwrap();
         assert_eq!(refused.output.trim(), "chaser.mass_kg: Input should be greater than 0");
