@@ -15,6 +15,7 @@ from dataclasses import dataclass, replace
 from typing import Self
 
 import numpy as np
+from numpy.polynomial import Polynomial
 from numpy.typing import NDArray
 from pydantic import BaseModel, ConfigDict, model_validator
 from talaria_contracts import NS_PER_S, RigidNavigation
@@ -29,7 +30,7 @@ Vector = NDArray[np.float64]
 FACING = np.diag([-1.0, -1.0, 1.0])  # half a turn about z: noses meet, z axes agree
 AHEAD = np.array([1.0, 0.0, 0.0])
 PLAN_STEP_S = 0.5  # between the moments at which a path is looked at
-LEAST_LOOKS = 60  # however short it is, so that what lies between two looks is small
+LEAST_LOOKS = 60  # however short it is, to add up its push
 STAGES = ("holding", "meeting", "closing_in")
 STOPPING, STEADYING = "stopping", "steadying"
 
@@ -154,6 +155,7 @@ class Quintic:
     def __init__(self, start: tuple[Vector, Vector, Vector], end: tuple[Vector, Vector, Vector],
                  lasts_s: float):  # fmt: skip
         (p, v, a), (p1, v1, a1), t = start, end, lasts_s
+        self._lasts = t
         left = p1 - p - v * t - a * t**2 / 2
         speed, push = (v1 - v - a * t) * t, (a1 - a) * t**2
         self._c = np.array([
@@ -174,6 +176,20 @@ class Quintic:
         powers = np.vander(t, 6, increasing=True)
         push = powers[:, :4] * [2, 6, 12, 20]
         return powers @ self._c, push @ self._c[2:]
+
+    def extremes(self) -> tuple[float, float]:
+        """How near it comes to where places are measured from, and the most it pushes. Both lie at
+        an end or where a square stops changing, so nothing between two looks is missed."""
+        scaled = self._c * self._lasts ** np.arange(6)[:, None]  # with time from 0 to 1
+        out = []
+        for order in (0, 2):
+            axes = [Polynomial(c).deriv(order) for c in scaled.T]
+            square = sum((axis**2 for axis in axes), Polynomial([0.0]))
+            still = square.deriv().roots()
+            # A double root may stray off the real line. A look too many does no harm.
+            at = np.clip(still.real[np.abs(still.imag) < 1e-3], 0, 1)
+            out.append(np.sqrt(np.maximum(square(np.array([0.0, 1.0, *at])), 0.0)))
+        return float(out[0].min()), float(out[1].max()) / self._lasts**2
 
 
 @dataclass(frozen=True)
@@ -237,10 +253,11 @@ class Path:
         """The sum of all it asks for, the most it asks for at once, and how near it comes."""
         steps = max(self._steps, LEAST_LOOKS)
         t = np.linspace(0, self.end_s - self.start_s, steps + 1)
-        places, pushes = self._way.sample(t)
+        _, pushes = self._way.sample(t)
         size = np.linalg.norm(pushes, axis=1)
+        near, most = self._way.extremes()
         total = float((size[1:] + size[:-1]).sum() / 2 * t[1])
-        return total, float(size.max()), float(np.linalg.norm(places, axis=1).min())
+        return total, most, near
 
 
 class Follower:

@@ -656,8 +656,8 @@ def test_a_short_way_in_is_looked_at_between_its_ends():
     ]
     _, most, near = tumbling.Path(0, 0.5, *ends).pushing()
     # A quintic from rest to rest pushes hardest a fifth of the way in: 10 / sqrt 3 times d / t^2.
-    assert most == pytest.approx(10 / math.sqrt(3) * 12 / 0.5**2, rel=2e-3)
-    assert near < 0.3
+    assert most == pytest.approx(10 / math.sqrt(3) * 12 / 0.5**2, rel=1e-9)
+    assert near < 1e-6
 
 
 def test_coming_too_near_on_the_way_is_caught(flown, half):
@@ -1007,3 +1007,21 @@ def test_momentum_is_held_against_what_the_two_exchange(caught, flown, log):
     limits = {c.name: c.limit for c in caught.checks}
     assert limits["free: momentum against the tide"] == pytest.approx(1e-6 * exchanged, rel=1e-3)
     assert np.linalg.norm(apart) > 1.2 * log["closing_m_s"][k]
+
+
+def test_the_nearest_and_the_hardest_of_a_curve_are_found_exactly():
+    rng = np.random.default_rng(4)
+    for _ in range(50):
+        lasts = rng.uniform(0.5, 60)
+        start, end = (
+            (rng.normal(size=3) * 5, rng.normal(size=3) * 5 / lasts, rng.normal(size=3) / lasts**2)
+            for _ in range(2)
+        )
+        way = tumbling.Quintic(start, end, lasts)
+        places, pushes = way.sample(np.linspace(0, lasts, 20_001))
+        near, most = way.extremes()
+        looked = np.linalg.norm(places, axis=1).min(), np.linalg.norm(pushes, axis=1).max()
+        assert near <= looked[0] + 1e-9 and most >= looked[1] * (1 - 1e-9)
+        assert near == pytest.approx(looked[0], abs=1e-2) and most == pytest.approx(
+            looked[1], rel=1e-5
+        )

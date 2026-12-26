@@ -202,7 +202,8 @@ class Scenario(ScenarioBase):
             raise ValueError("both craft's thrusters must keep the same window and tick")
         if self.pair and self.pair.holder == "target" and jets is None:
             raise ValueError("a target without thrusters cannot steer the pair")
-        if self.reference and float(np.linalg.norm(self.flight.phases[0].to_m)) <= 10:
+        start = np.array(self.flight.phases[0].to_m) + [0.0, *self.flight.aim_error_m]
+        if self.reference and float(np.linalg.norm(start)) <= 10:
             raise ValueError("a flight compared with a real one must start beyond 10 m")
         return self
 

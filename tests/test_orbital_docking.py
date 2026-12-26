@@ -368,6 +368,11 @@ def test_the_real_flight_is_compared_at_its_own_times():
     with pytest.raises(ValidationError, match="beyond 10 m"):
         scenario(reference={"source": "", "range": readings[::-1]}, flight={"phases": far})
     with pytest.raises(ValidationError, match="start beyond 10 m"):
+        scenario(
+            reference={"source": "", "range": readings},
+            flight={"phases": [near[0] | {"to_m": [9.9, 2, 0]}, *near[1:]], "aim_error_m": [-2, 0]},
+        )
+    with pytest.raises(ValidationError, match="start beyond 10 m"):
         scenario(reference={"source": "", "range": readings}, flight={"phases": near})
 
 

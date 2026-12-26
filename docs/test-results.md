@@ -590,7 +590,8 @@ could only show in a scenario nobody has written yet. Of the flights compared be
 
 - **A stray pulse.** When the hooks closed within a thruster window, what was left of the target's last pulse was fired and not counted.
   It made the peak twist on the hooks 397 N m. It is 266 N m.
-- **A way in was looked at every half second**, so a very short one could pass through its target unseen. And nothing compared what was
+- **A way in was looked at every half second**, so a very short one could pass through its target unseen. How near it comes, and its
+  hardest push, are now found exactly. And nothing compared what was
   flown with the keep-out sphere. A check now does: 2.08 m, where 1.9 m is allowed.
 - **Pumped flow could overshoot** in a step that crossed the end of its ramp. Steps now stop there.
 - **A test had stopped testing.** The shortcut that leaves out the second flight of most tests had been given to one that is about it.
