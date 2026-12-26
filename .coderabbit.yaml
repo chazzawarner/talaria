@@ -10,3 +10,5 @@ reviews:
     - "!ui/tests/fixtures/**"
     - "!ui/tests/scenarios/**"
     - "!packages/basilisk/vendor/**"
+    - "!scenarios/**"
+    - "!tests/cases/**"
