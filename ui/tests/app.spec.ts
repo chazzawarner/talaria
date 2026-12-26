@@ -53,6 +53,19 @@ async function rate(page: Page, seconds: number, play: () => Promise<void>, paus
   return (last[1] - first[1]) / (last[0] - first[0])
 }
 
+// If Chromium falls back to SwiftShader, every test still passes, only far more slowly.
+test('Chromium on Linux does not draw with SwiftShader', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium' || process.platform !== 'linux', 'only Chromium on Linux is told what to draw with')
+  const renderer = await page.evaluate(() => {
+    const gl = document.createElement('canvas').getContext('webgl2')
+    const info = gl?.getExtension('WEBGL_debug_renderer_info')
+    return info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'no WebGL'
+  })
+  console.log(`Chromium draws with ${renderer}`)
+  expect(renderer).not.toMatch(/SwiftShader|no WebGL/)
+  if (process.env.CI) expect(renderer).toContain('llvmpipe')
+})
+
 test('a passing run says so once and draws', async ({ page }) => {
   await start(page)
   expect(await alarms(page)).toBe(0)
@@ -490,14 +503,24 @@ const PROBLEMS: [string, 'Passed' | 'Failed', string[]][] = [
   ['mars_touchdown_tips_over', 'Failed', ['Position', 'Velocity', 'Leg Stroke', 'Thrust', 'Contact Force', 'Tilt']],
   ['szmuk2018_out_of_plane', 'Passed', ['Position', 'Velocity', 'Thrust', 'Tilt', 'Turn Rate', 'Gimbal']],
   ['blue_ghost_m1', 'Passed', ['Altitude', 'Velocity', 'Thrust', 'RCS Firing', 'Tilt', 'Leg Crush']],
+  ['crew_dragon_demo2', 'Passed', ['Range', 'Closing Speed', 'Lateral Offset', 'Misalignment', 'Thrusters Firing', 'Ring Stroke']],
+  ['crew_dragon_off_centre', 'Failed', ['Range', 'Closing Speed', 'Lateral Offset', 'Misalignment', 'Thrusters Firing', 'Ring Stroke']],
+  ['artemis_iii_docking', 'Passed', ['Range', 'Closing Speed', 'Lateral Offset', 'Thrusters Firing', 'Target Thrusters Firing', 'Pair Attitude Error']],
+  ['artemis_iii_orion_not_told', 'Failed', ['Range', 'Closing Speed', 'Lateral Offset', 'Thrusters Firing', 'Target Thrusters Firing', 'Pair Attitude Error']],
+  ['clearspace_1_proba_1', 'Passed', ['Gap', 'Turn Rate', 'Lateral Offset', 'Arm Joints', 'Arm Load', 'Thrusters Firing']],
+  ['clearspace_1_too_fast', 'Failed', ['Gap', 'Turn Rate', 'Lateral Offset', 'Arm Joints', 'Arm Load', 'Thrusters Firing']],
+  ['perseverance', 'Passed', ['Rover Position', 'Stage Velocity', 'Lean', 'Engine Thrust', 'Mass Held Up', 'Bridle Pull']],
+  ['perseverance_let_go_too_soon', 'Failed', ['Rover Position', 'Stage Velocity', 'Lean', 'Engine Thrust', 'Mass Held Up', 'Bridle Pull']],
+  ['starship_flight15', 'Passed', ['Height Above Arms', 'Velocity', 'Pitch', 'Throttle', 'Flap Fold', 'Arm Travel']],
+  ['starship_engine_out', 'Failed', ['Height Above Arms', 'Velocity', 'Pitch', 'Throttle', 'Flap Fold', 'Arm Travel']],
+  ['starship_refuelling', 'Passed', ['Range', 'Closing Speed', 'Chaser Propellant', 'Target Propellant', 'Flow', 'Attitude Error']],
+  ['starship_refuelling_unsettled', 'Failed', ['Range', 'Closing Speed', 'Chaser Propellant', 'Target Propellant', 'Flow', 'Attitude Error']],
   ['carter1991_case3', 'Passed', ['Position', 'Velocity', 'Burns', 'Error Of Linear Plan']],
 ]
 for (const [name, verdict, plots] of PROBLEMS)
-  test(`${name} opens, draws and plays`, async ({ page, browserName }) => {
-    // It would be over half of Chromium's time. WebKit draws the Moon here too, and is what the app uses.
-    test.skip(name === 'blue_ghost_m1' && browserName === 'chromium' && process.platform === 'linux', 'too slow without a graphics card')
-    // Without a graphics card each frame of the Moon and the modelled lander takes seconds.
-    if (name === 'blue_ghost_m1' && process.platform === 'linux') test.setTimeout(180_000)
+  test(`${name} opens, draws and plays`, async ({ page }) => {
+    // Without a graphics card each frame of a real place and a modelled craft is slow to draw.
+    if (/^(blue_ghost|crew_dragon|starship|artemis|clearspace|perseverance)/.test(name) && process.platform === 'linux') test.setTimeout(180_000)
     await start(page)
     await open(page, `^${name} `)
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(name)
@@ -519,6 +542,8 @@ for (const [name, verdict, plots] of PROBLEMS)
     await expect(page.getByRole('status', { name: 'State' })).toBeVisible()
     await page.waitForTimeout(200)
     await page.screenshot({ path: shots() + `${name}-close.png` })
+    const [card, view] = [(await page.getByRole('status', { name: 'State' }).boundingBox())!, (await page.locator('.trajectory').boundingBox())!]
+    expect(card.x + card.width).toBeLessThanOrEqual(view.x + view.width)
     await page.keyboard.press('Home')
     await page.getByRole('button', { name: 'Play', exact: true }).click()
     await expect.poll(async () => Number(await page.getByTestId('playhead').getAttribute('data-time'))).toBeGreaterThan(0)

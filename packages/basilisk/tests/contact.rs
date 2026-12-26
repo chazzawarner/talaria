@@ -279,3 +279,56 @@ fn wrong_names_and_models_are_refused() {
     s.advance(MS).unwrap();
     assert!(s.set_velocity("a", [0.0; 3], [0.0; 3]).is_err()); // too late
 }
+
+#[test]
+fn a_latch_keeps_its_grip_while_a_body_burns() {
+    let mut s = Scene::new(BALLS, [0.0; 3], MS, &[]).unwrap();
+    s.set_velocity("a", [-0.1, 0.0, 0.0], [0.0; 3]).unwrap();
+    s.advance(5 * S).unwrap(); // away from where the model was drawn
+    let apart = |s: &Scene| s.body("b").unwrap().position_m[0] - s.body("a").unwrap().position_m[0];
+    s.latch("latch", true).unwrap();
+    let held = apart(&s);
+    s.burn("b", 0.05).unwrap();
+    s.advance(10 * S).unwrap();
+    assert!((apart(&s) - held).abs() < 1e-3, "{held} {}", apart(&s));
+}
+
+#[test]
+fn each_body_feels_only_what_touches_it() {
+    // A disc on a slab on a bench, with gravity a little aslant so that friction has work to do. MuJoCo puts a
+    // disc before a box, so the lower of the two comes second in one pair and the upper in the other.
+    const STACK: &str = r#"<mujoco><default><geom friction="1"/></default><worldbody>
+      <body name="disc" pos="0 0 0.35"><freejoint/><geom type="cylinder" size="0.2 0.05" mass="3"/></body>
+      <body name="bench"><geom type="box" size="1 1 0.1"/></body>
+      <body name="slab" pos="0 0 0.2"><freejoint/><geom type="box" size="0.4 0.3 0.1" mass="10"/></body>
+    </worldbody></mujoco>"#;
+    let mut s = Scene::new(STACK, [0.5, -0.3, -10.0], 2 * MS, &[]).unwrap();
+    s.advance(S).unwrap();
+    let pairs = [
+        ("slab", "disc", -3.0),
+        ("disc", "slab", 3.0),
+        ("slab", "bench", 13.0),
+        ("bench", "slab", -13.0),
+        ("disc", "bench", 0.0),
+    ];
+    let mut mean = [[0.0; 4]; 5];
+    let samples = 200;
+    for _ in 0..samples {
+        let next = s.time_ns() + 2 * MS;
+        s.advance(next).unwrap();
+        for (sum, (on, by, _)) in mean.iter_mut().zip(pairs) {
+            let (f, pressing) = s.touch(on, by).unwrap();
+            for (total, x) in sum.iter_mut().zip([f[0], f[1], f[2], pressing]) {
+                *total += x / f64::from(samples);
+            }
+        }
+    }
+    for (got, (_, _, carried)) in mean.iter().zip(pairs) {
+        // What is carried is held up, and held back along the slope.
+        let expected = [-0.5, 0.3, 10.0].map(|g| g * carried);
+        close(&got[..2], &expected[..2], 0.02);
+        close(&got[2..3], &expected[2..], 0.05);
+        close(&got[3..], &[expected[2].abs()], 0.05);
+    }
+    assert!(matches!(s.touch("slab", "lid"), Err(Error::NoSuchName(_))));
+}

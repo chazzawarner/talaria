@@ -1,0 +1,74 @@
+schema: talaria.orbital_docking/1
+name: crew_dragon_demo2
+description: >-
+  SpaceX's Crew Dragon docks with the International Space Station, 31 May 2020: from 400 m below to
+  hooks closed. docs/crew-dragon.md says what is published, measured, inferred and chosen.
+frame: LVLH_ROTATING
+orbit: {mu_m3_s2: 3.986004418e+14, radius_m: 6787000} # from the speed on the broadcast
+chaser:
+  visual: crew_dragon
+  mass_kg: 12519
+  # Inertia and docking plane interpolated between the design cases of the docking standard.
+  inertia_kg_m2: [29000, 56500, 56500]
+  port_m: 3.8
+  thrusters: # the 12 Dracos round the capsule; the 4 under the nose cone stayed off
+    thrust_n: 400
+    isp_s: 300
+    window_ms: 500 # chosen
+    tick_ms: 20 # chosen
+    # Four clusters placed from photographs. Which way each fires is inferred.
+    layout:
+      - {position_m: [1.85, 0.875, 1.516], exhaust: [0.766, 0.321, 0.557]}
+      - {position_m: [1.25, 0.875, 1.516], exhaust: [-0.766, 0.321, 0.557]}
+      - {position_m: [1.65, 0.875, 1.516], exhaust: [0.000, 0.985, 0.174]}
+      - {position_m: [1.85, -0.875, 1.516], exhaust: [0.766, -0.321, 0.557]}
+      - {position_m: [1.25, -0.875, 1.516], exhaust: [-0.766, -0.321, 0.557]}
+      - {position_m: [1.65, -0.875, 1.516], exhaust: [0.000, -0.985, 0.174]}
+      - {position_m: [1.85, 0.875, -1.516], exhaust: [0.766, 0.321, -0.557]}
+      - {position_m: [1.25, 0.875, -1.516], exhaust: [-0.766, 0.321, -0.557]}
+      - {position_m: [1.65, 0.875, -1.516], exhaust: [0.000, 0.985, -0.174]}
+      - {position_m: [1.85, -0.875, -1.516], exhaust: [0.766, -0.321, -0.557]}
+      - {position_m: [1.25, -0.875, -1.516], exhaust: [-0.766, -0.321, -0.557]}
+      - {position_m: [1.65, -0.875, -1.516], exhaust: [0.000, -0.985, -0.174]}
+target:
+  visual: iss
+  mass_kg: 419725
+  # From a NASA model of the station at 400 t.
+  inertia_kg_m2: [1.02e+8, 0.91e+8, 1.64e+8]
+  cross_inertia_kg_m2: [6.96e+6, 5.48e+6, -5.9e+5]
+  port_m: [20.0, 0, 2.0] # from the docking standard
+  attitude_hold: {bandwidth_rad_s: 0.01, max_torque_n_m: 1000} # chosen
+mechanism: # chosen: the ring's springs, dampers and reach are not published
+  travel_m: 0.3
+  stiffness_n_m: 3000
+  damping_n_s_m: 6300
+  tilt_stiffness_n_m_rad: 20000
+  tilt_damping_n_m_s_rad: 50000
+  settle_s: 60
+  retracted_s: 259 # as called on the broadcast
+  peak_load_n: 3500
+flight:
+  acceleration_m_s2: 0.01
+  bandwidth_rad_s: 0.1
+  attitude_bandwidth_rad_s: 0.2
+  phases:
+    - {name: waypoint_0, kind: hold, to_m: [0, 0, 400], duration_s: 60}
+    - {name: transfer, kind: transfer, to_m: [220, 0, 0], duration_s: 1200}
+    - {name: waypoint_1, kind: hold, to_m: [220, 0, 0], duration_s: 60}
+    - {name: closing_in, kind: straight, to_m: [176, 0, 0], speed_m_s: 0.3}
+    - {name: manual_test, kind: hold, to_m: [176, 0, 0], duration_s: 120}
+    - {name: approach, kind: straight, to_m: [20, 0, 0], speed_m_s: 0.3}
+    - {name: waypoint_2, kind: hold, to_m: [20, 0, 0], duration_s: 129}
+    - {name: final_approach, kind: straight, to_m: [0, 0, 0], speed_m_s: 0.08} # as on NASA's display
+truth: {give_up_s: 3600}
+gates: {keep_out_m: 200}
+reference:
+  source: >-
+    NASA TV broadcast and NASA's video of the docking, 31 May 2020: ranges drawn on the picture, shown
+    on a flight controller's display, or called out. Contact is where the picture shows it, 3.2 s
+    before soft capture was called
+  range: # seconds before contact, metres
+    [
+    [784.8, 140], [771.3, 135], [668.8, 100], [526.8, 60], [418.8, 30], [369.8, 20], [240.8, 20],
+    [120.8, 10], [59.8, 5], [49.8, 4], [36.3, 3.12], [32.3, 2.83], [22.8, 2], [16.8, 1.7], [12.8, 1],
+    ]

@@ -4,19 +4,21 @@ import { blank, changes, partProblem, problem, settings, type ScenarioFile } fro
 
 const file: ScenarioFile = JSON.parse(readFileSync('tests/scenario.json', 'utf8'))
 const all = settings(file, 'gfold')
-const others = ['docking', 'mars_touchdown', 'szmuk2018_out_of_plane', 'carter1991_case3', 'blue_ghost_m1', 'mars_descent_noisy'].map((n) => JSON.parse(readFileSync(`tests/scenarios/${n}.json`, 'utf8')) as ScenarioFile)
+const others = ['docking', 'mars_touchdown', 'szmuk2018_out_of_plane', 'carter1991_case3', 'blue_ghost_m1', 'crew_dragon_demo2', 'starship_flight15', 'starship_refuelling', 'artemis_iii_docking', 'mars_descent_noisy', 'clearspace_1_proba_1', 'perseverance'].map((n) => JSON.parse(readFileSync(`tests/scenarios/${n}.json`, 'utf8')) as ScenarioFile)
 const at = (path: string) => all.find((s) => s.path === path)!
 
-/** Readings from the real flight are evidence, not settings. Neither is a list with nothing in it. */
-const NOT_SET = /\.retargets$|\.reference\./
+/** Readings from the real flight are evidence, not settings. Neither is a list with nothing in it, nor a whole part that is left out. */
+const NOT_SET = /\.pair$|\.target\.thrusters$|\.retargets$|\.dead_engines$|\.reference($|\.)/
 
 test('every number in the scenario and vehicle is a setting, except drawing hints and measurements', () => {
   const numbers = (v: unknown, path: string): string[] =>
-    typeof v === 'number' || v === null || (Array.isArray(v) && v.every((x) => typeof x === 'number')) ? [path]
+    typeof v === 'number' || v === null || (Array.isArray(v) && v.every((x) => typeof x === 'number' || x === null)) ? [path]
       : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => numbers(x, `${path}.${k}`)) : []
   for (const f of [file, ...others]) {
     const expected = [...numbers(f.files.scenario, 'scenario'), ...numbers(f.files.vehicle, 'vehicle')]
       .filter((p) => !p.includes('.visual.') && !NOT_SET.test(p)).map((p) => p.replace(/final_time\.(search|fixed)_s/, 'final_time'))
+      // A list that may hold any number of numbers is set one at a time.
+      .flatMap((p) => (p.endsWith('.around_deg') ? [`${p}.0`, `${p}.1`] : [p]))
     expect(settings(f, f.files.scenario.guidance?.algorithm ?? '').map((s) => s.path).sort()).toEqual(expected.sort())
   }
 })
@@ -92,4 +94,79 @@ test('what is inside a list can be set: each phase of a flight has its own group
   expect(at('lander.rcs.positions_m.3')).toMatchObject({ group: 'Lander', label: 'Position 4', parts: ['x', 'y'], unit: 'm' })
   const { send } = changes(moon, all, { 'scenario.flight.phases.1.duration_s': 50 })
   expect(send).toEqual({ 'scenario.flight.phases.1.duration_s': 50, 'scenario.name': 'blue_ghost_m1_edited', 'scenario.description': 'Edited from blue_ghost_m1. Pitch Over, Duration: 50 s (was 60 s).' })
+})
+
+test("a docking in orbit names its phases, its thrusters and both craft's parts", () => {
+  const dragon = others[5]!
+  const all = settings(dragon, '')
+  const at = (path: string) => all.find((s) => s.path === `scenario.${path}`)!
+  const groups = [...new Set(all.map((s) => s.group))]
+  expect(groups).toEqual(expect.arrayContaining(['Orbit', 'Chaser', 'Target', 'Docking Ring', 'Capture Limits', 'Waypoint 0', 'Transfer', 'Manual Test', 'Final Approach', 'Pass Limits']))
+  expect(at('flight.phases.7.speed_m_s')).toMatchObject({ group: 'Final Approach', label: 'Speed', unit: 'm/s', was: 0.08 })
+  expect(at('flight.phases.1.to_m')).toMatchObject({ group: 'Transfer', parts: ['x', 'y', 'z'] })
+  expect(at('chaser.thrusters.layout.3.exhaust')).toMatchObject({ group: 'Chaser', label: 'Thruster 4 Exhaust', parts: ['x', 'y', 'z'] })
+  expect(at('mechanism.tilt_damping_n_m_s_rad')).toMatchObject({ label: 'Tilt Damping', unit: 'N m s/rad' })
+  expect(all.filter((s) => !s.label.trim()).map((s) => s.path)).toEqual([])
+  expect(new Set(all.map((s) => `${s.group} ${s.label} ${s.unit}`)).size).toBe(all.length)
+})
+
+test("a tower catch names its engine phases, and the ship's and the tower's parts", () => {
+  const all = settings(others[6]!, '')
+  const at = (path: string) => all.find((s) => s.path === `scenario.${path}`)!
+  expect([...new Set(all.map((s) => s.group))]).toEqual(expect.arrayContaining(['Start', 'Ship', 'Tower', 'Air', 'Three Engines', 'Two Engines', 'Pass Limits', 'Actual Conditions']))
+  expect(at('flight.phases.0.target_m')).toMatchObject({ parts: ['Along The Arms', 'Across', 'Up'], was: [null, 0, 110], optional: false })
+  expect((at('flight.phases.0.target_m') as unknown as { limits: { optional: boolean }[] }).limits.map((l) => l.optional)).toEqual([true, false, false])
+  expect(at('air.wind_m_s')).toMatchObject({ parts: ['East', 'North', 'Up'] })
+  expect(at('tower.stiffness_n_m')).toMatchObject({ group: 'Tower', unit: 'N/m' })
+  expect(at('ship.shape.aft.folded_deg')).toMatchObject({ group: 'Ship', unit: '°', was: 80 })
+  expect(all.filter((s) => !s.label.trim()).map((s) => s.path)).toEqual([])
+  const names = all.map((s) => `${s.group} | ${s.label} | ${s.unit}`)
+  expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([])
+})
+
+test('a docking that flies on as one has settings for both craft and for the joined flight', () => {
+  const all = settings(others[8]!, '')
+  const at = (path: string) => all.find((s) => s.path === `scenario.${path}`)!
+  expect(at('pair.turn_deg')).toMatchObject({ group: 'Joined Flight', label: 'Turn', unit: '°', parts: ['x', 'y', 'z'], was: [0, 0, 15] })
+  expect(at('pair.acceleration_deg_s2')).toMatchObject({ group: 'Joined Flight', label: 'Turn Acceleration', unit: '°/s²' })
+  expect(at('target.thrusters.layout.11.exhaust')).toMatchObject({ group: 'Target', label: 'Thruster 12 Exhaust' })
+  expect(at('target.start_rate_deg_s')).toMatchObject({ group: 'Target', unit: '°/s' })
+  expect(at('gates.hooks.bending_n_m')).toMatchObject({ group: 'Pass Limits', unit: 'N m' })
+  expect(all.filter((s) => !s.label.trim()).map((s) => s.path)).toEqual([])
+  const names = all.map((s) => `${s.group} | ${s.label} | ${s.unit}`)
+  expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([])
+})
+
+test('settings of a catch are named by what they do, and those of each kind of arm are a group', () => {
+  const all = settings(others.at(-2)!, '')
+  const at = (path: string) => all.find((s) => s.path === `scenario.${path}`)!
+  expect(at('chaser.arms.0.links.1.closed_deg')).toMatchObject({ group: 'Capture Arms', label: 'Link 2 Closed', unit: '°' })
+  expect(at('chaser.arms.1.forward_m').group).toBe('Blocker Arms')
+  expect(at('target.tumble_deg_s')).toMatchObject({ group: 'Target', label: 'Tumble', unit: '°/s' })
+  expect([at('believed.mass_kg').group, at('closing.gripping_s').group, at('stop.rest_s').group]).toEqual(['Assumed Target', 'Closing The Arms', 'Joined Flight'])
+  const names = all.map((s) => `${s.group}, ${s.label}`)
+  expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([])
+})
+
+test('the settings of a sky crane say which engine, which leg and which part of the flight', () => {
+  const all = settings(others.at(-1)!, '')
+  const of = (path: string) => { const s = all.find((x) => x.path === `scenario.${path}`)!; return [s.group, s.label, s.unit, 'parts' in s ? s.parts : undefined] }
+  expect(of('stage.engines.layout.2.exhaust')).toEqual(['Descent Stage', 'Engine 3 Exhaust', '', ['x', 'y', 'z']])
+  expect(of('rover.legs.wheels_ahead_m')).toEqual(['Rover', 'Wheels Ahead', 'm', ['Front', 'Middle', 'Rear']])
+  expect(of('rover.eyes_m.1')).toEqual(['Rover', 'Bridle Eye 2', 'm', ['x', 'y', 'z']])
+  expect(of('rover.legs.pivot_m')).toEqual(['Rover', 'Leg Pivot', 'm', ['Ahead', 'Up']])
+  expect(of('flight.pay_out.duration_s')).toEqual(['Flight', 'Pay Out Duration', 's', undefined])
+  expect(of('flight.hanging.steering')).toEqual(['Flight', 'Two Bodies Steering', '', undefined])
+  expect(of('initial.position_m')).toEqual(['Start', 'Position', 'm', ['East', 'North', 'Up']])
+  // Two settings of a group that share a name could not be told apart.
+  const names = all.map((s) => `${s.group}, ${s.label}`)
+  expect(names.filter((n, i) => names.indexOf(n) !== i)).toEqual([])
+  expect(all.map((s) => s.label).filter((l) => l.includes('_'))).toEqual([])
+})
+
+test('how fast a throttle moves and how a bridle damps end alike, and are not in the same unit', () => {
+  const landing = settings(others.find((f) => f.files.scenario.name === 'perseverance')!, '')
+  const unit = (path: string) => landing.find((s) => s.path === path)!.unit
+  expect(unit('scenario.stage.engines.slew_n_s')).toBe('N/s')
+  expect(unit('scenario.bridles.damping_n_s')).toBe('N s')
 })

@@ -6,7 +6,7 @@ import { openCampaign, openMember, openRun, runScenario, useStore } from './stor
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 /** These are meant to fail. Every other scenario is meant to pass. */
-const FAIL = ['docking_too_fast.yaml', 'mars_descent_infeasible.yaml', 'mars_touchdown_tips_over.yaml']
+const FAIL = ['artemis_iii_orion_not_told.yaml', 'clearspace_1_too_fast.yaml', 'crew_dragon_off_centre.yaml', 'docking_too_fast.yaml', 'mars_descent_infeasible.yaml', 'mars_touchdown_tips_over.yaml', 'perseverance_let_go_too_soon.yaml', 'starship_engine_out.yaml', 'starship_refuelling_unsettled.yaml']
 
 /** Drives the real program in a hidden window: list, run, open, draw. See scripts/smoke.sh. */
 export async function smoke() {

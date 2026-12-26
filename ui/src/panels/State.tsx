@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { reading } from '../format'
 import type { RunRecord } from '../record'
-import { partColor, valueAt, type Signal } from '../signals'
+import { partColor, split, valueAt, type Signal } from '../signals'
 import { hover } from '../store'
 
 const shown = (s: Signal, part: number, k: number) => {
@@ -23,7 +23,7 @@ export function useTip<T extends object>(record: RunRecord, panel: RefObject<HTM
 }
 
 /** What the given signals read at one row, beside the pointer. */
-export function State({ all, time, k, x, y }: { all: Signal[]; time: number[]; k: number; x: number; y: number }) {
+export function State({ all: given, time, k, x, y }: { all: Signal[]; time: number[]; k: number; x: number; y: number }) {
   const card = useRef<HTMLDivElement>(null)
   // Beside the pointer on whichever side has room, and never past the panel's edge.
   useLayoutEffect(() => {
@@ -35,6 +35,7 @@ export function State({ all, time, k, x, y }: { all: Signal[]; time: number[]; k
     el.style.left = `${Math.max(8, left)}px`
     el.style.top = `${Math.max(8, Math.min(y + 14, panel.clientHeight - el.offsetHeight - 8))}px`
   })
+  const all = given.flatMap(split)
   const parts = Math.max(...all.map((s) => s.parts.length))
   // Signals whose parts have the same names share one heading: East means nothing for a turn about a body axis.
   const names = (s: Signal) => (s.parts.length > 1 ? s.parts.join() : '')

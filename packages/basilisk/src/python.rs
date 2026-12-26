@@ -3,8 +3,8 @@
 use pyo3::{exceptions::PyValueError, prelude::*};
 
 use crate::{
-    BASILISK_COMMIT, Body, Craft, CraftState, Error, Event, Gravity, MAX_STEP_NS, PointMass, Push,
-    Scene, State, Totals, Vehicle,
+    Air, BASILISK_COMMIT, Body, Craft, CraftState, Error, Event, Gravity, MAX_STEP_NS, Orbit,
+    Plate, PointMass, Push, Rope, Scene, Slice, State, Totals, Vehicle,
 };
 
 impl From<Error> for PyErr {
@@ -142,6 +142,8 @@ impl PyCraft {
     }
 }
 
+type PlateRow = ([f64; 3], [f64; 3], [f64; 3], [f64; 3], f64);
+
 #[pyclass(unsendable, name = "Scene")]
 struct PyScene(Scene);
 
@@ -157,6 +159,35 @@ impl PyScene {
     ) -> PyResult<Self> {
         let sites: Vec<_> = sites.iter().map(String::as_str).collect();
         Ok(Self(Scene::new(model, gravity_m_s2, step_ns, &sites)?))
+    }
+
+    /// `orbit` is the planet's gravitational parameter, then the origin's position and velocity.
+    #[staticmethod]
+    #[pyo3(signature = (model, *, orbit, step_ns, sites, motors))]
+    fn in_orbit(
+        model: &str,
+        orbit: (f64, [f64; 3], [f64; 3]),
+        step_ns: u64,
+        sites: Vec<String>,
+        motors: Vec<String>,
+    ) -> PyResult<Self> {
+        let sites: Vec<_> = sites.iter().map(String::as_str).collect();
+        let motors: Vec<_> = motors.iter().map(String::as_str).collect();
+        let (mu_m3_s2, position_m, velocity_m_s) = orbit;
+        let orbit = Orbit {
+            mu_m3_s2,
+            position_m,
+            velocity_m_s,
+        };
+        Ok(Self(Scene::in_orbit(
+            model, orbit, step_ns, &sites, &motors,
+        )?))
+    }
+
+    /// Position and velocity of a falling origin.
+    #[getter]
+    fn origin(&self) -> Option<([f64; 3], [f64; 3])> {
+        self.0.origin().map(|o| (o.position_m, o.velocity_m_s))
     }
 
     #[getter]
@@ -177,8 +208,120 @@ impl PyScene {
         Ok(self.0.push(site, force_n, torque_n_m)?)
     }
 
+    fn drive(&mut self, joint: &str, effort: f64) -> PyResult<()> {
+        Ok(self.0.drive(joint, effort)?)
+    }
+
+    /// `air` is density, scale height, wind and the drag areas along the axis from ahead and behind; a
+    /// slice is its place along z, drag area and growth; a plate its hinge, axis, arm, normal and drag area.
+    fn fly_in(
+        &mut self,
+        site: &str,
+        air: (f64, f64, [f64; 3], f64, f64),
+        slices: Vec<[f64; 3]>,
+        plates: Vec<PlateRow>,
+    ) -> PyResult<()> {
+        let (density_kg_m3, scale_height_m, wind_m_s, nose_drag_area_m2, tail_drag_area_m2) = air;
+        let air = Air {
+            density_kg_m3,
+            scale_height_m,
+            wind_m_s,
+            nose_drag_area_m2,
+            tail_drag_area_m2,
+        };
+        let slice = |[z_m, drag_area_m2, growth_m2]: [f64; 3]| Slice {
+            z_m,
+            drag_area_m2,
+            growth_m2,
+        };
+        let plate = |(hinge_m, axis, arm_m, normal, drag_area_m2)| Plate {
+            hinge_m,
+            axis,
+            arm_m,
+            normal,
+            drag_area_m2,
+        };
+        let slices: Vec<_> = slices.into_iter().map(slice).collect();
+        let plates: Vec<_> = plates.into_iter().map(plate).collect();
+        Ok(self.0.fly_in(site, air, &slices, &plates)?)
+    }
+
+    fn set_plate(&mut self, plate: usize, angle_rad: f64) -> PyResult<()> {
+        Ok(self.0.set_plate(plate, angle_rad)?)
+    }
+
+    /// Force and torque at the site, in its axes.
+    fn air_load(&self) -> PyResult<([f64; 3], [f64; 3])> {
+        Ok(self.0.air_load()?)
+    }
+
+    fn burn(&mut self, body: &str, flow_kg_s: f64) -> PyResult<()> {
+        Ok(self.0.burn(body, flow_kg_s)?)
+    }
+
+    fn hold_in_tank(
+        &mut self,
+        body: &str,
+        joint: &str,
+        kg_per_m: f64,
+        bottom_m: f64,
+        top_m: f64,
+    ) -> PyResult<()> {
+        Ok(self
+            .0
+            .hold_in_tank(body, joint, kg_per_m, bottom_m, top_m)?)
+    }
+
+    fn pipe(&mut self, from: &str, to: &str, through: Vec<String>) -> PyResult<usize> {
+        let through: Vec<_> = through.iter().map(String::as_str).collect();
+        Ok(self.0.pipe(from, to, &through)?)
+    }
+
+    fn pump(&mut self, pipe: usize, flow_kg_s: f64, over_ns: u64) -> PyResult<()> {
+        Ok(self.0.pump(pipe, flow_kg_s, over_ns)?)
+    }
+
+    fn rope(
+        &mut self,
+        tendon: &str,
+        stiffness_n: f64,
+        damping_n_s: f64,
+        paid_m: f64,
+    ) -> PyResult<usize> {
+        Ok(self.0.rope(tendon, stiffness_n, damping_n_s, paid_m)?)
+    }
+
+    fn pay_out(
+        &mut self,
+        rope: usize,
+        by_m: f64,
+        over_ns: u64,
+        gathering_ns: u64,
+        slowing_ns: u64,
+    ) -> PyResult<()> {
+        Ok(self
+            .0
+            .pay_out(rope, by_m, over_ns, gathering_ns, slowing_ns)?)
+    }
+
+    fn cut(&mut self, rope: usize) -> PyResult<()> {
+        Ok(self.0.cut(rope)?)
+    }
+
+    fn rope_state(&self, rope: usize) -> PyResult<Rope> {
+        Ok(self.0.rope_state(rope)?)
+    }
+
+    fn mass(&self, name: &str) -> PyResult<f64> {
+        Ok(self.0.mass(name)?)
+    }
+
     fn latch(&mut self, name: &str, closed: bool) -> PyResult<()> {
         Ok(self.0.latch(name, closed)?)
+    }
+
+    fn set_step(&mut self, step_ns: u64) -> PyResult<()> {
+        Ok(self.0.set_step(step_ns)?)
     }
 
     fn advance(&mut self, until_ns: u64) -> PyResult<()> {
@@ -193,6 +336,12 @@ impl PyScene {
         Ok(self.0.joint(name)?)
     }
 
+    /// The force on one body from another that touches it, in world axes, and how hard they press.
+    #[pyo3(signature = (on, *, by))]
+    fn touch(&self, on: &str, by: &str) -> PyResult<([f64; 3], f64)> {
+        Ok(self.0.touch(on, by)?)
+    }
+
     fn totals(&self) -> PyResult<Totals> {
         Ok(self.0.totals()?)
     }
@@ -205,6 +354,7 @@ fn _native(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_class::<PyScene>()?;
     m.add_class::<Body>()?;
     m.add_class::<Totals>()?;
+    m.add_class::<Rope>()?;
     m.add("BASILISK_COMMIT", BASILISK_COMMIT)?;
     m.add("MAX_STEP_NS", MAX_STEP_NS)
 }

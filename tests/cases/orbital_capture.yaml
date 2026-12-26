@@ -1,0 +1,71 @@
+schema: talaria.orbital_capture/1
+name: orbital_capture
+description: A small uneven craft that tumbles is met, caged by four arms, held and brought to rest.
+frame: LVLH_ROTATING
+orbit: {mu_m3_s2: 3.986004418e+14, radius_m: 6912490}
+chaser:
+  mass_kg: 600
+  inertia_kg_m2: [240, 205, 225]
+  deck_m: 0.50
+  deck_half_m: 0.55
+  pads_m: 0.20
+  friction: 0.3
+  thrusters:
+    thrust_n: 5
+    isp_s: 220
+    window_ms: 500
+    tick_ms: 20
+    layout:
+      - {position_m: [0.300, 0.850, 0.000], exhaust: [0.760, 0.228, -0.608]}
+      - {position_m: [-0.450, 0.850, 0.000], exhaust: [-0.760, 0.228, 0.608]}
+      - {position_m: [0.300, 0.425, 0.736], exhaust: [0.760, -0.413, 0.502]}
+      - {position_m: [-0.450, 0.425, 0.736], exhaust: [-0.760, 0.641, -0.107]}
+      - {position_m: [0.300, -0.425, 0.736], exhaust: [0.760, 0.413, 0.502]}
+      - {position_m: [-0.450, -0.425, 0.736], exhaust: [-0.760, -0.641, -0.107]}
+      - {position_m: [0.300, -0.850, 0.000], exhaust: [0.760, -0.228, -0.608]}
+      - {position_m: [-0.450, -0.850, 0.000], exhaust: [-0.760, -0.228, 0.608]}
+      - {position_m: [0.300, -0.425, -0.736], exhaust: [0.760, -0.641, 0.107]}
+      - {position_m: [-0.450, -0.425, -0.736], exhaust: [-0.760, 0.413, -0.502]}
+      - {position_m: [0.300, 0.425, -0.736], exhaust: [0.760, 0.641, 0.107]}
+      - {position_m: [-0.450, 0.425, -0.736], exhaust: [-0.760, -0.413, -0.502]}
+  arms:
+    - name: capture
+      around_deg: [5, 180]
+      forward_m: 0.56
+      outward_m: 0.68
+      hooks: true
+      links:
+        - {length_m: 0.65, width_m: 0.20, thick_m: 0.08, mass_kg: 6.0, stiffness_n_m_rad: 400, damping_n_m_s_rad: 60, torque_n_m: 40, open_deg: 20, caged_deg: 9.1, closed_deg: 18}
+        - {length_m: 0.58, width_m: 0.20, thick_m: 0.08, mass_kg: 4.0, stiffness_n_m_rad: 300, damping_n_m_s_rad: 12, torque_n_m: 8, open_deg: -15, caged_deg: -45.3, closed_deg: -85}
+        - {length_m: 0.25, width_m: 0.16, thick_m: 0.08, mass_kg: 1.5, stiffness_n_m_rad: 60, damping_n_m_s_rad: 1.5, torque_n_m: 4, open_deg: 0, caged_deg: -53.8, closed_deg: -65}
+    - name: blocker
+      around_deg: [90, 265]
+      forward_m: 0.56
+      outward_m: 0.68
+      links:
+        - {length_m: 0.60, width_m: 0.16, thick_m: 0.08, mass_kg: 4.0, stiffness_n_m_rad: 150, damping_n_m_s_rad: 20, torque_n_m: 10, open_deg: 30, caged_deg: -25, closed_deg: -48}
+target:
+  size_m: [0.805, 0.60, 0.54]
+  mass_kg: 95
+  inertia_kg_m2: [5.4, 8.3, 7.2]
+  cross_inertia_kg_m2: [0.25, -0.15, 0.3]
+  centre_of_mass_m: [0.03, -0.025, 0.02]
+  turned_deg: [20, 30, -150]
+  tumble_deg_s: [0.6, -2.4, 1.7]
+believed:
+  mass_kg: 105
+  inertia_kg_m2: [6.3, 8.8, 8.0]
+flight:
+  hold_m: [-1.2, -1.9, 0.5]
+  hold_s: 2
+  meeting: {earliest_s: 14, latest_s: 60, keep_out_m: 1.3, acceleration_m_s2: 0.03, renew_s: 5}
+  final_m: 0.5
+  trigger_m: 0.20
+  envelope_m: 0.1
+  speed_m_s: 0.04
+  acceleration_m_s2: 0.005
+  bandwidth_rad_s: 0.25
+  attitude_bandwidth_rad_s: 0.4
+closing: {enclosing_s: 3, gripping_s: 4, settle_s: 4}
+stop: {rest_s: 1, slowing_deg_s2: 0.35, bandwidth_rad_s: 0.3, steady_s: 16}
+truth: {give_up_s: 110, step_ms: 10, contact_step_us: 2500}

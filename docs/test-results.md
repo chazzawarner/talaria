@@ -22,13 +22,31 @@ steps in place of 10 it needs 68 on both, and the time moves by 1e-7 s against a
 14 s. They now run in three jobs side by side, and compiled C++ is kept between runs. The app's
 slowest job took 1 min 44 s to 2 min 25 s in three runs with the cache, and the library's 1 min 43 s to
 3 min 24 s: GitHub's machines vary by about two to one. Half of Chromium's
-time was the Moon, drawn without a graphics card, so on Linux only WebKit draws it now.
+time was the Moon, drawn without a graphics card, so on Linux only WebKit drew it, until Mesa (below).
 
 **Cheaper flights and plans, 2026-12-24.** Successive convexification set its problem up more slowly than
 it needed to: six of the paper's cases took 12.5 s of processor time and now take 8.9 s, with flight times
 within 5e-6 s. Docking and touchdown took 14.1 s over six scenarios and now take 7.5 s, with every
 telemetry value the same. Two gaps found on the way are now tested: the work done by the engine, and
 refusing an attitude that is not of unit length.
+
+**CI with the new scenarios, 2026-12-24.** The new scenarios had taken CI to 8 min 28 s. It now takes 2 min
+41 s, with 533 Python tests rather than 491: the library's job went from 504 s to 157 s and Chromium's from
+272 s to 46 s. Single vectors are turned without SciPy, tests that share a flight fly it once, and on Linux
+only WebKit drew the new scenes, until Mesa (below). All 16 flights compared
+kept their verdicts, and their telemetry changed in the last digits at most. Single runs, on machines that vary by two to one.
+
+One test then failed on Linux alone. It asked that the hooks' twist pass 10 N m, and there it reached 9.0.
+The check it guarded was the real fault: it allowed 50 N m s, while the twist only adds up to 44, so no error
+in the twist could fail it. Each axis is now held to 2% of its own size, and never to more than before. A
+twist that is missing, reversed or 5% too large is caught.
+
+**Mesa in Chromium on Linux, 2026-12-25.** Chromium had drawn with SwiftShader, so the heavy 3D scenes were
+skipped there. Asked for Mesa (`--use-angle=gl-egl`), it quietly stayed on SwiftShader until the machine had
+Mesa's EGL (`libegl1`, `libegl-mesa0`); a test now checks which one draws. With nothing skipped, the 68 tests
+of that day passed on GitHub in 2.4 min with Mesa against 6.0 min with SwiftShader, one run of each. A test
+opening a heavy problem took 19 to 36 s against 52 s to 1.9 min, of a limit of 3 min. With the heavy ones
+skipped the job's tests had taken 53 s.
 
 **Planted bugs.** 27 deliberate bugs, one at a time, across the plant, tracker, checks, run logic and
 schemas. A suite of 92 tests, covering about 94% of the code, caught 16. It now catches all 27. The
@@ -302,6 +320,284 @@ short, and a law 20% weak.
 **The short case.** Every push flies 29 s of landing (`tests/cases/lunar_landing.yaml`) in place of this one; the
 comparisons with the real flight run each night. Of 12 more bugs planted in the lunar code, the short tests caught
 11 and missed engines that stop on one foot, not three. A test of the computer alone now catches it.
+
+## Docking with the station
+
+`crew_dragon_demo2`, Basilisk over MuJoCo in a scene that falls round the Earth. 28 of 28 checks pass.
+
+| | Flown | Limit or real value |
+|---|---|---|
+| Range against the real one beyond 10 m, rms | 1.9 m, worst 2.8 m | 5 m |
+| Range over the last 10 m, rms | 0.17 m | 0.5 m |
+| Time over the last 10 m | 121.2 s | 120.8 s, within 10 s |
+| Closing speed at contact | 0.079 m/s | 0.05 to 0.10 m/s |
+| Lateral offset at contact | 0.1 mm, with perfect navigation | 100 mm |
+| Peak load on the ring | 567 N | 3500 N |
+| Ring pushed in by | 8.5 cm | 30 cm |
+| Momentum not explained by gravity | 5e-8 N s | 1e-3 N s |
+| Resting place moves at half the step | 0.08 mm | 5 mm |
+| Propellant used | 38.6 kg | |
+
+The match is mostly by construction, and one real-flight check failed first: [Crew Dragon](crew-dragon.md#contact-and-a-check-that-failed).
+
+**Meant to fail:** `crew_dragon_off_centre` believes the port to be 15 cm to one side, touches 14.9 cm off against
+a limit of 10 cm, and is not caught.
+
+**Independent checks.** Sharing among thrusters costs no more than 0.2% above the least that SciPy's
+linear program finds. The transfer arrives when two bodies are flown round a point mass by SciPy. The whole scene, given the same pulses,
+moves as two separate Basilisk spacecraft do.
+
+**Planted bugs caught:** all 10 tried in guidance, thrusters and ring: signs of the tide and of attitude feedback, a
+transfer from the wrong place, 1% too much speed, a port 10 cm off, a thruster's arm reversed, small pushes forgotten,
+the ring's inertia counted twice, a latch that lets go, and a load without its lever arm.
+
+**A bug found on the way,** older than this work: asked for next to nothing, a powered lander could be told to thrust
+at less than its engine's least. A generated input found it; there is now a test.
+
+## Caught by a tower
+
+`starship_flight15`, Basilisk over MuJoCo with air. 19 of 19 checks pass.
+
+| | Flown | Limit or real value |
+|---|---|---|
+| Speed of the steady fall | 98.6 m/s | 97 to 99 m/s |
+| Altitude against the webcast's, rms | 13.3 m, worst 22 m | 20 m |
+| First engine lit to last out | 19.20 s | 18.56 s, within 1 s |
+| Fastest turn in the flip | 43.8°/s | 60°/s |
+| Sink rate at the touch | 1.26 m/s | 1.5 m/s |
+| Drift at the touch | 0.35 m/s | 0.5 m/s |
+| Off the middle, along and across the arms | 0.77 m, 0.04 m | 2 m, 0.2 m |
+| Lean at the touch | 3.3° | 5° |
+| Peak load on the arms | 1.57 weights | 3 |
+| Arms pushed down | 0.27 m | 0.5 m |
+| First touch moves at half the step | 0.4 mm | 5 cm |
+| Speed not accounted for | 0.03 mm/s | 0.1 m/s |
+| Propellant used | 15.3 t of 21 t | |
+| Swing after the engine stops | 3.0°, and under 1° after 15 s | |
+
+The match is partly by construction. [Starship](starship.md) says where, and lists what defeats it: any crosswind, any
+engine lost, and air more than about 5% from what it expects.
+
+**Meant to fail:** `starship_engine_out` never lights its second engine, and misses the arms.
+
+**Independent checks.** The air is summed by two programs, which agree to 2e-9 of the ship's weight. Near broadside it is within 12% of
+a published flow solution, with nothing fitted. Both plans match solvers that do not know their formulas. What the
+arms gave equals what weight, engines and motion need.
+
+**Planted bugs caught:** each check has one that fails it, kept as a test. Among them: a push from nowhere, different air
+in Basilisk, an answer that depends on the step, a ship held up by something other than the arms, one pin off,
+a tower that is not where it is believed to be, and arms too soft or too stiff.
+
+**Found on the way.** The planted twist passed at first: the check took the arms' direction from the flight software's
+belief, not from the tower.
+
+## Filling a Starship in orbit
+
+`starship_refuelling`, Basilisk over MuJoCo in a scene that falls round the Earth. 29 of 29 checks pass. No such flight has been
+made, so the last column holds limits, not real values.
+
+| | Flown | Limit |
+|---|---|---|
+| Contact | 1,025 s, 0.050 m/s, 1.2 mm to one side | 0.02 to 0.10 m/s, 0.2 m |
+| Peak load on probes, and on locks | 5.5 kN, 7.3 kN | 20 kN |
+| Moved | 100,000 kg from 1,325 to 2,335 s | within 0.5% |
+| Outlets uncovered while valves are open | 0 s | 0 s |
+| Worst attitude error while joined | 0.74° | 5° |
+| Propellant used | 8,123 kg: 1,166 to settle, 6,488 while it flows | |
+| Mass not accounted for | 1e-8 kg | 1e-3 kg |
+| Momentum not accounted for | 0.09 N s | 5.6 N s |
+| Angular momentum not accounted for | 7.2 N m s | 27 N m s |
+| At half the step: contact, final attitude | 2.5 ms, 0.004° | 50 ms, 0.5° |
+
+[Starship refuelling](starship-refuelling.md) has the cost of other pushes and flows.
+
+**Meant to fail:** `starship_refuelling_unsettled` pushes at 8e-5 g for 10 s. An outlet is uncovered for 61 s with its valve open,
+and 5.2 t too little arrives.
+
+**Independent checks.** Mass, momentum and angular momentum are summed apart from the simulation in every run, with what the
+moving liquid carries. The pipe's push matches Euler's turbine equation within 0.2%. Propellant used matches the rocket equation within
+2%, and the time for the climb to settle the tanker matches free fall within 5%.
+
+**Planted bugs caught:** propellant lost on the way, a push and a turn from nowhere, sums that leave out what the moving liquid carries,
+a lock that gives, valves that never open, a pilot blind to the moving centre, steps too long, latches that forget their grip. Each of the 28 recorded signals was set to zero in turn, and a
+test failed each time.
+
+**Found on the way.** Docked ships jumped when one burned propellant: MuJoCo resets a latch's grip when a mass changes. No earlier
+scenario ran long enough after docking to show it.
+
+## Orion docking with Starship
+
+`artemis_iii_docking`, Basilisk over MuJoCo in a scene that falls round the Earth. 29 of 29 checks pass. No such flight has been made, so the last
+column holds limits, not real values.
+
+| | Flown | Limit |
+|---|---|---|
+| Contact | 1,418 s, 0.0749 m/s, 2.0 mm to one side | 0.05 to 0.10 m/s, 0.1 m |
+| Load on the ring | Under 1 kN | 3 kN |
+| Ring pushed in | 114 mm | 300 mm |
+| Hooks: along, across | 0.14 kN, 0.90 kN | 5 kN |
+| Hooks: twist, bending | 0.27 kN m, 4.5 kN m | 15 kN m, 65.3 kN m |
+| Worst attitude error of the pair, and at the end | 2.16°, 0.06° | 5° |
+| Turning at the end | 0.0013°/s | 0.01°/s |
+| Propellant used | 10.9 kg by Orion, 51.2 kg by Starship | |
+| Momentum not accounted for | 0.00014 N s | 0.025 N s |
+| At half the step: contact, final attitude | 1.7 ms, 0.015° | 50 ms, 0.5° |
+
+[Artemis III](artemis-iii.md) has other sways, and Orion steering.
+
+**Meant to fail:** in `artemis_iii_orion_not_told` Orion steers with the pushes that suit it alone. The pair swings 8.9° from where it should
+be and is still turning at 0.042°/s at the end.
+
+**Independent checks.** The ring's stroke matches a spring and a damper between two masses within 0.3%. The untold pair's swing matches one equation
+of motion, 8.93° against 8.93°, and 0.06° rms throughout. That equation needs the orbit's pull on the pair: without it the match is 9.30°. In small cases the pair's turning matches one solid
+craft flown apart, given the same pulses, and the hooks' loads match what swings the other craft.
+
+**Planted bugs caught:** a pilot blind to the port's motion, a pilot not told of the pair, thrusters left out of the books, navigation that leans,
+hooks carrying too much, a pair that ends elsewhere at half the step. Each signal recorded about the pair was set to zero in turn. Three results went unnoticed,
+and now have a test.
+
+**Earlier runs** of Crew Dragon and of refuelling give the same telemetry, results and checks, to the last bit.
+
+## ClearSpace-1 catching PROBA-1
+
+`clearspace_1_proba_1`, Basilisk over MuJoCo in a scene that falls round the Earth. 21 of 21 checks pass. No such flight has been made, so the last
+column holds limits, not real values.
+
+| | Flown | Limit |
+|---|---|---|
+| Arms start to close | 157 s, 1 mm and 0.06° off, 0.017°/s unmatched | 5 cm, 3°, 0.3°/s |
+| Caged, then first touched | 160.7 s, 164.4 s | In that order |
+| Hardest push of an arm | 138 N | 200 N |
+| Slip while the pair is stopped | 0.13 mm, 0.008° | 5 mm, 0.5° |
+| Worst attitude error of the pair | 0.35° | 5° |
+| Turning, from and at the end | 3.41°/s, 0.013°/s | 0.05°/s |
+| Propellant used | 0.24 kg | |
+| Momentum not accounted for | 0.000019 N s | 0.000047 N s |
+| At half the step: first touch, place in the grip, final attitude | 1 ms, 0.02 mm, 0.004° | 50 ms, 5 mm, 0.5° |
+
+[ClearSpace-1](clearspace-1.md) has other tumbles, and two cures for a fast one.
+
+**Meant to fail:** in `clearspace_1_too_fast` the target tumbles at 5°/s, slides sideways after the controls go off, and jams with one hook beside it, not behind.
+
+**Independent checks.** The push on the way in matches Newton's law in turning axes within 1%. The slide after the controls go off matches straight lines
+within 15%; the sum leaves out the swing of the arms. The tumble matches Euler's equations, and the servicer's path a second plant given the same pulses.
+
+**Contact step.** The momentum left over falls fourfold each time the contact step is halved, so it is the integration and not a leak. A target that jams needs
+0.5 ms for the books to close, and one held at 4°/s needs 1 ms. The scenario's 2 ms is enough at 3°/s.
+
+**Planted bugs caught:** about 40 in all, four of them in the new C++. Each recorded signal was set to zero in turn.
+A review planted 23 more. Five got past, and each now has a test: a hook's load 30% too small, a hook beside the target counted as
+behind it, the speed and the turning left between the two never read, and an order to turn that forgot the orbit.
+
+**The everyday tests** take 41.9 s, and 37.2 s without the new ones, on one Mac.
+
+**Earlier runs** of the station, Artemis III, refuelling and Blue Ghost give the telemetry of the app's stored records to the last bit. Starship's catch and
+`szmuk2018_out_of_plane` give that of the branch this one started from.
+
+## Landing Perseverance
+
+`perseverance`, Basilisk over MuJoCo. 24 of 24 checks pass. [Perseverance](perseverance.md) has the full comparison, other flights and what is by construction.
+
+| | Flown here | Real | Limit |
+|---|---|---|---|
+| Path, separation to touchdown | 8.5 m rms, 19 m at worst | NAIF's track | 20 m rms |
+| Propellant, separation to cut | 302.3 kg | 291.8 kg | 5% |
+| Sink, drift at touch | 0.750, 0.0005 m/s | 0.766, 0.038 m/s | 0.65 to 0.85, 0.3 m/s |
+| First contact to knowing it | 0.78 s | 0.81 s | 0.3 s apart |
+| Left in the bridles when cut | 0 N | | 50 N |
+| Box on the way down | 0.25 m | 0.30 m or less | 0.30 m |
+| How far the stage flew | 634 m | 669 m | 10% |
+| Greatest pull of a bridle | 6.1 kN | | |
+| Stage at first touch, at half the step | 0.3 mm | | 50 mm |
+
+**Meant to fail:** in `perseverance_let_go_too_soon` a quick watch takes the start of the lowering for a landing. The stage lets go with 4,400 N in the bridles and
+the rover falls 17 m. 16 of 20 checks pass.
+
+**Independent checks.** Momentum, spin and propellant are summed apart from the simulator. The pull of each bridle is worked out again from where the two craft are,
+and what the three gave the rover is compared with how it moved. A weight on a rope swings and bounces at the period worked out by hand. G-FOLD's plans for the same divert, both passed by
+`verification.py`, need 160 kg in the same time and 149 kg in their own, against 173: the flight does not beat the least.
+
+**Planted bugs caught:** 70, twelve of them in `cpp/ropes.h` and `scene.cpp`. Each recorded signal was set to zero in turn. Ten got past at first, and each now has a
+test. The last: with two ropes being paid out, cutting one set the other back to its length at time zero.
+
+**The everyday tests** take 53 s, against 57 s for the branch this one was merged with, on one Mac. The wall time varies by more than the new tests add; their
+processor time is 22 s more, spread over the cores (312 s against 290).
+
+**Reviewed.** 39 more bugs were planted, two of them in the ropes, and each signal zeroed again. Eight got past: a phase that ends a period late, friction not read, legs not down at the touch,
+half-step timing, where propellant is counted from, the rover's speed at rest, and two of the books never seen to fail. Each has a test now. One bug changed nothing,
+because the line it removed did nothing.
+
+**A latch in orbit** is now read with the planet where it is. Two craft held 40 m apart for half an hour pull with what the tide and their turning give by hand, to 0.1%.
+Before, that reading was 5 to 34% low. The eight orbit scenarios keep their outcomes and paths. The largest change is in the locks of the unsettled refuelling, 7,016 N
+at most and not 6,993, against 20,000 allowed.
+
+**Earlier runs** of the other 18 scenarios give the same results and telemetry, to the last bit, as the branch this one was merged with.
+
+## Our controllers against Basilisk's
+
+2026-12-25. Four modules of Basilisk's flight software, compiled unmodified from the commit we vendor, flown in place of ours. The harness was a
+throwaway one, and is not in the repository.
+
+**Attitude.** `mrpPD`, and `mrpFeedback` without its integral term, give our torque to 2 parts in 10,000 for an even body and small errors.
+On an uneven body they differ, as each has one gain for all three axes. It was set from the largest inertia, then from the smallest.
+
+| Scenario | Ours | Theirs, largest | Theirs, smallest |
+|---|---|---|---|
+| Blue Ghost, propellant (kg) | 524.09 | 524.10 | 524.09 |
+| Crew Dragon (kg) | 38.6 | 38.6 | 37.4, **2 checks fail** |
+| Refuelling (kg) | 8,123 | 8,123 | 8,141 |
+| Artemis III, Orion and Starship (kg) | 10.9, 51.5 | 11.2, 76.8 | 10.7, 45.0 |
+| ClearSpace-1 (kg) | 0.244 | 0.244 | 0.244 |
+| Perseverance, powered flight (kg) | 302.37 | 302.36 | 302.37 |
+| Starship | caught | **not at rest**, 9.2° of lean at contact | **misses the arms** |
+
+Unless marked, every check passes. Starship also rolls more slowly than it pitches by choice, which one gain cannot do. Artemis III was flown before a stray
+pulse was taken out of it (below), which has since made Starship's 51.5 kg into 51.2 kg.
+
+**Thrusters.** Ours finds nearly the least propellant. Theirs takes the smallest thrusts, then adds the same to all until none is negative.
+
+| Propellant (kg) | Ours | `forceTorqueThrForceMapping` and `thrFiringRemainder` | Ours with `thrFiringRemainder` |
+|---|---|---|---|
+| Crew Dragon | 38.6 | 60.5 | 39.7 |
+| Refuelling | 8,123 | 23,050 | 8,160 |
+| Artemis III, Orion and Starship | 10.9, 51.5 | 18.3, 90.8 | 11.4, 54.4 |
+| ClearSpace-1 | 0.244 | 0.403 | 0.243 |
+
+All of these pass. Blue Ghost's engines all push up, and there the mapping fails: asked for 600 N and a small turn, it gives the turn and 35 N.
+
+**A fault in the mapping.** Take two thrusters on the x axis, both pushing along z, which can turn a craft about y but not about x. Asked to turn about y it
+does nothing. Asked to turn about x it turns about y. It drops the rows of its matrix that are all zero, but not the matching parts of the request.
+
+## How often engines and flaps are stepped
+
+2026-12-25. The lab moves throttles, swivels and flaps towards what was ordered, every 10 ms, in a control period of 20 ms.
+
+| Starship, stepped every | 10 ms | 5 ms | 2 ms |
+|---|---|---|---|
+| Along the arms from the catch (m) | 0.769 | 0.758 | 0.755 |
+| Sink rate at contact (m/s) | 1.263 | 1.270 | 1.274 |
+| Peak load on the arms, in weights | 1.570 | 1.618 | 1.614 |
+| Propellant (kg) | 15,261 | 15,255 | 15,256 |
+| Engine out: angle left after the flip | 15.2° | 15.3° | 15.3° |
+
+Outcomes and failed checks are the same. The physics is stepped as often, so this bounds the two together. For Perseverance, 2 or 4 times as often changes
+the propellant by 4 g. Other craft have engines that are only on or off.
+
+## What a second reviewer found
+
+2026-12-26. CodeRabbit read the code of the six new scenarios and reported 26 possible faults. Each was tried. Nearly all were real, and most
+could only show in a scenario nobody has written yet. Of the flights compared before and after, only Artemis III changed.
+
+- **A stray pulse.** When the hooks closed within a thruster window, what was left of the target's last pulse was fired and not counted.
+  It made the peak twist on the hooks 397 N m. It is 266 N m.
+- **A way in was looked at every half second**, so a very short one could pass through its target unseen. How near it comes, and its
+  hardest push, are now found exactly. And nothing compared what was
+  flown with the keep-out sphere. A check now does: 2.08 m, where 1.9 m is allowed.
+- **Pumped flow could overshoot** in a step that crossed the end of its ramp. Steps now stop there.
+- **A test had stopped testing.** The shortcut that leaves out the second flight of most tests had been given to one that is about it.
+- **Scenarios that would have crashed or flown wrongly are refused**, such as two phases of one name, or stages shorter than a window.
+
+One was wrong: a tower catch out of propellant at ignition does end in a record.
 
 ## A thousand landings
 

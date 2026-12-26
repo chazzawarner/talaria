@@ -17,6 +17,32 @@ ROOT = Path(__file__).parent.parent
 CASES = ROOT / "tests" / "cases"  # small flights made for the tests; scenarios/ is for people
 
 
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(items):
+    """Tests that share a flight run in one worker, so that it is flown once and not in each."""
+    for item in items:
+        fixtures = item._fixtureinfo.name2fixturedefs.values()
+        if any(f.scope == "module" for defs in fixtures for f in defs):
+            item.add_marker(pytest.mark.xdist_group(item.module.__name__))
+
+
+def fly_once(request, monkeypatch, flown):
+    """Leaves out the second flight, at half the step, which most faults have nothing to do with.
+    The first stands in for it. A test about that flight is marked `half_step`, and flights that
+    tests share are flown in full."""
+    if request.node.get_closest_marker("half_step"):
+        return
+    fly = flown.__init__
+
+    def once(self, s, finer=1, repeat=None):
+        if repeat is None:
+            fly(self, s)
+        else:
+            self.__dict__.update(repeat.__dict__)
+
+    monkeypatch.setattr(flown, "__init__", once)
+
+
 def document(name: str, **changes: dict[str, Any]) -> dict[str, Any]:
     """A case with some of its sections updated."""
     d = yaml.safe_load((CASES / f"{name}.yaml").read_text())

@@ -7,7 +7,8 @@ Records: [1 Python first](adr/0001-python-first.md) · [2 Contracts](adr/0002-co
 [7 Entry points](adr/0007-entry-points.md) ·
 [8 Workstation frontend](adr/0008-workstation-frontend.md) ·
 [9 Rust host, Basilisk worker](adr/0009-rust-host-basilisk-worker.md) ·
-[10 Library first](adr/0010-library-first.md)
+[10 Library first](adr/0010-library-first.md) ·
+[11 What Basilisk does](adr/0011-basilisk-boundary.md)
 
 Superseded: 1 by 9, 6 by 8, 9 by 10. ADR 8 is narrowed by 10 to showing recorded runs.
 
@@ -68,6 +69,61 @@ Smaller decisions, all 2026-12-23:
 | Crushed legs are friction, not springs | Honeycomb takes a steady force and does not spring back |
 | The app may draw a real place, and says what it invented | Ground, dust and stones are not in the record. The legend is labelled |
 | The Moon landing's half-step check repeats the first flight's pulses | Its flight software rounds pulses to whole ticks, so a hair's difference made it another flight, 28 mm away |
+| Docking in orbit is its own problem, beside the older one | They share the ring's checks and little else. The older one has answers worked out by hand, worth keeping simple |
+| MuJoCo's scene falls round the planet with the craft, and gravity is what is left over | 7,000 km from the origin a double resolves a nanometre, too coarse for contact at these loads |
+| Guidance for the approach stays in the lab, not a package of its own | One caller so far, and holds and straight lines are no method. Move it when a second scenario needs another |
+| Thruster choice is least squares with the remainder carried over | Works for any layout that can push and turn every way. A layout that cannot is refused |
+| The real docking's clock starts at contact seen in the picture, not at the call | They differ by 3.2 s, or 25 cm of range |
+| Hooks close once the ring is in and still | Closing on a creeping craft gave 4.3 kN, above the standard's limit |
+| The air is Jorgensen's method in slices, with plates for flaps | It can be checked against a published flow solution, and nothing in it is fitted. It is weak in mid-flip, and a test shows the catch does not hang on that |
+| That air is our own model, run and integrated by Basilisk (`cpp/air.h`) | By the rules in [ADR 11](adr/0011-basilisk-boundary.md). Its drag models are a ball and flat facets in thin air, with no lift from a long hull |
+| Starship stands itself up for 1.25 s after it touches the arms, then stops its engine | It used to go on steering for position and stop still turning, then swing from its pins by up to 7° for most of a minute. Longer steadies it more, but takes the burn further from the real one: 19.2 s here, 18.6 s there |
+| The ship's mass is inferred from its engines' least throttle | None is published. The fall speed is then a prediction, and came out right |
+| Each phase of the landing is planned once and then tracked | Asked again every tick, D'Souza's law and a slow-turning ship chased each other and diverged |
+| Along the ground the plan has least jerk, not least acceleration | A 50 m ship cannot change its lean at once, and least acceleration asks it to |
+| The ship steers by the point that a push at its engines does not move at first | Steering by the centre of mass starts every correction the wrong way |
+| Tower arms wait, with springs and no controller | The brief's choice. The real ones close at the end |
+| Starbase's light is that of the aerial photograph | The tower's shadow is in the image. Any other sun would give it two |
+| The app draws an Earth, with invented light | Under the real sun, which was low, little could be seen |
+| Tanks and pipes are our own Basilisk models (`cpp/plumbing.h`) | By the rules in [ADR 11](adr/0011-basilisk-boundary.md). Its `FuelTank`, `LinearSpringMassDamper` and `SphericalPendulum` attach only to its single-hub `Spacecraft`, not to a MuJoCo scene, where all it can do is change a mass |
+| Liquid is a flat layer sliding along its tank, not a pendulum | The question is whether it is at the outlet. A pendulum assumes it is settled already |
+| `Tanks` moves a joint's stops, and returns no push | The layer must rest where one of its present mass would. [ADR 11](adr/0011-basilisk-boundary.md) allows it |
+| Each scene puts its latches' grip back every step (`Grips`) | MuJoCo resets it whenever a mass changes, so docked craft that burned propellant jumped to where the model had them at first |
+| Ships dock back to back with the tanker below | As in SpaceX's animation |
+| Both ships fire to settle, sharing the push so that the joint carries little | One alone pushes off the pair's centre and loads the locks |
+| The load between ships is averaged over each row | Thrusters pulse, so one instant says little about it |
+| Artemis III reuses `orbital_docking`, with a target that has thrusters and an optional `pair` | It is the same docking. Runs without the new fields give the same record to the last bit |
+| Both craft let go of the controls from contact until the hooks close | As Crew Dragon does. Two pilots pushing through a soft ring would fight |
+| The pair is steered with turning pushes only | No place has to be held once joined, and it needs no knowledge of the other craft's engines |
+| The hooks' loads come from how Starship moves, less its own thrusters and gravity, not from MuJoCo's weld | A weld's force is one sample of a stiff solver. Motion averaged over a row can be checked by hand |
+| Starship keeps its flaps and tiles | NASA's pictures of the mission show them, though a lunar Starship has none |
+| The scenario meant to fail has Orion steering, untold | Starship untold passes easily, as it is most of the pair |
+| Catching a craft is its own problem, `orbital_capture`, beside docking | There is no ring, port or latch to share, and the target tumbles |
+| The servicer is steered by the refuelling pilot's own law, now `steering_torque` | No new controller. Earlier runs give the same record to the last bit |
+| Thrusters are chosen as for docking | Already there |
+| Nothing is latched. Motors, contact and friction hold the target | As on the real craft, and it makes slipping something that can be measured |
+| The arms cage the target before they touch it | One touch sends a loose target away. It happened to Intelsat VI |
+| Controls go off when the arms start to close | As OHB describes. Steering on is an option, to show what it would buy |
+| Arms are told to close further than they can | Told to stop where the target should be, they left it creeping between them for 20 s |
+| An arm's motor is MuJoCo's spring and damper, and the lab moves where the spring rests, within its torque | A command, renewed every 20 ms. MuJoCo could hold the limit itself; see [ADR 11](adr/0011-basilisk-boundary.md) on throttles and flaps |
+| The force on the target is taken from how its motion changes, less gravity | Contacts looked at between steps missed up to 30% of a knock |
+| Momentum is judged against all the speed between the two, not the closing speed alone | Two craft that circle each other have much more of it. The share allowed, a millionth, is unchanged |
+| A catch that jams fails a check of its own, hooks not behind the target | The run failed with every check green, and the app could not say why |
+| Ropes are ours, `cpp/ropes.h` | Basilisk has no rope or tendon. MuJoCo's own can only be a spring and damper: the damper pushes a slack rope and drags on one being paid out. We take its length, rate and direction, and give back a pull that is never below zero. Compared with a hanging weight's period and a fall caught by a spring, by hand |
+| A scene is always read at the present time | It was read as if at time zero. In orbit that took gravity from where the planet was at the start, and the load in a latch was read up to a third wrong in a test of two craft, against a sum by hand. Recorded lock loads in refuelling were off by up to 270 N in 5,000. No flight, outcome or other check changes: only readings used it |
+| Attitude of the descent stage uses `steering_torque`, as the others do | No new controller |
+| Attitude control stays ours, not Basilisk's `mrpFeedback` or `mrpPD` | Flown in seven scenarios in place of ours. The law is the same, but with one gain for all three axes, so a long craft settles at a different speed about each. Five end alike. Starship is not caught, and Dragon fails two checks with the gain set by its smallest inertia. Set so, it does save 3% of Dragon's propellant and 13% of the lunar Starship's. Theirs can also cancel a steady torque that nobody told it of (an integral term), which ours cannot: look again when wind or a leaking thruster calls for it |
+| Choosing thrusters stays ours, not Basilisk's `forceTorqueThrForceMapping` | It makes every thrust positive by adding the same to all, which burns 1.6 to 2.8 times the propellant. It cannot lift a craft whose engines all push up. It also has a fault: when no thruster can push or turn some way, it drops that row of its matrix but not of the request, and so answers the wrong request |
+| Rounding to pulses stays ours, not Basilisk's `thrFiringRemainder` | It works, for up to 6% more propellant. It has a shortest pulse but no whole ticks, and when asked for too much it cuts each thruster on its own, which changes the direction |
+| Engine and flap rates stay in the lab's Python | Stepped five times as often, Starship touches the arms 1.4 cm away and ends the same |
+| Lift and torque are shared among engines by `Share`, least squares within limits | Basilisk's `forceTorqueThrForceMapping` raises all thrusts until none is negative. It knows no upper limit, and no least thrust of an engine that must stay lit |
+| The sky crane is a problem of its own, with both craft in one file | The stage flies with the rover, then above it, then alone, and it is one flight. No earlier problem changes its craft so |
+| The stage flies fixed phases with a polynomial divert, not G-FOLD | That is how the real one flies. G-FOLD gives the least propellant to hold it against |
+| The box on the way down is judged by its width | It was first judged from the target, and failed. The paper gives a width of 30 cm. This was changed after a flight had failed, so it is written here |
+| `ground.stage_falls_at_m` sets the height of the ground where the stage falls | One slope through the landing site put it below the crater's real floor. A map of the ground would be better, and nothing else needs one |
+| Jezero's pictures are drawn only when a scenario has the site's own slope. Otherwise it is a sloping grid | A picture of a real place on another slope would be wrong |
+| Throttles stay in the lab's Python | Stepping them 2 or 4 times in a control period changes the propellant by 4 g and the time to notice the ground not at all |
+| The scenario meant to fail starts 10 m out | From 100 m the climb settles the tanker's liquid by itself, and it passed |
 | Diagrams are draw.io files in `docs/diagrams`, drawn by `export.sh` into light and dark SVGs (2026-12-24) | Owner's choice. Anyone can edit them, and GitHub shows the SVGs without a plugin |
 | Mathematics is LaTeX, as GitHub renders it (2026-12-24) | Owner's choice. It works in the repository and the wiki |
 | The wiki and the README leave out the plan, open questions and decision records (2026-12-24) | Owner's choice. They are for people working on Talaria, and stay in `docs/` |
@@ -131,6 +187,34 @@ Smaller decisions, all 2026-12-23:
   of descent, and the last 6 m of readings had been left out. A check must cover the moment that matters.
 - Landing softly, it then bounced, and no two time steps agreed on where it stopped. The tolerances were
   right: its switches were read too seldom, and its engines held a speed while standing on the ground.
+- Angular momentum seemed to appear from nowhere when Crew Dragon docked, five times over the limit. The books were
+  wrong, not the physics: the station's own torque jumps at the start of each window and was averaged across the
+  jump. The limit was left alone, and the error is now forty times below it.
+- The real flight's last 10 m failed its check by 2%. The easy answer was a looser limit; the right one was that the
+  clock was wrong. See [Crew Dragon](crew-dragon.md#contact-and-a-check-that-failed).
+- A ship planted askew to the tower passed its twist check. The check used the flight software's idea of where the
+  arms point. Judge the truth against the truth.
+- The first arms had 20 t riding on the springs, and touching them gave a spike of load that belonged to the model. Only the
+  pad rides on the springs, not the arm.
+- A test that a late Starship fails the altitude check passed for the wrong reason: the late one ran out of propellant,
+  so the check never ran, and the test allowed for that. It hid how blunt the check is. A test for a failing check must see it fail.
+- Asked to rest quietly, a ship standing still failed. The push on the arms at one instant flickers by 2% as MuJoCo's points of
+  contact come and go under a flat pin. It had passed before by the luck of its last sample. Rest is now read from the arms'
+  springs, which hold the weight to 0.002%.
+- Two docked ships jumped apart as soon as one burned propellant. MuJoCo works out a weld's grip again whenever a mass changes, from
+  where the model had its bodies at first. Every earlier docking ended before that could show.
+- The load on the probes had its sign wrong, and one design had been changed because of it. MuJoCo orders a contact's two shapes by
+  kind, not by the order they are named. Check a sign against a push whose direction is known.
+- A scenario meant to fail, for want of settling, passed. The climb had settled the liquid already. A surprise in the direction you
+  want least is still worth an hour: it became a result.
+- A target that sways moved its port away from a pilot that could see it perfectly. Correcting what is seen always trails something that moves.
+  The first pilot missed by 2 cm more than is allowed, 33 m from the centre of a craft turning at a hundredth of a degree a second.
+- Two sources on the page for Artemis III pointed at pages without the numbers. The numbers were right and had come from other pages of the
+  same agencies. Open each link and look for the figure before calling it published.
+- The target's slide after the controls go off was first put down to the servicer flying straight past a turning craft. By hand that is the smaller part, and has the
+  other sign. The closing speed does most of it, and closing more slowly caught a tumble that had been lost. Work the sum out before believing the story.
+- Parts of a scenario that may be left out never showed in New Run, and nothing said so. The test that each number is a setting found it,
+  once a scenario used one.
 - About one descent in 25 was refused for no reason. Clarabel stopped a hair short of its 1e-9 tolerance, depending on
   rounding. The first fix seemed to work because it was tried only on starts already known to fail; on fresh ones it failed as
   often, elsewhere. Judge a fix on cases that did not suggest it. A stalled solve is now repeated with other settings, at the same
@@ -141,3 +225,9 @@ Smaller decisions, all 2026-12-23:
   its digits. No flight asks for that. Random inputs found it two days after the test was written, so its inputs are now fixed cases.
 - The script that plants bugs reported every one missed. The test runner stops with another exit code when run in parallel, and only
   one code was counted as "caught". A harness needs a bug it is known to catch.
+- Two branches had fixed one bug in the same function, and git joined the two fixes into code that used a value before making it. There
+  was no conflict to see. The type checker found it. After a merge, run everything, and read what both sides had touched.
+- The Craft page took any modelled craft for Blue Ghost, the only one there was when it was written, and would have stopped on all the
+  others. No test of either branch could show it. It came out by opening every kind of craft on every page.
+- A fault in reading loads in orbit was first put down as 6 parts in 100,000 and left alone, so that earlier results would not change. That was
+  the change in a few peaks. Between them it was 5%. Measure a fault where it is largest, against a sum by hand, before deciding to leave it.

@@ -22,6 +22,7 @@ from talaria_contracts import NS_PER_S, TARGET_START_INERTIAL, RigidNavigation, 
 from ..config import Finite, NonNegative, Positive, Vec3
 from ..control import ideal_rigid_navigation
 from ..record import About, Equation, Problem, Record, ScenarioBase, Symbol
+from ..turning import cross, matrix, turned_from
 from ..verification import Check
 
 Vector = NDArray[np.float64]
@@ -189,7 +190,7 @@ def _attitude(state: RigidTruth | RigidNavigation) -> Rotation:
 def _point_velocity(state: RigidTruth | RigidNavigation, arm: Vector) -> Vector:
     """Of the point `arm` (body axes) from the centre of mass, in world axes."""
     turn = _attitude(state)
-    swept: Vector = turn.apply(np.cross(state.omega_rad_s, arm))
+    swept: Vector = turn.apply(cross(state.omega_rad_s, arm))
     return state.velocity_m_s + swept
 
 
@@ -208,16 +209,17 @@ class Relative:
 
 
 def relative(chaser: RigidTruth, target: RigidTruth, face_m: float, port_m: float) -> Relative:
-    turn_c, turn_t = _attitude(chaser), _attitude(target)
-    face, port = np.array([face_m, 0, 0]), np.array([-port_m, 0, 0])
-    ring = chaser.position_m + turn_c.apply(face)
-    gap = turn_t.inv().apply(target.position_m + turn_t.apply(port) - ring)
+    chaser_axes, target_axes = matrix(chaser.quaternion), matrix(target.quaternion)
+    to_target = target_axes.T
+    ring = chaser.position_m + face_m * chaser_axes[:, 0]
+    apart = to_target @ (ring - target.position_m)
+    gap = -apart - [port_m, 0.0, 0.0]
     # The target's velocity where the ring is, so that a shared turn is not a relative speed.
-    here = turn_t.inv().apply(ring - target.position_m)
-    speed = turn_t.inv().apply(_point_velocity(chaser, face) - _point_velocity(target, here))
-    turned = turn_t.inv() * turn_c
-    lean = turned.as_rotvec(degrees=True)
-    rate = np.degrees(turned.apply(chaser.omega_rad_s) - target.omega_rad_s)
+    face = np.array([face_m, 0.0, 0.0])
+    ring_speed = chaser.velocity_m_s + chaser_axes @ cross(chaser.omega_rad_s, face)
+    speed = to_target @ (ring_speed - target.velocity_m_s) - cross(target.omega_rad_s, apart)
+    lean = np.degrees(turned_from(target.quaternion, chaser.quaternion))
+    rate = np.degrees(to_target @ (chaser_axes @ chaser.omega_rad_s) - target.omega_rad_s)
     return Relative(
         range_m=float(gap[0]),
         lateral_m=math.hypot(gap[1], gap[2]),

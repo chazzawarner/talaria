@@ -2,6 +2,15 @@
 
 **Proposed for approval, 2026-12-23.** "Now" is what runs today.
 
+## The whole
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="images/architecture-dark.svg">
+  <img src="images/architecture-light.svg" alt="Talaria describes the scenario and craft. Its flight software sends commands to the spacecraft simulation, where Basilisk and MuJoCo move everything, and only navigation brings the true state back. Talaria checks and records both. Basilisk's own flight software is there but not used">
+</picture>
+
+[ADR 11](adr/0011-basilisk-boundary.md) says where Basilisk ends and Talaria begins.
+
 ## One run
 
 <picture>
@@ -22,11 +31,11 @@ Three rules hold it together:
 
 | Part | Now | Next |
 |---|---|---|
-| Problem | Landing; touchdown, docking, landing with attitude and rendezvous, found by their scenario's `schema` in `talaria_lab.problems` | |
+| Problem | Landing; touchdown, docking, landing with attitude, rendezvous, a Moon landing, docking and catching in orbit, found by their scenario's `schema` in `talaria_lab.problems` | |
 | Guidance | G-FOLD, polynomial, asked again in flight if the scenario says so; `scvx` for position and attitude together; `hcw` for burns in orbit; `dsouza` in closed form, for the Moon; Python plugins | Rust, checked against Python; Python plugins stay |
-| Tracker, navigation | Point mass, ideal or with seeded errors. Landing with attitude and rendezvous fly open loop | A tracker for attitude; noise for the other problems |
+| Tracker, navigation | Point mass, ideal or with seeded errors. Landing with attitude and rendezvous fly open loop. Docking and catching in orbit hold position and attitude through pulsed thrusters | A tracker for attitude; noise for the other problems |
 | Physics | Basilisk's C++ in Rust, point mass; our analytic plant as its cross-check. Rotation and orbits too, from Rust or Python | |
-| Contact | Basilisk's MuJoCo layer: sprung joints, contact, latches | |
+| Contact | Basilisk's MuJoCo layer: sprung and driven joints, contact, latches, friction that holds, in orbit too | |
 | Checks | Each problem's own, in every run. `talaria verify` adds [formal ones](../formal/README.md) where they apply | Formal checks for problems besides descent: see [verification](verification.md) |
 | Campaigns | Any problem, any number varied, in parallel: pass rate, intervals, landing zone | |
 | Record | `run.json` and export zip. Landing has its own format; the rest share `talaria.record/1` | |
