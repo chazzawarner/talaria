@@ -176,6 +176,8 @@ class Scenario(ScenarioBase):
             raise ValueError("period_ms must be a whole number of steps")
         if not self.tower.rail_inner_m < self.ship.pins.outer_m:
             raise ValueError("the pins do not reach the rails")
+        if self.ship.visual == "starship" and n != 3:
+            raise ValueError("the model of Starship has 3 engines: leave out visual to fly others")
         return self
 
 

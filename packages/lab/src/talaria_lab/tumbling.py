@@ -29,6 +29,7 @@ Vector = NDArray[np.float64]
 FACING = np.diag([-1.0, -1.0, 1.0])  # half a turn about z: noses meet, z axes agree
 AHEAD = np.array([1.0, 0.0, 0.0])
 PLAN_STEP_S = 0.5  # between the moments at which a path is looked at
+LEAST_LOOKS = 60  # however short it is, so that what lies between two looks is small
 STAGES = ("holding", "meeting", "closing_in")
 STOPPING, STEADYING = "stopping", "steadying"
 
@@ -234,10 +235,11 @@ class Path:
 
     def pushing(self) -> tuple[float, float, float]:
         """The sum of all it asks for, the most it asks for at once, and how near it comes."""
-        t = np.linspace(0, self.end_s - self.start_s, self._steps + 1)
+        steps = max(self._steps, LEAST_LOOKS)
+        t = np.linspace(0, self.end_s - self.start_s, steps + 1)
         places, pushes = self._way.sample(t)
         size = np.linalg.norm(pushes, axis=1)
-        total = float((size[1:] + size[:-1]).sum() / 2 * self._dt)
+        total = float((size[1:] + size[:-1]).sum() / 2 * t[1])
         return total, float(size.max()), float(np.linalg.norm(places, axis=1).min())
 
 
@@ -305,7 +307,10 @@ class Follower:
     def _plan(self, t: float, start: Wanted, client: RigidNavigation) -> Path | None:
         c, best = self._config.meeting, None
         for lasts in np.arange(c.earliest_s, c.latest_s + 1e-9, 4 * self._window_s):
-            end_s = t + self._whole(float(lasts))
+            whole = self._whole(float(lasts))
+            if whole > c.latest_s + 1e-9:
+                break
+            end_s = t + whole
             path = Path(t, end_s, start, self._arrival(client, end_s))
             total, most, near = path.pushing()
             if most <= c.acceleration_m_s2 and near >= c.keep_out_m:

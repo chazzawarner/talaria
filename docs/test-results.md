@@ -436,10 +436,10 @@ column holds limits, not real values.
 | Load on the ring | Under 1 kN | 3 kN |
 | Ring pushed in | 114 mm | 300 mm |
 | Hooks: along, across | 0.14 kN, 0.90 kN | 5 kN |
-| Hooks: twist, bending | 0.40 kN m, 4.5 kN m | 15 kN m, 65.3 kN m |
-| Worst attitude error of the pair, and at the end | 2.15°, 0.04° | 5° |
-| Turning at the end | 0.0024°/s | 0.01°/s |
-| Propellant used | 10.9 kg by Orion, 51.5 kg by Starship | |
+| Hooks: twist, bending | 0.27 kN m, 4.5 kN m | 15 kN m, 65.3 kN m |
+| Worst attitude error of the pair, and at the end | 2.16°, 0.06° | 5° |
+| Turning at the end | 0.0013°/s | 0.01°/s |
+| Propellant used | 10.9 kg by Orion, 51.2 kg by Starship | |
 | Momentum not accounted for | 0.00014 N s | 0.025 N s |
 | At half the step: contact, final attitude | 1.7 ms, 0.015° | 50 ms, 0.5° |
 
@@ -460,7 +460,7 @@ and now have a test.
 
 ## ClearSpace-1 catching PROBA-1
 
-`clearspace_1_proba_1`, Basilisk over MuJoCo in a scene that falls round the Earth. 20 of 20 checks pass. No such flight has been made, so the last
+`clearspace_1_proba_1`, Basilisk over MuJoCo in a scene that falls round the Earth. 21 of 21 checks pass. No such flight has been made, so the last
 column holds limits, not real values.
 
 | | Flown | Limit |
@@ -551,7 +551,8 @@ On an uneven body they differ, as each has one gain for all three axes. It was s
 | Perseverance, powered flight (kg) | 302.37 | 302.36 | 302.37 |
 | Starship | caught | **not at rest**, 9.2° of lean at contact | **misses the arms** |
 
-Unless marked, every check passes. Starship also rolls more slowly than it pitches by choice, which one gain cannot do.
+Unless marked, every check passes. Starship also rolls more slowly than it pitches by choice, which one gain cannot do. Artemis III was flown before a stray
+pulse was taken out of it (below), which has since made Starship's 51.5 kg into 51.2 kg.
 
 **Thrusters.** Ours finds nearly the least propellant. Theirs takes the smallest thrusts, then adds the same to all until none is negative.
 
@@ -581,6 +582,21 @@ does nothing. Asked to turn about x it turns about y. It drops the rows of its m
 
 Outcomes and failed checks are the same. The physics is stepped as often, so this bounds the two together. For Perseverance, 2 or 4 times as often changes
 the propellant by 4 g. Other craft have engines that are only on or off.
+
+## What a second reviewer found
+
+2026-12-26. CodeRabbit read the code of the six new scenarios and reported 26 possible faults. Each was tried. Nearly all were real, and most
+could only show in a scenario nobody has written yet. Of the flights compared before and after, only Artemis III changed.
+
+- **A stray pulse.** When the hooks closed within a thruster window, what was left of the target's last pulse was fired and not counted.
+  It made the peak twist on the hooks 397 N m. It is 266 N m.
+- **A way in was looked at every half second**, so a very short one could pass through its target unseen. And nothing compared what was
+  flown with the keep-out sphere. A check now does: 2.08 m, where 1.9 m is allowed.
+- **Pumped flow could overshoot** in a step that crossed the end of its ramp. Steps now stop there.
+- **A test had stopped testing.** The shortcut that leaves out the second flight of most tests had been given to one that is about it.
+- **Scenarios that would have crashed or flown wrongly are refused**, such as two phases of one name, or stages shorter than a window.
+
+One was wrong: a tower catch out of propellant at ignition does end in a record.
 
 ## A thousand landings
 

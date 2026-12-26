@@ -62,7 +62,8 @@ test('Chromium on Linux does not draw with SwiftShader', async ({ page, browserN
     return info ? String(gl!.getParameter(info.UNMASKED_RENDERER_WEBGL)) : 'no WebGL'
   })
   console.log(`Chromium draws with ${renderer}`)
-  expect(renderer).toContain('llvmpipe')
+  expect(renderer).not.toMatch(/SwiftShader|no WebGL/)
+  if (process.env.CI) expect(renderer).toContain('llvmpipe')
 })
 
 test('a passing run says so once and draws', async ({ page }) => {

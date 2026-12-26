@@ -431,3 +431,12 @@ def test_craft_whose_thrusters_disagree_on_time_are_refused():
 def test_a_run_repeats_itself_exactly(docked):
     assert solve(document()).telemetry_sha256 == docked.telemetry_sha256
     assert docked.results["contact_time_s"] * NS_PER_S % 3.5e6 == pytest.approx(0, abs=1)
+
+
+def test_nothing_is_told_to_fire_between_touching_and_flying_as_a_pair(flown):
+    """The hooks close within a window. What was left of its pulses would then have been fired."""
+    window = flown._jets.window_ms / 1000
+    first, last = math.ceil(flown.contact_s / window), math.ceil(flown.hooked_s / window)
+    assert last - first > 10
+    assert not np.any([ticks for ticks, _ in flown.orders[first:last]])
+    assert np.any([ticks for ticks, _ in flown.orders[last:]])

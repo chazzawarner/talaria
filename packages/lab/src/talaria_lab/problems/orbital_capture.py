@@ -739,7 +739,11 @@ def _report(s: Scenario, f: _Flown, half: _Flown | None) -> Record:
     # Two that circle each other have speed between them, however still they look to each other.
     exchanged = m1 * m2 / (m1 + m2) * f.apart_m_s + f.used_joined_n_s
     arm = s.chaser.deck_m + s.target.size_m[0] / 2
+    going_in = np.array(f.log["phase"]) == 1
+    nearest = np.linalg.norm(np.array(f.log["chaser_position_m"])[going_in], axis=1).min()
+    inside = max(0.0, s.flight.meeting.keep_out_m - float(nearest))
     record.checks += [
+        Check("meeting: inside its keep-out sphere by", inside, 0.0, "m"),
         Check("trigger: off the way in", met["lateral_m"], gates.lateral_m, "m"),
         Check("trigger: misaligned", met["misaligned_deg"], gates.misaligned_deg, "deg"),
         Check("trigger: sideways speed", met["lateral_m_s"], gates.lateral_m_s, "m/s"),

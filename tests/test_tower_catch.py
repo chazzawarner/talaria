@@ -15,7 +15,7 @@ from talaria_contracts import EARTH_SITE_ENU, STANDARD_GRAVITY_M_S2, RigidNaviga
 from talaria_lab import flip_flight, gimbal
 from talaria_lab.air import Air, Shape, Surfaces
 from talaria_lab.flip_flight import CAPTURE, FALL, FLIP, SHUT_DOWN, Plan, Point
-from talaria_lab.gimbal import Cluster, direction, point
+from talaria_lab.gimbal import Cluster, _fits, direction, point
 from talaria_lab.problems import pose, solve
 from talaria_lab.problems import tower_catch as tc
 
@@ -147,6 +147,20 @@ def test_engines_never_swivel_too_far_and_give_up_roll_first():
     size = np.degrees([math.acos(direction(s)[2]) for s in swivels])
     np.testing.assert_allclose(size, CLUSTER.gimbal_deg, atol=1e-6)
     np.testing.assert_allclose(swivels, np.broadcast_to(swivels[0], (3, 2)), atol=0.06)
+
+
+def test_an_engine_in_the_middle_does_not_stop_the_others_rolling_the_craft():
+    row = CLUSTER.model_copy(update={"positions_m": ((0.0, 0.0), (1.0, 0.0), (-1.0, 0.0))})
+    _, swivels = point(row, BELOW, [0, 1, 2], 3e6, np.array([0.0, 0.0, 1e5]))
+    each = [direction(s) for s in swivels]
+    throttle = 3e6 / 3
+    turn = sum(
+        np.cross([*p, 0.0], throttle * d)[2] for p, d in zip(row.positions_m, each, strict=True)
+    )
+    assert turn == pytest.approx(1e5, rel=1e-6)
+    # Rounding hides it there: the middle engine is asked for a little, and not for nothing.
+    more = np.array([[0.0, 0.0], [0.0, 5.0], [0.0, -5.0]])
+    assert _fits(np.zeros((3, 2)), more, 10.0) == 1 and _fits(np.zeros((3, 2)), more, 2.5) == 0.5
 
 
 def test_throttle_keeps_to_what_an_engine_can_do():
@@ -604,6 +618,18 @@ def test_a_faster_fall_does_not_line_up():
         (("tower", "rail_inner_m"), 6, "do not reach"),
         (("ship", "pins", "inner_m"), 6, "less than outer_m"),
         (("ship", "engines", "positions_m"), [[0, 1], [0, 1]], "share a place"),
+        (
+            ("ship",),
+            case()["ship"]
+            | {
+                "visual": "starship",
+                "engines": case()["ship"]["engines"]
+                | {"positions_m": [[1, 0], [-1, 0], [0, 1], [0, -1]]},
+            },
+            "has 3 engines",
+        ),
+        (("flight", "phases"), [case()["flight"]["phases"][0]] * 2, "a name of its own"),
+        (("flight", "phases"), [case()["flight"]["phases"][0] | {"name": "fall"}], "a name of its"),
         (("frame",), "moon_site_enu", "earth_site_enu"),
     ],
 )

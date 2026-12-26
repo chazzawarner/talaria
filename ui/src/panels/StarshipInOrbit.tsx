@@ -63,7 +63,10 @@ function Gear({ shape: s, gear: g, k }: { shape: Model<'starship_in_orbit'>; gea
 }
 
 /** Says that a latch has closed. It is not part of the craft. */
-const Mark = ({ at, radius }: { at: P; radius: number }) => <mesh position={at} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[radius, 0.05, 10, 48]} /><meshBasicMaterial color={token('limit')} toneMapped={false} /></mesh>
+const Mark = ({ at, radius }: { at: P; radius: number }) => {
+  const canvas = useThree((c) => c.gl.domElement)
+  return <mesh position={at} rotation={[0, Math.PI / 2, 0]}><torusGeometry args={[radius, 0.05, 10, 48]} /><meshBasicMaterial color={token('limit', canvas)} toneMapped={false} /></mesh>
+}
 
 /** One tank seen through the hull: its outline, its liquid as deep as it is, and the way the liquid takes while it flows. */
 function Inside({ tank: t, kg, middle, color, line }: { tank: Tank; kg: number; middle: number; color: string; line?: P[] }) {

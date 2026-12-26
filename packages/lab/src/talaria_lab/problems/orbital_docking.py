@@ -202,6 +202,8 @@ class Scenario(ScenarioBase):
             raise ValueError("both craft's thrusters must keep the same window and tick")
         if self.pair and self.pair.holder == "target" and jets is None:
             raise ValueError("a target without thrusters cannot steer the pair")
+        if self.reference and float(np.linalg.norm(self.flight.phases[0].to_m)) <= 10:
+            raise ValueError("a flight compared with a real one must start beyond 10 m")
         return self
 
 
@@ -564,6 +566,8 @@ class _Flown:
         ticks, torque = self.pilot.command(own, other, touched), self._hold.torque(other)
         if self.s.target.thrusters is None:
             return ticks, torque
+        if touched:  # or what is left of these would fire if the hooks closed within the window
+            return (0,) * self._all, np.zeros(3)
         window_s = self._jets.window_ms / 1000
         return ticks + self._hold_with.ticks(np.zeros(3), window_s * torque), np.zeros(3)
 

@@ -110,3 +110,12 @@ test('a problem in orbit is drawn with what is aimed for, and a catch with the a
   expect(Math.hypot(d.target![0], d.target![1])).toBeCloseTo(24)
   expect(d.start[2] - d.target![2]).toBeGreaterThan(2500)
 })
+
+test('a stage whose engines are all on one side is still marked', () => {
+  const { r, c } = lander('perseverance-')
+  if (c.shape.kind !== 'model' || c.shape.model !== 'sky_crane') throw new Error('not the stage')
+  const shape = { ...c.shape, jets: c.shape.jets.map((j) => ({ ...j, position_m: [j.position_m[0], Math.abs(j.position_m[1]), j.position_m[2]] as [number, number, number] })) }
+  expect(marks(r, { ...c, shape }).thrust).toHaveLength(8)
+  expect(marks(r, { ...c, shape }).sizes).toEqual([])
+  expect(marks(r, c).sizes).toHaveLength(1)
+})

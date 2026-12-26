@@ -365,6 +365,7 @@ int scene_push(void* self, size_t thruster, const double force[3], const double 
         for (int i = 0; i < 3; ++i) { f.force_S[i] = force[i]; q.torque_S[i] = torque[i]; }
         t.force.write(&f, 1, now);
         t.torque.write(&q, 1, now);
+        s.stale = true;
         return 0;
     });
 }
@@ -375,6 +376,7 @@ int scene_drive(void* self, size_t motor, double effort, uint64_t now) {
         SingleActuatorMsgPayload e{};
         e.input = effort;
         s.motors.at(motor)->effort.write(&e, 1, now);
+        s.stale = true;
         return 0;
     });
 }

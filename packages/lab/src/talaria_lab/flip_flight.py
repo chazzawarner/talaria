@@ -11,11 +11,11 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Annotated, Any
+from typing import Annotated, Any, Self
 
 import numpy as np
 from numpy.typing import NDArray
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from scipy.spatial.transform import Rotation
 from talaria_contracts import NS_PER_S, RigidNavigation
 from talaria_dsouza import Arrival, acceleration
@@ -89,6 +89,13 @@ class Flight(_Model):
     attitude_bandwidth_rad_s: Positive
     roll_bandwidth_rad_s: Positive  # engines near the axis roll a craft slowly
     max_turn_rate_deg_s: Positive  # outside the flip
+
+    @model_validator(mode="after")
+    def _phases_differ(self) -> Self:
+        names = [p.name for p in self.phases]
+        if len(set(names)) < len(names) or {FALL, FLIP, CAPTURE, SHUT_DOWN} & set(names):
+            raise ValueError("each phase needs a name of its own, and none of the built-in ones")
+        return self
 
 
 @dataclass(frozen=True)

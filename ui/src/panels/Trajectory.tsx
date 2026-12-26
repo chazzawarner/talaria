@@ -64,7 +64,7 @@ export function Trajectory({ record: r, panel }: { record: RunRecord; panel: str
     <div ref={root} data-theme={site && 'dark'} className={`trajectory ${tip ? 'aiming' : ''} ${site ? 'space' : ''}`} onPointerMove={move} onPointerLeave={leave} onPointerDownCapture={(e) => { pressed.current = [e.clientX, e.clientY] }} onClick={click}>
       <NoWebGL>
         <Labels record={r} scene={scene} layer={layer} />
-        <Canvas key={theme + scene.up + !!site} flat shadows={site && 'percentage'} gl={{ logarithmicDepthBuffer: !!site }} frameloop="demand" dpr={[1, 2]} camera={{ fov: 35, up: [0, 0, scene.up], near: scene.size / 20000, far: scene.size * 40, ...(site && { near: 0.05, far: 1e7 }) }}>
+        <Canvas key={theme + scene.up + site?.name} flat shadows={site && 'percentage'} gl={{ logarithmicDepthBuffer: !!site }} frameloop="demand" dpr={[1, 2]} camera={{ fov: 35, up: [0, 0, scene.up], near: scene.size / 20000, far: scene.size * 40, ...(site && { near: 0.05, far: 1e7 }) }}>
           <Camera rig={rig} follow={follow} scene={scene} />
           {site && <Suspense><Ground scene={scene} /></Suspense>}
           {scene.ground && <group rotation={[0, scene.ground.slope, scene.ground.downhill ?? 0, 'ZYX']}><Grid size={scene.size} /><NearGround /></group>}
@@ -193,7 +193,7 @@ function Camera({ rig, follow, scene }: { rig: RefObject<Rig | null>; follow: bo
   const now = useMemo(() => eye(scene.craft[0]!, k), [scene, k])
   const before = useRef(false)
   const { site } = scene
-  const tall = site ? scene.craft[0]!.tall : Math.max(...scene.craft.map((c) => c.tall)) || scene.size / 100
+  const tall = (site ? scene.craft[0]!.tall : Math.max(...scene.craft.map((c) => c.tall))) || scene.size / 100
   const closest = Math.min(tall * (site ? 1.1 : 5), scene.size)
   const narrow = size.width < size.height
   /** Puts the camera at an offset from what it looks at. */

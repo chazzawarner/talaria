@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { events } from './events'
 import { endTime, parseRecord } from './record'
 import { folded, fromDown, type Model, sceneOf, swivelled } from './scene'
-import { signals, stateOf, valueAt } from './signals'
+import { signals, split, stateOf, valueAt } from './signals'
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { AUTO, speedFor } = await import('./store')
@@ -117,6 +117,21 @@ describe('docking', () => {
     expect(labels).toContain('Chaser Position')
     expect(labels).toContain('Range')
     expect(labels.some((l) => l.startsWith('Target') || l.includes('Momentum'))).toBe(false)
+    const dragon = signals(open('dragon').r)
+    expect(dragon.some((s) => s.label === 'Target Torque')).toBe(true)
+    expect(stateOf(dragon, 'chaser').some((s) => s.label.startsWith('Target'))).toBe(false)
+    expect(stateOf(dragon, 'target').some((s) => s.label === 'Target Torque')).toBe(true)
+  })
+  it('never leaves one part of a signal on a row of its own, where nothing would name it', () => {
+    const like = open('docked').by('position_m')
+    for (let n = 1; n <= 17; n++) {
+      const parts = Array.from({ length: n }, (_, i) => String(i + 1))
+      const rows = split({ ...like, parts, values: parts.map((p) => [Number(p)]) })
+      expect(rows.flatMap((s) => s.parts)).toEqual(parts)
+      expect(rows.flatMap((s) => s.values.map((v) => String(v[0])))).toEqual(parts)
+      for (const s of rows) expect(s.parts.length).toBeLessThanOrEqual(4)
+      if (n > 1) for (const s of rows) expect(s.parts.length).toBeGreaterThan(1)
+    }
   })
 })
 

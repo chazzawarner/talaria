@@ -358,13 +358,17 @@ def test_a_hold_that_is_not_kept_is_caught(monkeypatch):
 
 def test_the_real_flight_is_compared_at_its_own_times():
     readings = [[200, 22.0], [100, 12.0], [70, 9.0], [0, 0.0]]
-    s = scenario(reference={"source": "made up", "range": readings})
+    far, near = document()["flight"]["phases"], document()["flight"]["phases"]
+    far[0]["to_m"], near[0]["to_m"] = [20, 0, 0], [9.9, 0, 0]
+    s = scenario(reference={"source": "made up", "range": readings}, flight={"phases": far})
     log = {"time_s": [0.0, 200.0, 250.0], "range_m": [20.0, 0.0, 0.0]}  # 0.1 m/s, contact at 200
     np.testing.assert_allclose(od.against_reference(s, log, 200.0), [-2, -2, -2, 0], atol=1e-9)
     away = np.array(log["range_m"])
     assert od.last_ten_metres_s(np.array(log["time_s"]), away, 200.0) == pytest.approx(100)
     with pytest.raises(ValidationError, match="beyond 10 m"):
-        scenario(reference={"source": "", "range": readings[::-1]})
+        scenario(reference={"source": "", "range": readings[::-1]}, flight={"phases": far})
+    with pytest.raises(ValidationError, match="start beyond 10 m"):
+        scenario(reference={"source": "", "range": readings}, flight={"phases": near})
 
 
 @pytest.mark.parametrize(

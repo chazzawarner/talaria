@@ -482,6 +482,8 @@ def test_steps_too_long_are_caught(monkeypatch):
         ("target", {"propellant_kg": 1.5e6}, "does not fit"),
         ("ship", {"port_m": 4.4}, "outside the tanks"),
         ("truth", {"step_ms": 15}, "whole number of steps"),
+        ("stack", {"rest_s": 0.01}, "must each last a thruster window"),
+        ("stack", {"settle_s": 0.01}, "must each last a thruster window"),
     ],
 )
 def test_nonsense_is_refused(section, wrong, complaint):

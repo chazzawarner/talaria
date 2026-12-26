@@ -15,7 +15,7 @@ from pydantic import ValidationError
 from scipy.integrate import solve_ivp
 from scipy.spatial.transform import Rotation
 from talaria_basilisk import RigidCraft
-from talaria_contracts import ICRF, RigidTruth
+from talaria_contracts import ICRF, RigidNavigation, RigidTruth
 from talaria_lab import arms, tumbling
 from talaria_lab.problems import orbital_capture as oc
 from talaria_lab.problems import solve
@@ -79,7 +79,7 @@ def box(flown, log):
 
 def test_it_is_caught_and_every_check_passes(caught, flown):
     assert caught.outcome == "captured" and caught.passed, failed(caught)
-    assert len(caught.checks) == 20
+    assert len(caught.checks) == 21
     log = caught.telemetry
     t, phase = np.array(log["time_s"]), np.array(log["phase"])
     names = caught.backend["phases"]
@@ -646,6 +646,51 @@ def test_the_way_in_is_the_gentlest_that_keeps_to_its_limits(flown):
             costs[later] = total
     assert len(costs) > 1
     assert costs[lasts] < 1.05 * min(costs.values())
+
+
+def test_a_short_way_in_is_looked_at_between_its_ends():
+    """It starts and ends at rest 10 m and 2 m off, and passes the client between."""
+    zero, facing = np.zeros(3), np.eye(3)
+    ends = [
+        tumbling.Wanted(np.array([0.0, 0, z]), zero, zero, facing, zero, zero) for z in (10, -2)
+    ]
+    _, most, near = tumbling.Path(0, 0.5, *ends).pushing()
+    # A quintic from rest to rest pushes hardest a fifth of the way in: 10 / sqrt 3 times d / t^2.
+    assert most == pytest.approx(10 / math.sqrt(3) * 12 / 0.5**2, rel=2e-3)
+    assert near < 0.3
+
+
+def test_coming_too_near_on_the_way_is_caught(flown, half):
+    """Whatever the path said: it is planned anew on the way, and this is what was flown."""
+    name = "meeting: inside its keep-out sphere by"
+    fine = next(c for c in oc._report(flown.s, flown, half).checks if c.name == name)
+    assert fine.passed
+    places = [list(p) for p in flown.log["chaser_position_m"]]
+    k = flown.log["phase"].index(1) + 1
+    keep_out = flown.s.flight.meeting.keep_out_m
+    places[k] = [0.0, 0.0, keep_out - 0.25]
+    near = twin(flown, log=flown.log | {"chaser_position_m": places})
+    bad = next(c for c in oc._report(flown.s, near, half).checks if c.name == name)
+    assert not bad.passed and bad.value == pytest.approx(0.25)
+
+
+def test_no_way_in_takes_longer_than_the_latest_allowed():
+    s = scenario()
+    window = s.chaser.thrusters.window_ms / 1000
+    latest = 40 * window + 0.2 * window  # rounding up would pass it
+    meeting = case("orbital_capture")["flight"]["meeting"]
+    meeting |= {"earliest_s": latest, "latest_s": latest}
+    f = follower(scenario(flight={"meeting": meeting | {"acceleration_m_s2": 1e3}}))
+    at, facing = f.begin()
+    start = tumbling.Wanted(at, np.zeros(3), np.zeros(3), facing, np.zeros(3), np.zeros(3))
+    client = RigidNavigation(
+        0, np.zeros(3), np.zeros(3), np.array([0.0, 0, 0, 1]), np.zeros(3), 100.0, ICRF
+    )
+    assert f._plan(0.0, start, client) is None
+    f._config = scenario(flight={"meeting": meeting | {
+        "acceleration_m_s2": 1e3, "latest_s": latest + window}}).flight  # fmt: skip
+    path = f._plan(0.0, start, client)
+    assert path is not None and latest < path.end_s <= latest + window
 
 
 def test_the_pair_is_steered_with_the_inertia_of_both(flown):

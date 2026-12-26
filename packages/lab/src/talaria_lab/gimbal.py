@@ -44,8 +44,9 @@ def _fits(push: Vector, more: Vector, most: float) -> float:
     """The largest share of `more`, up to 1, with which no row of the sum outgrows `most`."""
     a, b = (more**2).sum(1), (push * more).sum(1)
     c = np.minimum((push**2).sum(1) - most**2, 0.0)
-    share = (np.sqrt(b**2 - a * c) - b) / np.maximum(a, 1e-9)
-    return float(np.clip(share.min(), 0.0, 1.0))
+    grows = a > (1e-9 * most) ** 2  # an engine asked for nothing more limits none of the others
+    share = (np.sqrt(b**2 - a * c) - b)[grows] / a[grows]
+    return float(np.clip(share.min(initial=1.0), 0.0, 1.0))
 
 
 def point(

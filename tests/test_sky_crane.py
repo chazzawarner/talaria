@@ -91,7 +91,7 @@ def test_engines_keep_within_their_reach_and_give_up_lift_before_torque():
         each = share(lift, torque)
         assert each[FOUR].min() >= ENGINES.least_n and each[FOUR].max() <= ENGINES.most_n
         _, turn = given(np.where(np.isin(range(8), FOUR), each, 0.0))
-        np.testing.assert_allclose(turn, torque, atol=15)
+        np.testing.assert_allclose(turn, torque, atol=0.01)
 
 
 def test_an_engine_throttled_down_burns_more_for_what_it_gives():
@@ -643,6 +643,16 @@ def test_a_rover_slides_where_the_slope_is_steeper_than_friction_holds():
 def test_a_stage_without_propellant_does_not_fly_on():
     record = solve(case(stage={"propellant_kg": 20.0}))
     assert record.outcome == "out_of_propellant" and not record.passed
+    left = record.telemetry["mass_kg"][-1] - record.scenario.stage.dry_mass_kg
+    assert left < 0.1  # so the last row is of the end, and not of up to a few periods before
+
+
+def test_a_flight_cut_short_says_how_far_it_got(landed):
+    before = solve(case(truth={"give_up_s": 0.28125}))
+    assert before.outcome == "never_let_go"
+    assert before.telemetry["time_s"][-1] == pytest.approx(0.28125, abs=0.016)
+    after = solve(case(truth={"give_up_s": landed.results["cut_s"] + 0.5}))
+    assert after.outcome == "still_flying" and not after.passed
 
 
 SHORT = {"give_up_s": 13.0}  # until the rover hangs

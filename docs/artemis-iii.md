@@ -35,7 +35,7 @@ Only one start was flown at each rate, so the table shows the trend and not a li
 
 | Who steers | Worst error | Turning at the end | Propellant, all told | |
 |---|---|---|---|---|
-| Starship | 2.15° | 0.002°/s | 51 kg of Starship's, 11 kg of Orion's | The scenario |
+| Starship | 2.16° | 0.001°/s | 51 kg of Starship's, 11 kg of Orion's | The scenario |
 | Orion, told of the pair | 2.19° | Within 0.01°/s | 73 kg of Orion's | Passes |
 | Orion, not told | 8.9° | 0.042°/s | 122 kg of Orion's | Meant to fail |
 
@@ -85,8 +85,8 @@ Set before the results they judge, and not changed since.
 | Capture: speeds, offset, angles | The docking standard's | A real mechanism is built to them | Within all |
 | Load on the ring | 3 kN | The standard's, on one of its strikers | Under 1 kN |
 | Loads on the hooks | The standard's, first case of mated loads | The same | At most 18% |
-| Attitude of the pair | 5° | As for [refuelling](starship-refuelling.md) | 2.15° |
-| Turning at the end | 0.01°/s | One turn in ten hours | 0.0024°/s |
+| Attitude of the pair | 5° | As for [refuelling](starship-refuelling.md) | 2.16° |
+| Turning at the end | 0.01°/s | One turn in ten hours | 0.0013°/s |
 | Hooks slip | 5 mm, 0.1° | They are one rigid joint | 1e-6 m, 2e-5° |
 | Momentum unaccounted for | A millionth of what the thrusters gave | Rounding, with room | 0.6% of the limit |
 | Half the step | Contact 0.05 s, final attitude 0.5° | A tenth of what the gates allow, or less | 1.7 ms, 0.015° |

@@ -169,7 +169,8 @@ const FIRST: Record<string, string[]> = {
 function lookUp(problem: string, key: string): { known?: Known; of?: string } {
   const [, of, rest] = /^(chaser|target|rover)_(.+)$/.exec(key) ?? (problem === 'sky_crane' && STAGE.test(key) ? ['', 'stage', key] : [])
   const known = KNOWN[`${problem}.${key}`] ?? (of === 'stage' ? undefined : KNOWN[key])
-  if (known) return of === 'rover' ? { known: { ...known, label: `Rover ${known.label}` }, of } : { known }
+  // A signal known by its whole name belongs to both craft, unless it says otherwise.
+  if (known) return of === 'rover' ? { known: { ...known, label: `Rover ${known.label}` }, of } : key === 'target_torque_n_m' ? { known, of } : { known }
   const own = rest && KNOWN[rest]
   return own ? { known: { ...own, label: `${titled(of!)} ${own.label}` }, of } : {}
 }
@@ -244,6 +245,18 @@ export function pointing(r: RunRecord): [number, number, number][] {
 /** What a craft's own state is made of. */
 export const stateOf = (all: Signal[], craft?: string) => all.filter((s) => !s.aside && (!s.of || s.of === craft))
 export const vectors = (t: Telemetry, key: string) => { const rows = t[key]; return Array.isArray(rows?.[0]) && rows[0].length === 3 ? (rows as number[][]) : undefined }
+
+/** A signal with many parts, such as twelve thrusters, takes several rows. In one the card ran past the panel. */
+export const split = (s: Signal): Signal[] => {
+  const n = s.parts.length
+  if (n <= 4) return [s]
+  // As even as can be: a row of one would have no heading to say which part it is.
+  const rows = Math.ceil(n / 4)
+  return Array.from({ length: rows }, (_, i) => {
+    const some = [Math.floor((i * n) / rows), Math.floor(((i + 1) * n) / rows)] as const
+    return { ...s, key: `${s.key} ${i}`, parts: s.parts.slice(...some), values: s.values.slice(...some) }
+  })
+}
 
 /** The value at a row, or none where a held signal has ended. */
 export const valueAt = (s: Signal, part: number, k: number): number | undefined =>

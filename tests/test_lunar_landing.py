@@ -283,6 +283,7 @@ def test_touches_down_as_gently_as_the_real_one(blue_ghost):
 
 
 @pytest.mark.example
+@pytest.mark.half_step
 def test_a_different_time_to_go_misses_the_real_curve():
     d = whole()
     d["flight"]["phases"][2]["duration_s"] = 75

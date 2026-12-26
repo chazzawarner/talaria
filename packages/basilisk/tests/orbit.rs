@@ -189,3 +189,21 @@ fn what_holds_two_craft_together_is_read_with_the_planet_where_it_is_now() {
         assert!((got - pull).abs() < 1e-3 * pull, "{got} is not {pull}");
     }
 }
+
+#[test]
+fn a_motor_told_to_push_harder_is_read_doing_so_at_once() {
+    // A plunger pressed on a plate that is fixed.
+    let model = r#"<mujoco><option tolerance="1e-14" iterations="200"/><worldbody>
+      <geom name="plate" type="box" size="1 1 0.1"/>
+      <body name="press" pos="0 0 0.2"><joint name="slide" type="slide" axis="0 0 1" damping="50"/>
+        <geom type="box" size="0.1 0.1 0.1" mass="1"/></body>
+    </worldbody></mujoco>"#;
+    let mut s = Scene::in_orbit(model, orbit(), STEP, &[], &["slide"]).unwrap();
+    s.drive("slide", -20.0).unwrap();
+    s.advance(20 * S).unwrap();
+    let before = s.touch("press", "world").unwrap().1;
+    assert!((before - 20.0).abs() < 0.2, "{before}");
+    s.drive("slide", -40.0).unwrap();
+    let after = s.touch("press", "world").unwrap().1;
+    assert!(after > before + 10.0, "{after}");
+}

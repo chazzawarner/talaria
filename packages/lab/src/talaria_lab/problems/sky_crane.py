@@ -647,6 +647,7 @@ class _Landing:
                 self._push(np.array(orders.thrust_n), dt)
                 if self._own_mass_kg - self.flow_kg_s * dt < s.stage.dry_mass_kg:
                     self.outcome = "out_of_propellant"
+                    self._note_the_end(orders)
                     return
                 one_body = self.touch is None and self.cut_s is None
                 if one_body:
@@ -676,6 +677,9 @@ class _Landing:
                 self.outcome = "flown_away" if self.cut_s is not None else "stage_hit_the_ground"
                 self._note(orders)
                 return
+        if self.cut_s is not None:
+            self.outcome = "still_flying"
+        self._note_the_end(orders)
 
     def _gains(self) -> Vector:
         """The acceleration that its engines and gravity give the stage when nothing hangs on it."""
@@ -749,6 +753,11 @@ class _Landing:
             self.box_m = np.array([np.minimum(self.box_m[0], at), np.maximum(self.box_m[1], at)])
         if self.computer.phase == READY and self.touch is None:
             self.worst_swing_deg = max(self.worst_swing_deg, self.swing_deg())
+
+    def _note_the_end(self, orders: Orders) -> None:
+        """Rows are often further apart than the last one is from the end."""
+        if self.time_s > self.log["time_s"][-1] + 1e-9:
+            self._note(orders)
 
     def _note(self, orders: Orders) -> None:
         stage, rover, scene = self.stage, self.rover, self.scene

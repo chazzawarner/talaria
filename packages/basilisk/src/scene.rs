@@ -188,7 +188,11 @@ pub struct Scene {
     /// Bodies that are liquid in a tank.
     tanks: Vec<String>,
     pipes: usize,
+    /// When each change of a pipe's flow ends. Steps stop there, so none sees the flow overshoot.
+    ramps: Vec<u64>,
     ropes: usize,
+    /// A step has failed, so what moved and what did not is unknown.
+    broken: bool,
     step_ns: u64,
     time_ns: u64,
 }
@@ -292,7 +296,9 @@ impl Scene {
             plates: None,
             tanks: Vec::new(),
             pipes: 0,
+            ramps: Vec::new(),
             ropes: 0,
+            broken: false,
             step_ns,
             time_ns: 0,
         })
@@ -565,22 +571,25 @@ impl Scene {
         };
         Self::check(status, "an end of the pipe")?;
         self.pipes += 1;
+        self.ramps.push(0);
         Ok(self.pipes - 1)
     }
 
-    /// Brings a pipe's flow to `flow_kg_s` evenly over a time. That time must be a whole number of steps, and
-    /// a change from or to a flow in no time at all leaves out the jolt.
+    /// Brings a pipe's flow to `flow_kg_s` evenly over a time. A change from or to a flow in no time at all
+    /// leaves out the jolt.
     pub fn pump(&mut self, pipe: usize, flow_kg_s: f64, over_ns: u64) -> Result<(), Error> {
         if !(flow_kg_s.is_finite() && flow_kg_s >= 0.0) {
             return Err(Error::Invalid("the flow must be zero or more"));
         }
-        if pipe >= self.pipes || !over_ns.is_multiple_of(self.step_ns) {
-            return Err(Error::Invalid("no such pipe, or a part of a step"));
+        if pipe >= self.pipes {
+            return Err(Error::Invalid("no such pipe"));
         }
         let (now, until) = (self.time_ns, self.time_ns + over_ns);
         // SAFETY: `raw` is live until drop, and the pipe exists.
         let status = unsafe { scene_pump(self.raw.as_ptr(), pipe, flow_kg_s, now, until) };
-        Self::check(status, "")
+        Self::check(status, "")?;
+        self.ramps[pipe] = until;
+        Ok(())
     }
 
     /// Makes one of the model's tendons a rope of which `paid_m` is out, and gives its number. It pulls and
@@ -707,13 +716,26 @@ impl Scene {
         Ok(())
     }
 
+    /// If this fails, the scene cannot be used to advance again: part of it may have moved.
     pub fn advance(&mut self, until_ns: u64) -> Result<(), Error> {
+        if self.broken {
+            return Err(Error::Invalid("an earlier step failed"));
+        }
         if until_ns <= self.time_ns {
             return Err(Error::NotInFuture);
         }
+        self.broken = true;
+        self.go(until_ns)?;
+        self.broken = false;
+        Ok(())
+    }
+
+    fn go(&mut self, until_ns: u64) -> Result<(), Error> {
         while self.time_ns < until_ns {
             let now_ns = self.time_ns;
-            self.time_ns = until_ns.min(now_ns + self.step_ns);
+            let ramps = self.ramps.iter().filter(|&&end| end > now_ns);
+            let end = ramps.min().map_or(until_ns, |&end| end.min(until_ns));
+            self.time_ns = end.min(now_ns + self.step_ns);
             // SAFETY: `raw` is live until drop.
             Self::check(
                 unsafe { scene_step(self.raw.as_ptr(), now_ns, self.time_ns) },

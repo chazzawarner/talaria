@@ -192,7 +192,7 @@ fn nonsense_is_refused() {
     assert!(s.pipe("left", "left", &["a"]).is_err() && s.pipe("left", "right", &[]).is_err());
     assert!(s.pipe("left", "right", &["nowhere"]).is_err() && s.pump(0, 1.0, 0).is_err());
     let pipe = s.pipe("left", "right", &["a"]).unwrap();
-    assert!(s.pump(pipe, -1.0, 0).is_err() && s.pump(pipe, 1.0, STEP / 2).is_err());
+    assert!(s.pump(pipe, -1.0, 0).is_err());
     s.advance(STEP).unwrap();
     assert!(s.pipe("left", "right", &["a"]).is_err());
 }
@@ -217,4 +217,16 @@ fn moving_liquid_outward_on_a_spinning_craft_takes_eulers_torque() {
     let torque = 5.0 * 0.1 * (25.0 - 1.0);
     let wanted = torque * 19.5 / 1e7; // the flow took a second to build up
     assert!((slowed / wanted - 1.0).abs() < 2e-3, "{slowed} {wanted}");
+}
+
+#[test]
+fn flow_does_not_overshoot_when_a_step_would_cross_the_end_of_its_ramp() {
+    let mut s = hull();
+    let pipe = s.pipe("left", "right", &["a", "b"]).unwrap();
+    // Steps then start at 15 ms, and would end at 25: past the end, at 22.
+    s.pump(pipe, 5.0, 22_000_000).unwrap();
+    s.advance(15_000_000).unwrap();
+    s.advance(55_000_000).unwrap();
+    let crossed = 5.0 * (0.022 / 2.0 + 0.033);
+    assert!((s.mass("right").unwrap() - 100.0 - crossed).abs() < 1e-9);
 }

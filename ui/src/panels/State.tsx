@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { reading } from '../format'
 import type { RunRecord } from '../record'
-import { partColor, valueAt, type Signal } from '../signals'
+import { partColor, split, valueAt, type Signal } from '../signals'
 import { hover } from '../store'
 
 const shown = (s: Signal, part: number, k: number) => {
@@ -21,12 +21,6 @@ export function useTip<T extends object>(record: RunRecord, panel: RefObject<HTM
   }, [panel, record])
   return [tip?.record === record ? tip.of : undefined, (of?: T) => setTip(of && { record, of })] as const
 }
-
-/** A signal with many parts, such as twelve thrusters, takes several rows. In one the card ran past the panel. */
-const split = (s: Signal): Signal[] => (s.parts.length <= 4 ? [s] : Array.from({ length: Math.ceil(s.parts.length / 4) }, (_, i) => {
-  const four = [i * 4, i * 4 + 4] as const
-  return { ...s, key: `${s.key} ${i}`, parts: s.parts.slice(...four), values: s.values.slice(...four) }
-}))
 
 /** What the given signals read at one row, beside the pointer. */
 export function State({ all: given, time, k, x, y }: { all: Signal[]; time: number[]; k: number; x: number; y: number }) {

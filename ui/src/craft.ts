@@ -142,7 +142,9 @@ export function marks(r: RunRecord, c: Craft): Marks {
     if (s.model === 'starship_in_orbit') return { ...all, sizes: [from([s.port, 0, 0], 'Centre Of Mass To Port')] }
     if (s.model === 'clearspace_1') return { ...all, sizes: [from([r.scenario.chaser.deck_m, 0, 0], 'Centre Of Mass To Deck')] }
     if (s.model === 'sky_crane') {
-      const [a, b] = [s.jets[0]!.position_m, s.jets.find((j) => j.position_m[1] < 0)!.position_m]
+      const a = s.jets[0]!.position_m
+      const b = s.jets.find((j) => j.position_m[1] < 0)?.position_m
+      if (!b) return all
       return { ...all, sizes: [{ from: a, to: b, metres: Math.hypot(...a.map((v, i) => v - b[i]!)), name: 'Engine To Engine' }] }
     }
     if (s.model === 'perseverance') {
