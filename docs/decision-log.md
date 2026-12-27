@@ -151,6 +151,9 @@ Smaller decisions, all 2026-12-23:
 | The app draws equations as MathML | WebKit and Chromium lay it out themselves, so no fonts are shipped |
 | The list of input fields is written from the code, and a test compares them | A hand-written one would be wrong within a week |
 | No node-graph editor yet | A scenario is a flat file with about 20 values. Worth it when people must choose how parts connect: see [open question 31](open-questions.md) |
+| A plugin is examined in a process of its own, started by a file that imports only the contracts | What it imports, a hang or an exit then shows, and cannot be blamed on the lab |
+| Saying "solved" of a problem with no answer is a warning, not a rejection | The interface says an algorithm need not check itself, and Talaria refuses the plan. Saying "infeasible" wrongly is a rejection, because nothing else would catch it |
+| `polynomial` is rejected by `talaria verify --plugin`, and stays where it is | It is part of the lab and uses its checks. It is a baseline to compare with, not an example to copy |
 
 ## Mistakes worth remembering
 

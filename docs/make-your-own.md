@@ -140,6 +140,15 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 ```
 
+Ask Talaria whether it keeps to the interface, before flying anything:
+
+```sh
+uv run --with-editable examples/least_effort talaria verify --plugin least_effort --config '{segments: 60}'
+```
+
+It ends with `ACCEPTED with warnings`. The warning is that `least_effort` says "solved" even where nothing could be. Any `fail` says what to
+mend. [Verification](verification.md#now-accepting-a-plugin) explains each line.
+
 ## 4. Fly it
 
 `--with-editable` adds your package without changing Talaria. Edits to it take effect at the next run.

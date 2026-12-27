@@ -149,3 +149,8 @@
 69. What did the exhaust do to the ground and the rover? It dug holes for Curiosity. Nothing here pushes back.
 70. How hard is a stiff latch pulled on while a joined pair flies at 20 ms steps? Read there, the share that comes from turning is 4.5% low. At 10 ms it is right
     to 0.2%, and at 2.5 ms to 1 part in 100,000. What moves is not affected. Every peak we report is read at 10 ms or less, but for the locks in refuelling, which are softer.
+
+**Accepting plugins**
+
+71. Should a run refuse a landing plan that takes another time than was asked, or starts at another moment? `talaria verify --plugin` does. A run does
+    not: plans 2 s too long, and begun 1 s too early, were both flown and passed, and one begun 1 s late stops the run with an error about time.

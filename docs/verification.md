@@ -30,6 +30,40 @@ Beside it, `talaria campaign` says how often a scenario works. And when guidance
 that any answer would contradict itself, which each run checks by plain arithmetic. [formal/](../formal/README.md) says what
 these tools do and do not show.
 
+## Now: accepting a plugin
+
+`talaria verify --plugin NAME` examines installed guidance before anyone relies on it, and `--self` shows that the examination works, by
+giving it 23 plugins with one planted fault each and two with none. Together they take seconds.
+
+```sh
+uv run talaria verify --self
+uv run --with-editable examples/least_effort talaria verify --plugin least_effort --config '{segments: 60}'
+```
+
+The plugin runs alone, in two processes one after the other, on a few made-up problems. Nothing is flown.
+
+| Question | Fails if |
+|---|---|
+| Loads and fits the interface | It cannot be imported or made, or has no `solve` |
+| Keeps apart from the lab and simulators | Either is in memory by its last answer, however late it was imported |
+| Refuses a setting it does not know | A misspelt one is ignored |
+| Answers every problem | It raises, hangs for a minute, ends the process or returns something else |
+| Leaves the problem as it was | Any number in it changed |
+| Plans keep every limit and arrive | One of the checks made on every run fails |
+| Plans start and end where asked | Start, mass, epoch, duration or gravity is not the problem's |
+| Says so when it has no plan | It says "infeasible" of a problem with an answer, or gives no reason. Claiming to have solved the impossible is a warning, since Talaria refuses the plan |
+| Proof that there is no plan | It offers one, and the arithmetic does not hold |
+| Same answer when asked again, and in another process | One bit differs |
+| New plans in flight | `update` raises, or offers a plan that Talaria refuses |
+
+An answer is `pass`, `warn`, `fail`, `not run` where it does not apply, or `blocked` where it does and could not be looked into. The
+verdict is **rejected** if anything failed, **unverified** if anything was blocked, and otherwise **accepted**. Only the last exits with 0.
+`runs/acceptance-NAME/acceptance.json` holds it all, with hashes of the plugin's files, of its answers and of the lab that judged
+them. It has no dates or timings, so asking again on the same machine gives the same file.
+
+**Accepted does not mean right.** Whether the answer is the best one is always "not run": see step 3 of [B](#b-each-problem). The plugin is
+trusted code, as [ADR 7](adr/0007-entry-points.md) says. This catches mistakes, not malice.
+
 ## The full framework
 
 Some of this is built and some is direction. [What is left](#what-is-left) lists the rest.
@@ -58,7 +92,8 @@ its checks, so nobody noticed that Talaria flew such plans anyway. Guidance writ
 | Whole run | Ends in exactly one outcome; "pass" only if every check ran and passed | Tests above; **TLA+** could cover it |
 | Record | Holds what was flown; replay agrees; tampering shows | Replay and tamper tests |
 
-Any new guidance or physics plugin must pass one shared set of tests before it is accepted.
+Any new guidance or physics plugin must pass one shared set of tests before it is accepted. For guidance that is
+[`talaria verify --plugin`](#now-accepting-a-plugin).
 
 ### B. Each problem
 
@@ -113,8 +148,8 @@ Neither tool replaces the numerical steps. No proof would have caught Basilisk d
 
 ### What is left
 
-1. `talaria verify --self` for A: misbehaving plugins and known faults, each of which must be caught. Tests do this today, but
-   nobody can point them at a plugin of their own.
+1. The rest of A in `talaria verify --self`. It covers guidance plugins. Known faults in physics, in the record and in replay are
+   still only in the tests, and a `SimulationBackend` of your own cannot be examined yet.
 2. Steps 1 and 3 of B in the evidence table: `verify` does not yet say which outside results a problem was compared with.
 3. Certificates of optimality.
 4. Models for vehicles with modes: touchdown and docking.

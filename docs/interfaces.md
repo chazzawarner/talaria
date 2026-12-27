@@ -195,6 +195,14 @@ least_effort = "least_effort:LeastEffort"
 The scenario's `guidance.algorithm` is that name, and `guidance.config` becomes the class's keyword arguments. Guidance
 must not import `talaria_lab` or a simulator. It would work, but then it could see the truth.
 
+`talaria verify --plugin NAME` [checks all of this](verification.md#now-accepting-a-plugin), and so can a test of your own:
+
+```python
+from talaria_lab.acceptance import accept
+
+assert accept("least_effort", {"segments": 60}).verdict == "accepted"
+```
+
 ## Physics
 
 Powered descent flies any `SimulationBackend`:
