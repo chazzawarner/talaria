@@ -274,6 +274,7 @@ A campaign's folder has `campaign.json` (`talaria.campaign_record/1`), `runs.csv
 `campaign.json` holds the `campaign` and its `inputs`, the `nominal` run, every run in `runs`, quantiles over time in `bands`, and a
 `summary`: pass rate, failures by cause, results with intervals, and the landing zone. `corridor` holds the tubes round the mean path.
 
-`talaria export runs/* --out results.zip` turns runs into CSV and a report.
+`talaria export runs/* --out results.zip` turns runs into CSV and a report, with an
+[`interchange.json`](record-interchange.md) that describes either kind of record in the same way.
 
 **Not recorded:** the version of a guidance package that is not Talaria's own. Note it yourself if a result must be repeated.

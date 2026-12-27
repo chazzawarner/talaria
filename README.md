@@ -162,7 +162,8 @@ Guidance packages never import the lab or a simulator. They plug in through entr
 ## Documents
 
 - **Start here:** [Scenario catalogue](docs/scenario-catalogue.md), [Problems](docs/problems.md), [Architecture](docs/architecture.md), [Frames](docs/frames.md)
-- **Build on it:** [Make your own](docs/make-your-own.md), [Interfaces](docs/interfaces.md), [Input fields](docs/scenario-fields.md)
+- **Build on it:** [Make your own](docs/make-your-own.md), [Interfaces](docs/interfaces.md), [Input fields](docs/scenario-fields.md),
+  [Record interchange](docs/record-interchange.md)
 - **Evidence:** [Results](docs/test-results.md), [How it is verified](docs/verification.md), [Mathematics](docs/math/pdg.md)
 - **Design proposal:** [Editor discovery](docs/editor-design.md) (read-only evidence map, not implemented)
 

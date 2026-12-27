@@ -16,7 +16,9 @@ RECORD_SCHEMA = "talaria.record/1"
 UNITS = {
     "_m_s2": "m/s^2", "_rad_s": "rad/s", "_deg_s": "deg/s", "_m_s": "m/s",
     "_n_m": "N*m", "_kg": "kg", "_deg": "deg", "_rad": "rad",
-    "_m": "m", "_s": "s", "_n": "N",
+    # Without these, the end of the name alone would be read, as "s" or "m/s".
+    "_kg_s": "kg/s", "_n_s": "N*s", "_n_m_s": "N*m*s",
+    "_m": "m", "_s": "s", "_n": "N", "_j": "J",
 }
 
 

@@ -37,6 +37,6 @@ These labels describe recorded evidence, not a fresh verification. Provenance di
 and other manifest values are copied; `provenance_verified` is always false.
 
 Unknown schema versions, missing essential fields and malformed, nonfinite or
-inconsistently shaped telemetry are rejected. Empty telemetry is supported for
+inconsistently shaped telemetry are rejected, and `talaria export` then writes no zip. Empty telemetry is supported for
 runs that stopped before simulation. Future changes to this envelope should preserve
 these semantics or introduce a new version explicitly.

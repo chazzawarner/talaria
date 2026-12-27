@@ -8,7 +8,7 @@ Status: **proposal for review, not implemented**. It follows the architecture's 
 |---|---|
 | [Make Your Own](make-your-own.md) and [Input Fields](scenario-fields.md) define YAML inputs and a plugin entry-point mechanism. | Editing parameters alone does not require a graph. An ordinary validated form or YAML is sufficient. |
 | [Architecture](architecture.md) separates scenario, problem, independent checks, execution and records. Different problem schemas do not share one executable flight loop. | A uniform visual graph must not pretend these are interchangeable executable blocks. |
-| [Open questions, navigation and campaigns](open-questions.md#navigation-and-campaigns) asks for evidence of two workflows that genuinely need configurable connections. | That evidence gate has not been demonstrated. Keep a visual discovery step separate. |
+| [Open question 31, under "Navigation and campaigns"](open-questions.md) asks for evidence of two workflows that genuinely need configurable connections. | That evidence gate has not been demonstrated. Keep a visual discovery step separate. |
 | The app's Problem and Craft views already present recorded data; [Verification](verification.md) distinguishes framework correctness from evidence about a problem. | The first graph should help navigate the data and evidence, not compute results or replace the existing views. |
 
 ## Proposed experiment: scenario-to-evidence map

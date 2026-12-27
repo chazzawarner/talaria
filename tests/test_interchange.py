@@ -5,7 +5,6 @@ from copy import deepcopy
 from pathlib import Path
 
 import pytest
-
 from talaria_lab.export import _bundle
 from talaria_lab.interchange import normalize_record
 
@@ -97,6 +96,20 @@ def test_real_recorded_fixtures(name, schema, passed):
     assert meta["telemetry_rows"] == len(run["telemetry"].get("time_s", []))
     assert set(meta["signals"]) == set(run["telemetry"])
     assert meta["provenance"]["git_commit"] is None
+
+
+def test_the_unit_is_the_whole_one_and_not_the_end_of_it():
+    units = {}
+    for path in FIXTURES.glob("*.json"):
+        run = json.loads(path.read_text())
+        units |= {name: s["unit"] for name, s in normalize_record(run)["signals"].items()}
+    assert units["flow_kg_s"] == "kg/s"
+    assert units["momentum_n_s"] == "N*s"
+    assert units["angular_momentum_n_m_s"] == "N*m*s"
+    assert units["energy_j"] == "J"
+    # The rest are times, and nothing else that happens to end in a second.
+    assert {name for name, unit in units.items() if unit == "s"} == {"time_s", "plan_start_s"}
+
 
 @pytest.mark.parametrize(
     "name",
