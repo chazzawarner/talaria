@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -123,10 +124,50 @@ def _describe(args: argparse.Namespace) -> int:
     return 0
 
 
+def _accept(args: argparse.Namespace) -> int:
+    from . import acceptance  # needed by nothing else, and it loads the other problems' checks
+
+    if args.target:
+        raise ValueError("--self and --plugin take no scenario: verify it on its own")
+    config = yaml.safe_load(args.config) if args.config else {}
+    if not isinstance(config, dict) or (config and not args.plugin):
+        raise ValueError("--config is a mapping, such as '{segments: 60}', and goes with --plugin")
+    good, name, document = True, "self", {}
+    if args.plugin:
+        result = acceptance.accept(args.plugin, config)
+        print(f"plugin    {result.plugin['name']} ({result.plugin['group']})")
+        for f in result.findings:
+            print(f"  {f.status:<8}{f.question:<42}{f.detail}")
+        warned = " with warnings" if any(f.status == "warn" for f in result.findings) else ""
+        good, name, document = result.verdict == "accepted", args.plugin, result.document
+    if args.itself:
+        planted = acceptance.check_the_checks()
+        caught = sum(p.caught for p in planted)
+        for p in planted:
+            print(f"  {'pass' if p.caught else 'FAIL':<8}{p.name:<22}{p.question or 'no fault'}")
+        print(f"self      {caught} of {len(planted)} planted plugins were judged as they should be")
+        good = good and caught == len(planted)
+        document["schema"] = acceptance.SCHEMA
+        document["planted"] = [
+            dict(name=p.name, expected=p.question or None, caught=p.caught) for p in planted
+        ]
+    if args.plugin:
+        print(f"verdict   {document['verdict'].upper()}{warned}")
+    out = args.out / ("acceptance-" + re.sub(r"[^\w.-]+", "-", name))
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "acceptance.json").write_text(json.dumps(document, indent=2, sort_keys=True))
+    print(f"artefacts {out}")
+    return 0 if good else 1
+
+
 def _verify(args: argparse.Namespace) -> int:
     if args.setup:
         formal.setup()
         print("ready")
+    if args.itself or args.plugin:
+        return _accept(args)
+    if args.config:
+        raise ValueError("--config goes with --plugin")
     if not args.target:
         if args.setup:
             return 0
@@ -236,6 +277,11 @@ def main(argv: list[str] | None = None) -> int:
     p = commands.add_parser("verify", help="gather evidence on a scenario or a recorded run")
     p.add_argument("target", type=Path, nargs="?")
     p.add_argument("--setup", action="store_true", help="fetch TLC and Lean first")
+    p.add_argument("--plugin", metavar="NAME", help="examine an installed plugin instead")
+    p.add_argument("--config", metavar="YAML", help="the plugin's settings, as in a scenario")
+    p.add_argument(
+        "--self", dest="itself", action="store_true", help="show that planted faults are caught"
+    )
     p.add_argument("--out", type=Path, default=Path("runs"))
     p.set_defaults(handler=_verify)
 

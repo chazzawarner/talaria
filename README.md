@@ -40,8 +40,9 @@ independent simulation, checks every limit and records the result. The physics i
 </picture>
 
 > [!NOTE]
-> This is research code, mostly on made-up vehicles, with perfect navigation unless asked otherwise and no atmosphere. It says nothing
-> about whether anything is ready to fly.
+> This is research code, with both synthetic cases and civilian mission demonstrations. Navigation is often idealised;
+> environmental models and vehicle assumptions vary by scenario. The source, evidence and limits are documented for each mission.
+> It says nothing about whether anything is ready to fly.
 
 ## Problems
 
@@ -104,7 +105,9 @@ uv run talaria verify scenarios/mars_descent.yaml    # all the evidence, formal 
 ```
 
 `run` exits 0 only if every check passes, 1 if the plan or the flight failed, and 2 for bad input. There
-are 28 [scenarios](scenarios); nine are meant to fail.
+are 28 [scenarios](scenarios); nine are meant to fail. The [scenario catalogue](docs/scenario-catalogue.md)
+separates synthetic examples, published benchmarks, and complete civilian mission demonstrations. The developer tutorial in
+[`examples/`](examples) is separate. PASS describes the scenario's own checks, not flight qualification.
 
 `verify` uses two optional tools, a model checker and a proof checker. `talaria verify --setup` fetches them, a 700 MB download that takes 3.3 GB, into
 `~/.cache/talaria`. Without them it says which checks were not run. [More](formal/README.md)
@@ -158,9 +161,11 @@ Guidance packages never import the lab or a simulator. They plug in through entr
 
 ## Documents
 
-- **Start here:** [Problems](docs/problems.md), [Architecture](docs/architecture.md), [Frames](docs/frames.md)
-- **Build on it:** [Make your own](docs/make-your-own.md), [Interfaces](docs/interfaces.md), [Input fields](docs/scenario-fields.md)
+- **Start here:** [Scenario catalogue](docs/scenario-catalogue.md), [Problems](docs/problems.md), [Architecture](docs/architecture.md), [Frames](docs/frames.md)
+- **Build on it:** [Make your own](docs/make-your-own.md), [Interfaces](docs/interfaces.md), [Input fields](docs/scenario-fields.md),
+  [Record interchange](docs/record-interchange.md)
 - **Evidence:** [Results](docs/test-results.md), [How it is verified](docs/verification.md), [Mathematics](docs/math/pdg.md)
+- **Design proposal:** [Editor discovery](docs/editor-design.md) (read-only evidence map, not implemented)
 
 ## Development
 
@@ -169,6 +174,9 @@ uv run ruff check . && uv run mypy packages && uv run pytest
 (cd packages/basilisk && cargo test)
 uv run pytest -m example     # flies every scenario whole; GitHub does this each night
 ```
+
+Ordinary PRs exclude tests marked `example`; the complete scenario suite runs in the separate nightly or manual
+[Examples workflow](.github/workflows/examples.yml). Browser tests show recorded fixtures, not fresh full simulation runs.
 
 The app has [its own checks](ui/README.md#checks). [AGENTS.md](AGENTS.md) holds the working rules, for people
 as well as agents.
