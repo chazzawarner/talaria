@@ -665,6 +665,19 @@ Touchdown speed in m/s, limit 0.5. The two mismatches are 3% thrust and 1% gravi
 | Weak engine, 50 s | **0.611** | 0.100 | 0.043 |
 | Strong engine, 23.4 s | 0.107 | 0.096 | 0.047 |
 
+## Accepting plugins
+
+Measured 2026-12-27 with `talaria verify --self` and `--plugin`, on the same machine. All 25 planted plugins were judged as they should be, in 4 s.
+
+| Plugin | Settings | Verdict | Why |
+|---|---|---|---|
+| `gfold` | defaults | accepted | Its proof of infeasibility holds. With `replan_every_s: 3`, its 4 plans in flight were good too |
+| `hcw` | defaults | accepted | |
+| `scvx` | `margin: 0.02` | accepted | |
+| `scvx` | defaults | rejected | Thrust dips 1.2% of the maximum below its minimum between the plan's points |
+| `polynomial` | defaults | rejected | It imports the lab, being part of it. Nothing else is wrong |
+| `least_effort`, the guide's | `segments: 60` | accepted, with a warning | It says "solved" of a problem with no answer |
+
 ## Not tested
 
 Noise, dispersions and replanning for anything but descent; sensors that drift or drop out; real solver delays; other machines;
