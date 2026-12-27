@@ -15,6 +15,7 @@ from typing import Any
 
 import yaml
 
+from .interchange import normalize_record
 from .record import RECORD_SCHEMA
 
 AXES = ("east", "north", "up")
@@ -204,6 +205,7 @@ def _bundle(run: dict[str, Any], manifest: dict[str, Any]) -> dict[str, str]:
     scenario = run["scenario"] if general else run["scenario"] | {"vehicle": "vehicle.yaml"}
     files = {
         "report.md": (_record_report if general else _report)(run, manifest),
+        "interchange.json": json.dumps(normalize_record(run, manifest), indent=2, allow_nan=False),
         "scenario.yaml": yaml.safe_dump(scenario, sort_keys=False),
         "checks.csv": _csv(
             ("name", "value", "limit", "unit", "passed"),
