@@ -668,7 +668,11 @@ def test_coming_too_near_on_the_way_is_caught(flown, half):
     places = [list(p) for p in flown.log["chaser_position_m"]]
     k = flown.log["phase"].index(1) + 1
     keep_out = flown.s.flight.meeting.keep_out_m
-    places[k] = [0.0, 0.0, keep_out - 0.25]
+    # The sphere is about the middle of the box, and the log is from the centre of mass.
+    offset = np.array(flown.s.target.centre_of_mass_m)
+    assert np.linalg.norm(offset) > 0.01
+    middle = turned(flown.log["target_quaternion"][k]).apply(-offset)
+    places[k] = list(middle + [0.0, 0.0, keep_out - 0.25])
     near = twin(flown, log=flown.log | {"chaser_position_m": places})
     bad = next(c for c in oc._report(flown.s, near, half).checks if c.name == name)
     assert not bad.passed and bad.value == pytest.approx(0.25)

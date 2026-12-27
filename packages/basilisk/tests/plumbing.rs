@@ -194,6 +194,7 @@ fn nonsense_is_refused() {
     let pipe = s.pipe("left", "right", &["a"]).unwrap();
     assert!(s.pump(pipe, -1.0, 0).is_err());
     s.advance(STEP).unwrap();
+    assert!(s.pump(pipe, 1.0, u64::MAX).is_err()); // ends after the clock does
     assert!(s.pipe("left", "right", &["a"]).is_err());
 }
 

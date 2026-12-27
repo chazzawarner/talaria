@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { events } from './events'
 import { endTime, parseRecord } from './record'
 import { folded, fromDown, type Model, sceneOf, swivelled } from './scene'
-import { signals, split, stateOf, valueAt } from './signals'
+import { partColor, signals, split, stateOf, valueAt } from './signals'
 
 vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
 const { AUTO, speedFor } = await import('./store')
@@ -129,6 +129,9 @@ describe('docking', () => {
       const rows = split({ ...like, parts, values: parts.map((p) => [Number(p)]) })
       expect(rows.flatMap((s) => s.parts)).toEqual(parts)
       expect(rows.flatMap((s) => s.values.map((v) => String(v[0])))).toEqual(parts)
+      // Each part keeps the colour it has in the plot of them all.
+      const whole = { ...like, parts }
+      expect(rows.flatMap((s) => s.parts.map((_, i) => partColor(s, i)))).toEqual(parts.map((_, i) => partColor(whole, i)))
       for (const s of rows) expect(s.parts.length).toBeLessThanOrEqual(4)
       if (n > 1) for (const s of rows) expect(s.parts.length).toBeGreaterThan(1)
     }

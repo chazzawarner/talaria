@@ -585,14 +585,15 @@ the propellant by 4 g. Other craft have engines that are only on or off.
 
 ## What a second reviewer found
 
-2026-12-26. CodeRabbit read the code of the six new scenarios and reported 26 possible faults. Each was tried. Nearly all were real, and most
+2026-12-26. CodeRabbit read the code of the six new scenarios and reported 26 possible faults, then 4 more on 2026-12-27 once those were dealt with. Each was tried. Nearly all were real, and most
 could only show in a scenario nobody has written yet. Of the flights compared before and after, only Artemis III changed.
 
 - **A stray pulse.** When the hooks closed within a thruster window, what was left of the target's last pulse was fired and not counted.
   It made the peak twist on the hooks 397 N m. It is 266 N m.
 - **A way in was looked at every half second**, so a very short one could pass through its target unseen. How near it comes, and its
   hardest push, are now found exactly. And nothing compared what was
-  flown with the keep-out sphere. A check now does: 2.08 m, where 1.9 m is allowed.
+  flown with the keep-out sphere. A check now does: 2.10 m, where 1.9 m is allowed. It first measured from
+  the target's centre of mass, 2.7 cm from the middle of the box the sphere is about, and gave 2.08 m.
 - **Pumped flow could overshoot** in a step that crossed the end of its ramp. Steps now stop there.
 - **A test had stopped testing.** The shortcut that leaves out the second flight of most tests had been given to one that is about it.
 - **Scenarios that would have crashed or flown wrongly are refused**, such as two phases of one name, or stages shorter than a window.

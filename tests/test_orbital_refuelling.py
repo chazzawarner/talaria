@@ -491,6 +491,14 @@ def test_nonsense_is_refused(section, wrong, complaint):
         scenario(**{section: wrong})
 
 
+def test_a_stage_may_last_exactly_one_window():
+    """1.001 s is 1000.9999999999999 ms in floating point."""
+    ship = {"thrusters": case("orbital_refuelling")["ship"]["thrusters"]}
+    ship["thrusters"] |= {"window_ms": 1001, "tick_ms": 1}
+    s = scenario(ship=ship, truth={"step_ms": 1}, stack={"rest_s": 1.001, "settle_s": 1.001})
+    assert s.stack.rest_s == 1.001
+
+
 def test_probes_too_heavy_for_the_ship_are_refused():
     with pytest.raises(ValueError, match="too heavy"):
         ref._hull(scenario(mechanism={"mass_kg": 200_000}))

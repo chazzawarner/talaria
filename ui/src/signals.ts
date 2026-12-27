@@ -10,6 +10,8 @@ export type Signal = {
   label: string
   unit: string
   parts: string[]
+  /** Where its parts begin among those of the whole signal, if it is a row of one. */
+  from?: number
   /** One array per part. */
   values: number[][]
   /** Drawn as a wide band behind: the plan, or the command. */
@@ -254,7 +256,7 @@ export const split = (s: Signal): Signal[] => {
   const rows = Math.ceil(n / 4)
   return Array.from({ length: rows }, (_, i) => {
     const some = [Math.floor((i * n) / rows), Math.floor(((i + 1) * n) / rows)] as const
-    return { ...s, key: `${s.key} ${i}`, parts: s.parts.slice(...some), values: s.values.slice(...some) }
+    return { ...s, key: `${s.key} ${i}`, from: some[0], parts: s.parts.slice(...some), values: s.values.slice(...some) }
   })
 }
 
@@ -262,4 +264,4 @@ export const split = (s: Signal): Signal[] => {
 export const valueAt = (s: Signal, part: number, k: number): number | undefined =>
   s.held && k === s.values[part]!.length - 1 ? undefined : s.values[part]![k]
 
-export const partColor = (s: Signal, part: number) => (s.parts.length === 1 ? 'scalar' : `axis-${(part % 4) + 1}`)
+export const partColor = (s: Signal, part: number) => (s.parts.length === 1 ? 'scalar' : `axis-${(((s.from ?? 0) + part) % 4) + 1}`)

@@ -584,7 +584,10 @@ impl Scene {
         if pipe >= self.pipes {
             return Err(Error::Invalid("no such pipe"));
         }
-        let (now, until) = (self.time_ns, self.time_ns + over_ns);
+        let now = self.time_ns;
+        let Some(until) = now.checked_add(over_ns) else {
+            return Err(Error::Invalid("the flow would settle after the clock ends"));
+        };
         // SAFETY: `raw` is live until drop, and the pipe exists.
         let status = unsafe { scene_pump(self.raw.as_ptr(), pipe, flow_kg_s, now, until) };
         Self::check(status, "")?;

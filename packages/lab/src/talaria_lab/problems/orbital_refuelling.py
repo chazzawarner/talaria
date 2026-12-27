@@ -144,7 +144,7 @@ class Scenario(ScenarioBase):
             raise ValueError("the propellant does not fit in the ship's tanks")
         if ship.port_m <= max(t.radius_m for t in ship.tanks):
             raise ValueError("port_m must be outside the tanks")
-        if min(self.stack.rest_s, self.stack.settle_s) * 1000 < ship.thrusters.window_ms:
+        if min(self.stack.rest_s, self.stack.settle_s) < ship.thrusters.window_ms / 1000:
             raise ValueError("rest_s and settle_s must each last a thruster window")
         return self
 

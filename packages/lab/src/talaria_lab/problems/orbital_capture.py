@@ -740,7 +740,11 @@ def _report(s: Scenario, f: _Flown, half: _Flown | None) -> Record:
     exchanged = m1 * m2 / (m1 + m2) * f.apart_m_s + f.used_joined_n_s
     arm = s.chaser.deck_m + s.target.size_m[0] / 2
     going_in = np.array(f.log["phase"]) == 1
-    nearest = np.linalg.norm(np.array(f.log["chaser_position_m"])[going_in], axis=1).min()
+    # The sphere is about the middle of the box, and the log is from the target's centre of mass.
+    turn = Rotation.from_quat(np.array(f.log["target_quaternion"])[going_in], scalar_first=True)
+    middle = turn.apply(-np.array(s.target.centre_of_mass_m))
+    apart = np.array(f.log["chaser_position_m"])[going_in] - middle
+    nearest = np.linalg.norm(apart, axis=1).min()
     inside = max(0.0, s.flight.meeting.keep_out_m - float(nearest))
     record.checks += [
         Check("meeting: inside its keep-out sphere by", inside, 0.0, "m"),
