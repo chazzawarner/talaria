@@ -1,0 +1,75 @@
+schema: talaria.sky_crane/1
+name: sky_crane_case
+description: A short and uneven landing. The rover hangs off centre, on a slope, and comes in askew.
+frame: mars_local_enu # origin on the ground at the landing site
+gravity_m_s2: 3.715
+stage:
+  dry_mass_kg: 688.2
+  propellant_kg: 383.3 # 397.27 loaded, less 13.95 used before
+  inertia_kg_m2: [620, 500, 1000]
+  height_m: 1.9
+  engines:
+    least_n: 330
+    most_n: 3200
+    idle_n: 30
+    slew_n_s: 17000
+    impulse: [[30, 150], [150, 190], [300, 205], [700, 216], [1200, 220.5], [1500, 222.3], [2150, 224.5], [2950, 226.5], [3250, 227.3]]
+    layout: # front, rear; the outer of each pair is canted 22.5 degrees, the inner 5
+      - {position_m: [1.06, 1.4, -0.6], exhaust: [0, 0.3827, -0.9239], lowers: true}
+      - {position_m: [0.82, 1.4, -0.6], exhaust: [0, 0.0872, -0.9962], lowers: false}
+      - {position_m: [1.06, -1.4, -0.6], exhaust: [0, -0.3827, -0.9239], lowers: true}
+      - {position_m: [0.82, -1.4, -0.6], exhaust: [0, -0.0872, -0.9962], lowers: false}
+      - {position_m: [-1.06, 1.4, -0.6], exhaust: [0, 0.3827, -0.9239], lowers: true}
+      - {position_m: [-0.82, 1.4, -0.6], exhaust: [0, 0.0872, -0.9962], lowers: false}
+      - {position_m: [-1.06, -1.4, -0.6], exhaust: [0, -0.3827, -0.9239], lowers: true}
+      - {position_m: [-0.82, -1.4, -0.6], exhaust: [0, -0.0872, -0.9962], lowers: false}
+rover:
+  mass_kg: 1025
+  body_inertia_kg_m2: [200, 440, 550]
+  body_height_m: 0.85
+  body_size_m: [2.0, 1.3, 0.5]
+  eyes_m: [[0.65, 0.05, 1.1], [-0.3, 0.5, 1.1], [-0.25, -0.55, 1.1]]
+  legs:
+    pivot_m: [0.1, 0.85]
+    bogie_m: [-0.55, 0.55]
+    wheels_ahead_m: [1.165, 0, -1.095]
+    wheels_out_m: 1.0625
+    wheel_radius_m: 0.2625
+    wheel_width_m: 0.33
+    rocker_kg: 10
+    front_kg: 20
+    rear_kg: 10
+    bogie_kg: 15
+    wheel_kg: 15
+    stowed_deg: 35
+    spring_n_m_rad: 300
+    damping_n_m_s_rad: 600
+bridles: {stiffness_n: 1.0e+6, damping_n_s: 3400}
+ground: {slope_deg: 6, downhill_deg: 75, friction: 0.7, stage_falls_at_m: 3}
+initial:
+  position_m: [-5, 3, 125]
+  velocity_m_s: [2, -0.5, -20]
+  heading_deg: 195
+  pitch_deg: 4
+  roll_deg: -6
+  turning_deg_s: [3, -4, 2]
+flight:
+  period_us: 15625 # 64 a second
+  heading_deg: 200
+  free_fall_s: 0.25
+  warm_up: {thrust_n: 670, duration_s: 0.125}
+  turn_s: 0.75
+  approach: {duration_s: 6, height_m: 32, sink_m_s: 10}
+  deceleration_m_s2: 5.42
+  lowering_from_m: 11.0
+  lowering_sink_m_s: 0.75
+  settle_s: 1.0
+  pay_out: {lowered_m: 3.5, duration_s: 3.5, gathering_s: 0.3, slowing_s: 0.5, legs_after_s: 0.5}
+  deploy_s: 4.0
+  watch: {window_s: 1.0, mean_kg: 1300, spread_kg: 800}
+  fly_away: {stop_s: 0.5, hover_s: 0.25, lean_deg: 40, turn_s: 1.0, burn_s: 3, thrust_n: 1890, bearing_deg: 320}
+  alone: {attitude: 2.6, height: 2.5, steering: 0.42}
+  hanging: {attitude: 3.1, height: 1.3, steering: 0.19}
+  max_lean_deg: 45
+truth: {extra_thrust_n: 95}
+gates: {flies_m: 60} # its burn is short

@@ -1,0 +1,689 @@
+{
+ "schema": "talaria.description/2",
+ "problem": "tower_catch",
+ "name": "starship_engine_out",
+ "description": "The landing of starship_flight15, but the second engine never lights and the flight software is not told. It does not check that its engines run, so the ship misses the arms. Meant to fail.",
+ "goal": "Bring a ship down from a fall on its belly: light its engines, turn it upright, and lower it onto the arms of its launch tower.",
+ "equations": [
+  {
+   "role": "dynamics",
+   "name": "Motion",
+   "latex": "m\\,\\ddot r = T + F_{\\text{air}} + F_{\\text{arms}} - m\\,g\\,\\hat z",
+   "uses": [
+    "g"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Air",
+   "latex": "\\rho(h) = \\rho_0\\, e^{-h/H}",
+   "uses": [
+    "\\rho_0",
+    "H"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Propellant",
+   "latex": "\\dot m = -\\lVert T \\rVert / (I_{sp}\\, g_0)",
+   "uses": [
+    "I_{sp}"
+   ]
+  },
+  {
+   "role": "dynamics",
+   "name": "Each arm",
+   "latex": "F = -k\\,s - c\\,\\dot s",
+   "uses": [
+    "k",
+    "c"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Engines light",
+   "latex": "h = h_i",
+   "uses": [
+    "h_i"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Turn upright",
+   "latex": "\\theta: 90^\\circ \\to 0 \\text{ in } t_f",
+   "uses": [
+    "t_f"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Height",
+   "latex": "a_z = a_{\\text{ref}} + \\omega_h^2\\, e + 2\\,\\omega_h\\, \\dot e",
+   "uses": [
+    "\\omega_h"
+   ]
+  },
+  {
+   "role": "control",
+   "name": "Last metres",
+   "latex": "v_z \\to -v_c",
+   "uses": [
+    "v_c"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Each engine",
+   "latex": "\\eta_{\\text{min}}\\, T_e \\le T \\le T_e",
+   "uses": [
+    "\\eta_{\\text{min}}",
+    "T_e"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Swivel",
+   "latex": "\\delta \\le \\delta_{\\text{max}}",
+   "uses": [
+    "\\delta_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Lean while landing",
+   "latex": "\\phi \\le \\phi_{\\text{max}}",
+   "uses": [
+    "\\phi_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "limits",
+   "name": "Arm travel",
+   "latex": "s \\le s_{\\text{max}}",
+   "uses": [
+    "s_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Height above the arms",
+   "latex": "h(0) = h_0",
+   "uses": [
+    "h_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Along the arms",
+   "latex": "x(0) = x_0",
+   "uses": [
+    "x_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Sink rate",
+   "latex": "-v_z(0) = w_0",
+   "uses": [
+    "w_0"
+   ]
+  },
+  {
+   "role": "start",
+   "name": "Mass",
+   "latex": "m(0) = m_0",
+   "uses": [
+    "m_0"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Sink rate",
+   "latex": "-v_z \\le w_{\\text{max}}",
+   "uses": [
+    "w_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Drift",
+   "latex": "\\lVert v_{xy} \\rVert \\le u_{\\text{max}}",
+   "uses": [
+    "u_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Off the catch, along",
+   "latex": "\\lvert x \\rvert \\le x_{\\text{max}}",
+   "uses": [
+    "x_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Off the middle, across",
+   "latex": "\\lvert y \\rvert \\le y_{\\text{max}}",
+   "uses": [
+    "y_{\\text{max}}"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Lean at contact",
+   "latex": "\\phi \\le \\phi_c",
+   "uses": [
+    "\\phi_c"
+   ]
+  },
+  {
+   "role": "succeeds",
+   "name": "Load on the arms",
+   "latex": "F \\le n_{\\text{max}}\\, m\\, g",
+   "uses": [
+    "n_{\\text{max}}",
+    "g"
+   ]
+  }
+ ],
+ "symbols": [
+  {
+   "latex": "h_0",
+   "meaning": "Starting height above the arms",
+   "path": "scenario.initial.above_m",
+   "value": 2600.0,
+   "source": null
+  },
+  {
+   "latex": "x_0",
+   "meaning": "Start, along the arms",
+   "path": "scenario.initial.along_m",
+   "value": -230.0,
+   "source": null
+  },
+  {
+   "latex": "w_0",
+   "meaning": "Starting sink rate",
+   "path": "scenario.initial.sink_m_s",
+   "value": 100.0,
+   "source": null
+  },
+  {
+   "latex": "m_0",
+   "meaning": "Starting mass",
+   "path": "scenario.initial.mass_kg",
+   "value": 175000.0,
+   "source": null
+  },
+  {
+   "latex": "g",
+   "meaning": "Gravity",
+   "path": "scenario.gravity_m_s2",
+   "value": 9.79,
+   "source": null
+  },
+  {
+   "latex": "\\rho_0",
+   "meaning": "Air density on the ground",
+   "path": "scenario.air.density_kg_m3",
+   "value": 1.225,
+   "source": null
+  },
+  {
+   "latex": "H",
+   "meaning": "Height over which it thins",
+   "path": "scenario.air.scale_height_m",
+   "value": 10200.0,
+   "source": null
+  },
+  {
+   "latex": "T_e",
+   "meaning": "Each engine",
+   "path": "scenario.ship.engines.thrust_n",
+   "value": 2450000.0,
+   "source": null
+  },
+  {
+   "latex": "\\eta_{\\text{min}}",
+   "meaning": "Least throttle",
+   "path": "scenario.ship.engines.least_throttle",
+   "value": 0.4,
+   "source": null
+  },
+  {
+   "latex": "I_{sp}",
+   "meaning": "Specific impulse",
+   "path": "scenario.ship.engines.isp_s",
+   "value": 333.0,
+   "source": null
+  },
+  {
+   "latex": "\\delta_{\\text{max}}",
+   "meaning": "Most swivel",
+   "path": "scenario.ship.engines.gimbal_deg",
+   "value": 15.0,
+   "source": null
+  },
+  {
+   "latex": "h_i",
+   "meaning": "Height at which engines light",
+   "path": "scenario.flight.flip.ignition_height_m",
+   "value": 917.0,
+   "source": null
+  },
+  {
+   "latex": "t_f",
+   "meaning": "Time to turn upright",
+   "path": "scenario.flight.flip.duration_s",
+   "value": 4.7,
+   "source": null
+  },
+  {
+   "latex": "\\omega_h",
+   "meaning": "Height bandwidth",
+   "path": "scenario.flight.height_bandwidth_rad_s",
+   "value": 1.2,
+   "source": null
+  },
+  {
+   "latex": "\\phi_{\\text{max}}",
+   "meaning": "Most lean",
+   "path": "scenario.flight.max_lean_deg",
+   "value": 28.0,
+   "source": null
+  },
+  {
+   "latex": "v_c",
+   "meaning": "Last sink rate aimed for",
+   "path": "scenario.flight.capture.descent_speed_m_s",
+   "value": 0.9,
+   "source": null
+  },
+  {
+   "latex": "k",
+   "meaning": "Arm stiffness",
+   "path": "scenario.tower.stiffness_n_m",
+   "value": 5000000.0,
+   "source": null
+  },
+  {
+   "latex": "c",
+   "meaning": "Arm damping",
+   "path": "scenario.tower.damping_n_s_m",
+   "value": 600000.0,
+   "source": null
+  },
+  {
+   "latex": "s_{\\text{max}}",
+   "meaning": "Arm travel",
+   "path": "scenario.tower.travel_m",
+   "value": 0.5,
+   "source": null
+  },
+  {
+   "latex": "w_{\\text{max}}",
+   "meaning": "Most sink rate",
+   "path": "scenario.gates.sink_rate_m_s",
+   "value": 1.5,
+   "source": null
+  },
+  {
+   "latex": "u_{\\text{max}}",
+   "meaning": "Most drift",
+   "path": "scenario.gates.drift_m_s",
+   "value": 0.5,
+   "source": null
+  },
+  {
+   "latex": "x_{\\text{max}}",
+   "meaning": "Most off, along",
+   "path": "scenario.gates.along_m",
+   "value": 2.0,
+   "source": null
+  },
+  {
+   "latex": "y_{\\text{max}}",
+   "meaning": "Most off, across",
+   "path": "scenario.gates.across_m",
+   "value": 0.2,
+   "source": null
+  },
+  {
+   "latex": "\\phi_c",
+   "meaning": "Most lean at contact",
+   "path": "scenario.gates.lean_deg",
+   "value": 5.0,
+   "source": null
+  },
+  {
+   "latex": "n_{\\text{max}}",
+   "meaning": "Most load on the arms, in weights",
+   "path": "scenario.gates.peak_load",
+   "value": 3.0,
+   "source": null
+  }
+ ],
+ "evidence": [
+  "Heights shown on the webcast of Starship's landing, read frame by frame",
+  "Basilisk's push of the air, against a sum of our own",
+  "The same orders flown at half the time step"
+ ],
+ "craft": [
+  {
+   "name": "ship",
+   "values": [
+    {
+     "path": "scenario.ship.dry_mass_kg",
+     "value": 154000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.inertia_kg_m2",
+     "value": [
+      41500000.0,
+      41500000.0,
+      3200000.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.centre_of_mass_m",
+     "value": 20.8,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.length_m",
+     "value": 52.1,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.radius_m",
+     "value": 4.5,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.nose_length_m",
+     "value": 13.7,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.crossflow_drag",
+     "value": 0.6,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.nose_drag",
+     "value": 0.28,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.tail_drag",
+     "value": 0.84,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.forward.hinge_m",
+     "value": [
+      -0.44,
+      3.11,
+      45.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.forward.hinge_along",
+     "value": [
+      0.25,
+      -1.78,
+      5.3
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.forward.reach",
+     "value": [
+      -0.375,
+      0.927,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.forward.reach_m",
+     "value": 2.2,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.forward.area_m2",
+     "value": 14.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.forward.drag_coefficient",
+     "value": 1.17,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.forward.folded_deg",
+     "value": 80.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.forward.rate_deg_s",
+     "value": 30.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.aft.hinge_m",
+     "value": [
+      0.0,
+      4.5,
+      6.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.aft.hinge_along",
+     "value": [
+      0.0,
+      0.0,
+      1.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.aft.reach",
+     "value": [
+      0.0,
+      1.0,
+      0.0
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.aft.reach_m",
+     "value": 1.8,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.aft.area_m2",
+     "value": 41.6,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.aft.drag_coefficient",
+     "value": 1.17,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.aft.folded_deg",
+     "value": 80.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.shape.aft.rate_deg_s",
+     "value": 30.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.engines.thrust_n",
+     "value": 2450000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.engines.isp_s",
+     "value": 333.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.engines.least_throttle",
+     "value": 0.4,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.engines.throttle_rate_per_s",
+     "value": 1.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.engines.gimbal_deg",
+     "value": 15.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.engines.gimbal_rate_deg_s",
+     "value": 30.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.engines.pivot_height_m",
+     "value": 2.9,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.engines.positions_m",
+     "value": [
+      [
+       0.55,
+       0.953
+      ],
+      [
+       0.55,
+       -0.953
+      ],
+      [
+       -1.1,
+       0.0
+      ]
+     ],
+     "source": null
+    },
+    {
+     "path": "scenario.ship.roll_torque_n_m",
+     "value": 100000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.pins.height_m",
+     "value": 39.0,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.pins.inner_m",
+     "value": 4.6,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.pins.outer_m",
+     "value": 4.94,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.pins.width_m",
+     "value": 0.33,
+     "source": null
+    },
+    {
+     "path": "scenario.ship.visual",
+     "value": "starship",
+     "source": null
+    }
+   ]
+  },
+  {
+   "name": "tower",
+   "values": [
+    {
+     "path": "scenario.tower.name",
+     "value": "Pad 2, Starbase",
+     "source": null
+    },
+    {
+     "path": "scenario.tower.bearing_deg",
+     "value": 153.0,
+     "source": null
+    },
+    {
+     "path": "scenario.tower.catch_m",
+     "value": 24.0,
+     "source": null
+    },
+    {
+     "path": "scenario.tower.rail_height_m",
+     "value": 129.0,
+     "source": null
+    },
+    {
+     "path": "scenario.tower.rail_inner_m",
+     "value": 4.65,
+     "source": null
+    },
+    {
+     "path": "scenario.tower.rail_width_m",
+     "value": 1.0,
+     "source": null
+    },
+    {
+     "path": "scenario.tower.rail_length_m",
+     "value": 16.0,
+     "source": null
+    },
+    {
+     "path": "scenario.tower.stiffness_n_m",
+     "value": 5000000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.tower.damping_n_s_m",
+     "value": 600000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.tower.travel_m",
+     "value": 0.5,
+     "source": null
+    },
+    {
+     "path": "scenario.tower.moving_mass_kg",
+     "value": 5000.0,
+     "source": null
+    },
+    {
+     "path": "scenario.tower.friction",
+     "value": 0.3,
+     "source": null
+    },
+    {
+     "path": "scenario.tower.rocking_m",
+     "value": 0.165,
+     "source": null
+    }
+   ]
+  }
+ ],
+ "calculated": {
+  "starting_propellant_kg": 21000.0,
+  "most_thrust_over_starting_weight": 4.290091930541369,
+  "least_thrust_over_starting_weight": 0.5720122574055159
+ }
+}

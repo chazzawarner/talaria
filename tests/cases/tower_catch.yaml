@@ -1,0 +1,117 @@
+schema: talaria.tower_catch/1
+name: tower_catch_case
+description: A ship already falling steadily, just above where its engines light.
+frame: earth_site_enu # origin on the ground under the middle of the tower
+gravity_m_s2: 9.79
+air: {density_kg_m3: 1.225, scale_height_m: 10200} # the standard atmosphere, to 0.2% up to 2 km
+ship:
+  dry_mass_kg: 154000
+  inertia_kg_m2: [4.15e+7, 4.15e+7, 3.2e+6]
+  centre_of_mass_m: 20.8
+  shape:
+    length_m: 52.1
+    radius_m: 4.5
+    nose_length_m: 13.7
+    crossflow_drag: 0.6
+    nose_drag: 0.28
+    tail_drag: 0.84
+    forward:
+      hinge_m: [-0.44, 3.11, 45.0]
+      hinge_along: [0.25, -1.78, 5.3]
+      reach: [-0.375, 0.927, 0]
+      reach_m: 2.2
+      area_m2: 14
+      drag_coefficient: 1.17
+      folded_deg: 80
+      rate_deg_s: 30
+    aft:
+      hinge_m: [0, 4.5, 6.0]
+      hinge_along: [0, 0, 1]
+      reach: [0, 1, 0]
+      reach_m: 1.8
+      area_m2: 41.6
+      drag_coefficient: 1.17
+      folded_deg: 80
+      rate_deg_s: 30
+  engines: # the three that swivel; the three with vacuum nozzles stay off
+    thrust_n: 2.45e+6
+    isp_s: 333
+    least_throttle: 0.4
+    throttle_rate_per_s: 1.0
+    gimbal_deg: 15
+    gimbal_rate_deg_s: 30
+    pivot_height_m: 2.9
+    positions_m: [[0.55, 0.953], [0.55, -0.953], [-1.1, 0]]
+  roll_torque_n_m: 100000
+  pins: {height_m: 39.0, inner_m: 4.6, outer_m: 4.94, width_m: 0.33}
+tower:
+  name: Pad 2, Starbase
+  bearing_deg: 153
+  catch_m: 24
+  rail_height_m: 129
+  rail_inner_m: 4.65
+  rail_width_m: 1.0
+  rail_length_m: 16
+  stiffness_n_m: 5.0e+6
+  damping_n_s_m: 6.0e+5
+  travel_m: 0.5
+  moving_mass_kg: 5000
+  friction: 0.3
+  rocking_m: 0.5
+initial:
+  along_m: -222
+  across_m: 0
+  above_m: 1010
+  along_m_s: 0
+  across_m_s: 0
+  sink_m_s: 98.5
+  mass_kg: 175000
+flight: # all chosen, but for the engines and times, which follow the webcast
+  period_ms: 20
+  fall:
+    along_speed_m_s: 0
+    along_at_ignition_m: -222
+    position_bandwidth_rad_s: 0.3
+    attitude_bandwidth_rad_s: 0.8
+    max_tilt_deg: 10
+  flip:
+    ignition_height_m: 917
+    light_every_s: 0.54
+    begin_s: 1.0
+    duration_s: 4.7
+    past_upright_deg: 20
+    throttle: 0.42
+  phases:
+    - name: three_engines
+      engines: 3
+      target_m: [null, 0, 110]
+      velocity_m_s: [3, 0, -31.5]
+      push_m_s2: [-3.5, 0]
+      duration_s: 5.26
+    - name: two_engines
+      engines: 2
+      target_m: [0, 0, 1.2]
+      velocity_m_s: [0, 0, -1.2]
+      duration_s: 6.32
+  capture:
+    engines: 1
+    descent_speed_m_s: 0.9
+    speed_gain_per_s: 2.0
+    position_bandwidth_rad_s: 0.6
+    max_lean_deg: 5
+    steady_s: 1.25
+  position_bandwidth_rad_s: 0.5
+  height_bandwidth_rad_s: 1.2
+  max_lean_deg: 28
+  attitude_bandwidth_rad_s: 1.8
+  roll_bandwidth_rad_s: 0.5
+  max_turn_rate_deg_s: 14
+truth: {settle_s: 14, contact_step_us: 1000}
+gates:
+  sink_rate_m_s: 1.5
+  drift_m_s: 0.5
+  along_m: 2.0
+  across_m: 0.2
+  lean_deg: 5
+  twist_deg: 3
+  peak_load: 3

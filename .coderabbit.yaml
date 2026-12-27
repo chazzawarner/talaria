@@ -1,0 +1,14 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# CodeRabbit reviews at most 100 files of a pull request, so it is spared what is not code of ours.
+reviews:
+  path_filters:
+    - "!docs/**"
+    - "!**/*.md"
+    - "!assets/**"
+    - "!ui/src/assets/**"
+    - "!ui/tests/descriptions/**"
+    - "!ui/tests/fixtures/**"
+    - "!ui/tests/scenarios/**"
+    - "!packages/basilisk/vendor/**"
+    - "!scenarios/**"
+    - "!tests/cases/**"

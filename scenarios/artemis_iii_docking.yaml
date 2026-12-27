@@ -1,0 +1,89 @@
+schema: talaria.orbital_docking/1
+name: artemis_iii_docking
+description: >-
+  NASA's Orion docks nose to nose with a Starship lunar lander test article, as planned for Artemis III
+  in 2027: from 100 m ahead to hooks closed, then Starship turns the pair. Planned, not flown.
+  docs/artemis-iii.md says what is published, inferred and chosen.
+frame: LVLH_ROTATING
+orbit: {mu_m3_s2: 3.986004418e+14, radius_m: 6759600} # 206 nautical miles up, as NASA plans
+chaser:
+  visual: orion
+  # Inferred: 26,536 kg at its heaviest, less what reaching this orbit burns.
+  mass_kg: 22200
+  # Inertia and docking plane interpolated between the design cases of the docking standard.
+  inertia_kg_m2: [61600, 149960, 149960]
+  port_m: 4.784
+  thrusters:
+    thrust_n: 220 # ESA
+    isp_s: 270 # ArianeGroup
+    window_ms: 504 # chosen
+    tick_ms: 28 # the shortest pulse its maker gives
+    # 12 of the 24, as NASA says are used at once, two on each of six pods. Which way each fires is chosen.
+    layout:
+      - {position_m: [0.200, 2.350, 0.000], exhaust: [0.574, 0.280, 0.770]}
+      - {position_m: [0.200, 2.350, 0.000], exhaust: [0.574, 0.280, -0.770]}
+      - {position_m: [-2.600, 1.175, 2.035], exhaust: [-0.574, -0.527, 0.628]}
+      - {position_m: [-2.600, 1.175, 2.035], exhaust: [-0.574, 0.807, -0.142]}
+      - {position_m: [0.200, -1.175, 2.035], exhaust: [0.574, -0.807, -0.142]}
+      - {position_m: [0.200, -1.175, 2.035], exhaust: [0.574, 0.527, 0.628]}
+      - {position_m: [-2.600, -2.350, 0.000], exhaust: [-0.574, -0.280, -0.770]}
+      - {position_m: [-2.600, -2.350, 0.000], exhaust: [-0.574, -0.280, 0.770]}
+      - {position_m: [0.200, -1.175, -2.035], exhaust: [0.574, 0.527, -0.628]}
+      - {position_m: [0.200, -1.175, -2.035], exhaust: [0.574, -0.807, 0.142]}
+      - {position_m: [-2.600, 1.175, -2.035], exhaust: [-0.574, 0.807, 0.142]}
+      - {position_m: [-2.600, 1.175, -2.035], exhaust: [-0.574, -0.527, -0.628]}
+target:
+  visual: starship
+  # The ship of starship_refuelling.yaml with 20 t of propellant lying in its tanks: inferred and chosen there.
+  mass_kg: 174000
+  inertia_kg_m2: [3.40e+6, 4.47e+7, 4.47e+7]
+  port_m: [33.1, 0, 0] # 52.6 m above its skirt. Chosen: NASA's picture has it at the tip of the nose
+  # As loose as NASA's stress case for Orion's pilots, which was drawn up for the space station.
+  attitude_hold: {bandwidth_rad_s: 0.05, deadband_deg: 1, deadband_deg_s: 0.01}
+  start_rate_deg_s: [0.004, 0.009, -0.007] # chosen, inside those bounds
+  thrusters: # chosen, as in starship_refuelling.yaml
+    thrust_n: 2500
+    isp_s: 70
+    window_ms: 504
+    tick_ms: 28
+    layout:
+      - {position_m: [11.8, -4.5, 0], exhaust: [0.000, -0.707, 0.707]}
+      - {position_m: [11.8, -4.5, 0], exhaust: [0.000, -0.707, -0.707]}
+      - {position_m: [11.8, -4.5, 0], exhaust: [0.985, -0.174, 0.000]}
+      - {position_m: [11.8, 4.5, 0], exhaust: [0.000, 0.707, 0.707]}
+      - {position_m: [11.8, 4.5, 0], exhaust: [0.000, 0.707, -0.707]}
+      - {position_m: [11.8, 4.5, 0], exhaust: [0.985, 0.174, 0.000]}
+      - {position_m: [-13.5, -4.5, 0], exhaust: [0.000, -0.707, 0.707]}
+      - {position_m: [-13.5, -4.5, 0], exhaust: [0.000, -0.707, -0.707]}
+      - {position_m: [-13.5, -4.5, 0], exhaust: [-0.985, -0.174, 0.000]}
+      - {position_m: [-13.5, 4.5, 0], exhaust: [0.000, 0.707, 0.707]}
+      - {position_m: [-13.5, 4.5, 0], exhaust: [0.000, 0.707, -0.707]}
+      - {position_m: [-13.5, 4.5, 0], exhaust: [-0.985, 0.174, 0.000]}
+mechanism: # chosen, as in crew_dragon_demo2.yaml, which docks to the same standard
+  travel_m: 0.3
+  stiffness_n_m: 3000
+  damping_n_s_m: 6300
+  tilt_stiffness_n_m_rad: 20000
+  tilt_damping_n_m_s_rad: 50000
+  settle_s: 60
+  retracted_s: 259
+  peak_load_n: 3000 # the standard's limit on one striker
+flight: # speeds and hold from NASA's study of Orion docking with a craft at an asteroid
+  acceleration_m_s2: 0.005
+  bandwidth_rad_s: 0.1
+  attitude_bandwidth_rad_s: 0.2
+  follows_port: true
+  phases:
+    - {name: arriving, kind: hold, to_m: [100, 0, 0], duration_s: 60}
+    - {name: approach, kind: straight, to_m: [10, 0, 0], speed_m_s: 0.1}
+    - {name: last_hold, kind: hold, to_m: [10, 0, 0], duration_s: 300}
+    - {name: final_approach, kind: straight, to_m: [0, 0, 0], speed_m_s: 0.075}
+pair: # Starship steers the pair, as planned. How it turns is chosen: 15 deg is from another NASA study
+  holder: target
+  bandwidth_rad_s: 0.02
+  rest_s: 60
+  turn_deg: [0, 0, 15]
+  rate_deg_s: 0.05
+  acceleration_deg_s2: 0.0005
+  after_s: 200
+truth: {step_ms: 14, contact_step_us: 3500, give_up_s: 2000}

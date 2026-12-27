@@ -36,11 +36,12 @@ from ._native import (  # noqa: E402
     Body,
     Craft,
     Lander,
+    Rope,
     Scene,
     Totals,
 )
 
-__all__ = ["BASILISK_COMMIT", "BasiliskPlant", "Body", "RigidCraft", "Scene", "Totals"]
+__all__ = ["BASILISK_COMMIT", "BasiliskPlant", "Body", "RigidCraft", "Rope", "Scene", "Totals"]
 
 
 class BasiliskPlant:

@@ -25,7 +25,7 @@ function Overlay({ of: m, shown, long }: { of: Marks; shown: Set<Show>; long: nu
   return <>
     {shown.has('thrust') && <>
       {m.thrust.length > 0 && <Dots at={m.thrust.map((t) => t.at)} color="force" size={9} over />}
-      {m.thrust.map((t) => <Line key={t.part} points={[t.at, [t.at[0], t.at[1], t.at[2] - long * 0.16]]} color={token('force')} lineWidth={2} {...over} />)}
+      {m.thrust.map((t) => <Line key={t.part} points={[t.at, t.at.map((v, i) => v + (t.out ?? [0, 0, -1])[i]! * long * 0.16) as P]} color={token('force')} lineWidth={2} {...over} />)}
       {m.swivel && <mesh position={[m.swivel.at[0], m.swivel.at[1], m.swivel.at[2] - long * 0.35]} rotation={[Math.PI / 2, 0, 0]} renderOrder={15}>
         <coneGeometry args={[long * 0.7 * Math.tan((m.swivel.angle * Math.PI) / 180), long * 0.7, 40, 1, true]} /><meshBasicMaterial color={token('limit')} transparent opacity={0.28} side={DoubleSide} depthWrite={false} />
       </mesh>}
@@ -45,7 +45,7 @@ function View({ of: c, sizes, on }: { of: Body; sizes: Marks['sizes']; on: unkno
   const { middle, reach } = useMemo(() => {
     const ends = [...c.spine, ...sizes.flatMap((s) => [s.from, s.to])]
     const middle = new Vector3(...c.spine[0]).add(new Vector3(...c.spine[1])).multiplyScalar(0.5)
-    return { middle, reach: Math.max(...ends.map((p) => middle.distanceTo(new Vector3(...p)))) }
+    return { middle, reach: Math.max(c.tall / 2, ...ends.map((p) => middle.distanceTo(new Vector3(...p)))) * Math.max(1, (c.away ?? 0) / 2.3) } // Panels and arms reach past the body.
   }, [c, sizes])
   useEffect(() => {
     const narrow = Math.max(1, (1.2 * box.height) / box.width)
@@ -66,7 +66,7 @@ function Model({ record: r, craft: c, hand, shown, lit, pick }: { record: RunRec
   const by = hand && moved(r, c, hand)
   const [a, b] = c.spine
   const long = Math.max(c.tall, 1)
-  const floor = c.shape.kind === 'port' ? -c.shape.radius : Math.min(a[2], b[2])
+  const floor = c.shape.kind === 'port' ? -c.shape.radius : Math.min(a[2], b[2]) - (a[2] === b[2] ? (c.girth ?? 0) * Math.hypot(...b.map((v, i) => v - a[i]!)) : 0)
   const squares = Math.ceil(long * 1.5) * 2
   const origin = m.centre ?? [0, 0, 0]
   return (
@@ -150,19 +150,21 @@ export function CraftView({ record: r }: { record: RunRecord }) {
   if (!craft && error) return <Empty title="Could Not Describe This Run">{error}</Empty>
 
   /** The tree and the scene list the same craft in the same order. */
-  const root = tree[seen]?.id ?? ''
+  // Two alike are described once.
+  const own = tree[seen] ?? tree[0]
+  const root = own?.id ?? ''
   const toggle = <T,>(set: Set<T>, one: T) => { const next = new Set(set); if (!next.delete(one)) next.add(one); return next }
   const swap = (i: number) => { see(i); setHand(undefined) }
   const choose = (id: string) => {
     setChosen(chosen === id ? undefined : id)
     const i = tree.findIndex((p) => p.id === rootOf(id))
-    if (i !== seen && scene?.craft[i]) swap(i)
+    if (tree[seen] && i !== seen && scene?.craft[i]) swap(i)
   }
   /** What was pressed on the model may have no numbers of its own, so the nearest part that has is chosen. */
   const pick = (part?: string) => {
     if (part === undefined) return setChosen(undefined)
     const path = [root]
-    let at = tree[seen]
+    let at = own
     for (const name of part.split('/')) { at = at?.parts.find((p) => p.id === `${path.join('/')}/${name}`); if (!at) break; path.push(name) }
     const id = path.join('/')
     setChosen(id)

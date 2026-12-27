@@ -1,0 +1,58 @@
+schema: talaria.orbital_docking/1
+name: crew_dragon_off_centre
+description: >-
+  Meant to fail. From 20 m, with the port believed 15 cm to one side: Crew Dragon arrives outside the
+  capture limits, the ring does not latch, and it drifts away from the station.
+frame: LVLH_ROTATING
+orbit: {mu_m3_s2: 3.986004418e+14, radius_m: 6787000} # from the speed on the broadcast
+chaser:
+  visual: crew_dragon
+  mass_kg: 12519
+  # Inertia and docking plane interpolated between the design cases of the docking standard.
+  inertia_kg_m2: [29000, 56500, 56500]
+  port_m: 3.8
+  thrusters: # the 12 Dracos round the capsule; the 4 under the nose cone stayed off
+    thrust_n: 400
+    isp_s: 300
+    window_ms: 500 # chosen
+    tick_ms: 20 # chosen
+    # Four clusters placed from photographs. Which way each fires is inferred.
+    layout:
+      - {position_m: [1.85, 0.875, 1.516], exhaust: [0.766, 0.321, 0.557]}
+      - {position_m: [1.25, 0.875, 1.516], exhaust: [-0.766, 0.321, 0.557]}
+      - {position_m: [1.65, 0.875, 1.516], exhaust: [0.000, 0.985, 0.174]}
+      - {position_m: [1.85, -0.875, 1.516], exhaust: [0.766, -0.321, 0.557]}
+      - {position_m: [1.25, -0.875, 1.516], exhaust: [-0.766, -0.321, 0.557]}
+      - {position_m: [1.65, -0.875, 1.516], exhaust: [0.000, -0.985, 0.174]}
+      - {position_m: [1.85, 0.875, -1.516], exhaust: [0.766, 0.321, -0.557]}
+      - {position_m: [1.25, 0.875, -1.516], exhaust: [-0.766, 0.321, -0.557]}
+      - {position_m: [1.65, 0.875, -1.516], exhaust: [0.000, 0.985, -0.174]}
+      - {position_m: [1.85, -0.875, -1.516], exhaust: [0.766, -0.321, -0.557]}
+      - {position_m: [1.25, -0.875, -1.516], exhaust: [-0.766, -0.321, -0.557]}
+      - {position_m: [1.65, -0.875, -1.516], exhaust: [0.000, -0.985, -0.174]}
+target:
+  visual: iss
+  mass_kg: 419725
+  # From a NASA model of the station at 400 t.
+  inertia_kg_m2: [1.02e+8, 0.91e+8, 1.64e+8]
+  cross_inertia_kg_m2: [6.96e+6, 5.48e+6, -5.9e+5]
+  port_m: [20.0, 0, 2.0] # from the docking standard
+  attitude_hold: {bandwidth_rad_s: 0.01, max_torque_n_m: 1000} # chosen
+mechanism: # chosen: the ring's springs, dampers and reach are not published
+  travel_m: 0.3
+  stiffness_n_m: 3000
+  damping_n_s_m: 6300
+  tilt_stiffness_n_m_rad: 20000
+  tilt_damping_n_m_s_rad: 50000
+  settle_s: 60
+  retracted_s: 259 # as called on the broadcast
+  peak_load_n: 3500
+flight:
+  acceleration_m_s2: 0.01
+  bandwidth_rad_s: 0.1
+  attitude_bandwidth_rad_s: 0.2
+  aim_error_m: [0.15, 0]
+  phases:
+    - {name: waypoint_2, kind: hold, to_m: [20, 0, 0], duration_s: 30}
+    - {name: final_approach, kind: straight, to_m: [0, 0, 0], speed_m_s: 0.08}
+truth: {parted_s: 120, give_up_s: 600}

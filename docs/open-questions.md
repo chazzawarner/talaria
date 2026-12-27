@@ -33,10 +33,11 @@
 14. Landing legs: what stiffness, damping and friction? `mars_touchdown` uses 40 kN/m and 4 kN s/m a leg,
     chosen to stop 1550 kg in about 0.1 m, not taken from a real leg.
 15. The docking ring's 3 kN/m and 6.3 kN s/m are chosen to stop 10 t in 5 cm. It only slides: a real
-    one also tilts to line the craft up. Does that matter to anything we would ask?
+    one also tilts to line the craft up. Does that matter to anything we would ask? The station docking's ring tilts;
+    the older problem's does not.
 16. Uniform gravity is set on MuJoCo's compiled model before every step, since a recompile discards
     it. Basilisk's own gravity module is the supported way; worth moving to if bodies ever need
-    different gravity.
+    different gravity. In orbit they do, and there each body is given its own pull less that on the origin.
 
 **Landing with attitude**
 
@@ -87,3 +88,64 @@
 
 35. How should guidance choose a new site in a Mars descent? A plan that ends anywhere but the target is refused today, so it cannot. The
     problem would have to say which sites are allowed, and the check would accept a plan ending at any of them. The app already shows a move.
+
+**Docking with the station**
+
+36. Crew Dragon's real ring swings for about 20 s after contact and ours does not. What are its stiffness and
+    damping? None are published; the swing's period, 4 to 5 s, could be used to fit them.
+37. Which way does each Draco fire? Directions are inferred from the shape of the hull.
+38. What is a Draco's shortest pulse? 20 ms is chosen. It sets how finely the craft can be held.
+39. Which sign convention do NASA's cross products of inertia for the station follow?
+40. How should a craft back off after a missed capture? Needed before sensors or faults are added.
+41. How often would it dock with real sensors? Nothing here has noise.
+
+**Caught by a tower**
+
+42. What does a returning Starship weigh? 175 t at ignition is inferred. Any published figure would test it.
+43. How does the real ship steer across the arms while it falls? Ours cannot. Yaw is the likely answer.
+44. How would guidance choose its own moment to light, and spare throttle for later? Most of what defeats this
+    flight comes from a fixed timetable.
+45. How do the real arms hold a ship still? Ours rocks on its pins by 3°, and is within 1° after 15 s.
+46. How wrong is the air in mid-flip? Lift there is 25 to 45% below the one flow solution we have.
+47. Which way does the pattern of engines face, belly or back? It sets how far the ship leans on its last one.
+
+**Filling a Starship in orbit**
+
+48. How will a real transfer compare? None has flown. When one does, its flow, push and time to settle test this.
+49. How hard do 100 to 1,500 t of sideways slosh shake two joined ships? Nothing here says.
+50. Where are Starship's thrusters, how strong are they, and what is their specific impulse? Settling's cost goes as one over it.
+51. How can a 100 t depot settle at 1e-4 g on 100 lb of gas an hour, as published? It implies a specific impulse near 790 s.
+52. How stiff are the probes, and what load can they take? Everything about them but their number and place is chosen.
+
+**Orion docking with Starship**
+
+53. How still will Starship hold itself? The docking standard's 0.2°/s is far too loose for a port 33 m from the middle. Is there a tighter agreement
+    between NASA and SpaceX?
+54. Where do Orion's six pods sit and which way does each nozzle point? It sets how well Orion could hold the pair if Starship could not.
+55. Where exactly is the port on Starship's nose, and how much does the test article weigh?
+56. How much does swinging of Orion's wings, or 20 t of slosh, disturb a pair held this gently? Neither is modelled.
+57. Should Basilisk's gravity-gradient model be put on each craft? Alone, neither is turned by gravity here.
+
+**Flight software**
+
+58. Answered: no better, and Starship is not caught with Basilisk's. The [decision log](decision-log.md) says why ours stay. How should a craft cancel
+    a steady torque it was not told of? Ours cannot; `mrpFeedback` can.
+
+**ClearSpace-1 catching PROBA-1**
+
+59. How does PROBA-1 turn, and how fast? No measurement was found. The line it turns about matters as much as the rate: at 5°/s some are caught and some not.
+60. How hard may it be pressed, and where? OHB keeps to a limit that is not published. Ours, 200 N, is chosen.
+61. Does the real servicer drift as ours does once its controls are off, and how does it allow for that? Closing more slowly is the simplest cure we found.
+62. How often would it be caught? One tumble at each rate was flown, with perfect navigation.
+63. Which end of PROBA-1 is approached, and does the launch ring there get in the way of the deck or the arms? Here contact ignores it.
+64. Should MuJoCo hold each motor to its torque? The lab does it every 20 ms, by moving where the joint's spring rests.
+
+**Landing Perseverance**
+
+65. How often would it land with real navigation and wind? The sink, drift and swing are too good here. A campaign with errors in the radar's speeds is the next step.
+66. How stiff are the bridles, and how well do they damp? Ours comes from a ringing at 4 to 5 Hz in a record made from the stage's own sensors.
+67. What are the real moments of inertia, and exactly where are the engines? The first are chosen and the second scaled from a drawing.
+68. How does the real allocation share a lift among engines, and where does the 3.6% more propellant here come from? Every phase but two uses more.
+69. What did the exhaust do to the ground and the rover? It dug holes for Curiosity. Nothing here pushes back.
+70. How hard is a stiff latch pulled on while a joined pair flies at 20 ms steps? Read there, the share that comes from turning is 4.5% low. At 10 ms it is right
+    to 0.2%, and at 2.5 ms to 1 part in 100,000. What moves is not affected. Every peak we report is read at 10 ms or less, but for the locks in refuelling, which are softer.

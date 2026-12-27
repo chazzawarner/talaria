@@ -14,8 +14,9 @@ export type Drawing = {
   craft: Craft[]
   glideHalfAngleDeg?: number
   tiltDeg?: number
-  /** Falls away towards +x. */
+  /** Falls away towards +x, unless `downhill` says how far round from there. */
   slope?: number
+  downhill?: number
   /** How far off the docking axis the ports may meet. */
   capture?: { from: P; to: P; radius: number }
   corridor?: Scene['corridor']
@@ -28,9 +29,11 @@ export type Drawing = {
 }
 /** Which settings each thing drawn stands for, so that choosing a line of the problem marks it. */
 export const STANDS_FOR = {
-  start: /initial\.(position|altitude|downrange|range|lateral|clearance)/, velocity: /initial\.(velocity|speed)/, target: /(target|final)\.position/, arrival: /(target|final)\.velocity/,
+  start: /initial\.(position|altitude|downrange|range|lateral|clearance|above|along_m$)|flight\.hold_m/, velocity: /initial\.(velocity|speed|sink)/, target: /(target|final)\.position/, arrival: /(target|final)\.velocity/,
   glide: /glide_slope/, tilt: /\.(limits|constraints)\.max_tilt/, slope: /ground\.slope/, capture: /capture_limits\.lateral_m$/, corridor: /corridor\.(radius|slope)/,
 }
+
+const arms = (t: { bearing_deg: number; catch_m: number; rail_height_m: number }): P => { const b = (t.bearing_deg * Math.PI) / 180; return [Math.sin(b) * t.catch_m, Math.cos(b) * t.catch_m, t.rail_height_m] }
 
 export function drawingOf(r: RunRecord): Drawing | undefined {
   const scene = sceneOf(r)
@@ -41,9 +44,11 @@ export function drawingOf(r: RunRecord): Drawing | undefined {
   const moving = (v: unknown): P | undefined => (Array.isArray(v) && v.length === 3 && v.some((x) => x !== 0) ? (v as P) : undefined)
   const first = (key: string) => (r.telemetry[key] as number[][] | undefined)?.[0]
   const end = s.target?.position_m ? undefined : s.final
-  const target = end?.position_m ? (end.position_m as P) : scene.target
+  // In orbit the other craft is what is aimed for, and at a tower the middle of its arms.
+  const other = r.problem === 'docking' ? undefined : scene.craft.find((c) => c.key === 'target')?.path[0]
+  const target = end?.position_m ? (end.position_m as P) : (scene.target ?? other ?? (s.tower ? arms(s.tower) : undefined))
   // Close enough to see, and their attitude is given.
-  const craft = r.problem === 'docking' || r.problem === 'touchdown' ? scene.craft.filter((c) => c.shape.kind !== 'point' && c.path[0]) : []
+  const craft = r.problem === 'docking' || r.problem === 'touchdown' || other || s.tower ? scene.craft.filter((c) => c.shape.kind !== 'point' && c.path[0]) : []
   const body = craft.flatMap((c) => c.spine.map((p) => new Vector3(...p).applyQuaternion(c.turn(0)).add(new Vector3(...c.path[0]!)).toArray() as P))
   const ports = r.problem === 'docking' && craft.length === 2
   const from: P = ports ? [-s.target.port_m, 0, 0] : [0, 0, 0]
@@ -55,7 +60,7 @@ export function drawingOf(r: RunRecord): Drawing | undefined {
     arrival: moving(end?.velocity_m_s ?? s.target?.velocity_m_s),
     glideHalfAngleDeg: scene.glideHalfAngleDeg,
     tiltDeg: s.limits?.max_tilt_deg ?? s.constraints?.max_tilt_deg ?? undefined,
-    slope: scene.ground?.slope,
+    slope: scene.ground?.slope, downhill: scene.ground?.downhill,
     capture: ports ? { from, to: [from[0] - s.initial.range_m, 0, 0], radius: s.capture_limits.lateral_m } : undefined,
     corridor: scene.corridor,
     world: s.place?.radius_m,

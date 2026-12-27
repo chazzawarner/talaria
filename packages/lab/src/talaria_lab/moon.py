@@ -11,6 +11,8 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
+from .turning import cross
+
 Vector = NDArray[np.float64]
 SPIN_RAD_S = 2.6616995e-6  # once in 27.321661 days
 
@@ -54,14 +56,14 @@ class Site:
         self, position_m: Vector, velocity_m_s: Vector, time_s: float
     ) -> tuple[Vector, Vector]:
         axes, out = self.axes(time_s), position_m + [0.0, 0.0, self.radius_m]
-        return axes @ out, axes @ (velocity_m_s + np.cross(self._spin, out))
+        return axes @ out, axes @ (velocity_m_s + cross(self._spin, out))
 
     def from_icrf(
         self, position_m: Vector, velocity_m_s: Vector, time_s: float
     ) -> tuple[Vector, Vector]:
         axes = self.axes(time_s)
         out = axes.T @ position_m
-        return out - [0.0, 0.0, self.radius_m], axes.T @ velocity_m_s - np.cross(self._spin, out)
+        return out - [0.0, 0.0, self.radius_m], axes.T @ velocity_m_s - cross(self._spin, out)
 
     def rate_in_site(
         self, omega_body_rad_s: Vector, body_to_site: Vector, sign: int = -1
@@ -75,10 +77,10 @@ class Site:
         lon, lat = math.atan2(x, z), math.atan2(y, level)
         up = out / rho
         east = np.array([z / level, 0.0, -x / level])
-        axes = np.column_stack([east, np.cross(up, east), up])
+        axes = np.column_stack([east, cross(up, east), up])
         ve, vn, vu = axes.T @ velocity_m_s
-        fall = axes.T @ (-2 * np.cross(self._spin, velocity_m_s)
-                         - np.cross(self._spin, np.cross(self._spin, out)))  # fmt: skip
+        fall = axes.T @ (-2 * cross(self._spin, velocity_m_s)
+                         - cross(self._spin, cross(self._spin, out)))  # fmt: skip
         fall[2] -= self.mu_m3_s2 / rho**2
         tan = math.tan(lat)
         drift = fall + np.array(

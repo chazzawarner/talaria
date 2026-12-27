@@ -9,10 +9,11 @@ from numpy.typing import ArrayLike, NDArray
 
 MARS_LOCAL_ENU = "mars_local_enu"
 MOON_SITE_ENU = "moon_site_enu"  # turns with the Moon
+EARTH_SITE_ENU = "earth_site_enu"  # turns with the Earth
 TARGET_START_INERTIAL = "target_start_inertial"
 ICRF = "ICRF"  # centred on the planet the scenario names
 LVLH_ROTATING = "LVLH_ROTATING"  # for relative states only
-FRAMES = (MARS_LOCAL_ENU, MOON_SITE_ENU, TARGET_START_INERTIAL, ICRF)
+FRAMES = (MARS_LOCAL_ENU, MOON_SITE_ENU, EARTH_SITE_ENU, TARGET_START_INERTIAL, ICRF)
 STANDARD_GRAVITY_M_S2 = 9.80665
 NS_PER_S = 1_000_000_000
 Vector = NDArray[np.float64]

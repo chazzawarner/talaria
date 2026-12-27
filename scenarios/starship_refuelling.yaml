@@ -1,0 +1,79 @@
+schema: talaria.orbital_refuelling/1
+name: starship_refuelling
+description: >-
+  One Starship fills another in Earth orbit: from 100 m below, through docking and settling, to 100 t
+  moved. Planned, not flown. docs/starship-refuelling.md says what is published, measured, inferred
+  and chosen.
+frame: LVLH_ROTATING
+orbit: {mu_m3_s2: 3.986004418e+14, radius_m: 6728000} # chosen: 350 km up
+ship:
+  visual: starship
+  # Stations are metres above the edge of the skirt. Mass, inertia and its centre as in
+  # starship_flight15.yaml, inferred there.
+  dry_mass_kg: 154000
+  inertia_kg_m2: [4.15e+7, 4.15e+7, 3.2e+6]
+  centre_of_mass_m: 20.8
+  # Flat-ended stand-ins for the tanks, from others' estimates of where the domes are.
+  oxygen: {bottom_m: 6.0, top_m: 21.5, radius_m: 4.5, density_kg_m3: 1141}
+  methane: {bottom_m: 21.5, top_m: 32.9, radius_m: 4.5, density_kg_m3: 423}
+  mixture_ratio: 3.6
+  port_m: 4.85 # half of 9.7 m, from hulls 0.7 m apart in SpaceX's animation
+  connection_m: 3.0
+  thrusters: # chosen: SpaceX has not said where they are, or how strong
+    thrust_n: 2500
+    isp_s: 70 # for cold gas from the tanks
+    window_ms: 500
+    tick_ms: 20
+    layout:
+      - {position_m: [0, 4.5, 10.5], exhaust: [0.707, 0.707, 0]}
+      - {position_m: [0, 4.5, 10.5], exhaust: [-0.707, 0.707, 0]}
+      - {position_m: [0, 4.5, 10.5], exhaust: [0, 0.174, 0.985]}
+      - {position_m: [0, -4.5, 10.5], exhaust: [0.707, -0.707, 0]}
+      - {position_m: [0, -4.5, 10.5], exhaust: [-0.707, -0.707, 0]}
+      - {position_m: [0, -4.5, 10.5], exhaust: [0, -0.174, 0.985]}
+      - {position_m: [0, 4.5, -14.8], exhaust: [0.707, 0.707, 0]}
+      - {position_m: [0, 4.5, -14.8], exhaust: [-0.707, 0.707, 0]}
+      - {position_m: [0, 4.5, -14.8], exhaust: [0, 0.174, -0.985]}
+      - {position_m: [0, -4.5, -14.8], exhaust: [0.707, -0.707, 0]}
+      - {position_m: [0, -4.5, -14.8], exhaust: [-0.707, -0.707, 0]}
+      - {position_m: [0, -4.5, -14.8], exhaust: [0, -0.174, -0.985]}
+chaser: {propellant_kg: 120000} # the tanker: chosen
+target: {propellant_kg: 20000, attitude_bandwidth_rad_s: 0.05} # chosen
+mechanism: # chosen: only the number of probes and where they sit is known
+  tips_m: [[2.89, 34.5], [-2.89, 34.5], [1.83, 2.55], [-1.83, 2.55]]
+  mass_kg: 1000
+  inertia_kg_m2: 500000
+  travel_m: 0.3
+  stiffness_n_m: 34000
+  damping_n_s_m: 96000
+  tilt_stiffness_n_m_rad: 8.0e+6
+  tilt_damping_n_m_s_rad: 2.3e+7
+  lock_s: 60
+  peak_load_n: 20000
+capture_limits: # chosen: a probe must land inside a drogue 0.6 m wide
+  closing_m_s: [0.02, 0.10]
+  lateral_m_s: 0.04
+  pitch_yaw_rate_deg_s: 0.1
+  roll_rate_deg_s: 0.1
+  lateral_m: 0.2
+  pitch_yaw_deg: 1.0
+  roll_deg: 1.0
+flight:
+  acceleration_m_s2: 0.005
+  bandwidth_rad_s: 0.05
+  attitude_bandwidth_rad_s: 0.05
+  phases:
+    - {name: far_hold, kind: hold, to_m: [100, 0, 0], duration_s: 60}
+    - {name: approach, kind: straight, to_m: [20, 0, 0], speed_m_s: 0.2}
+    - {name: near_hold, kind: hold, to_m: [20, 0, 0], duration_s: 120}
+    - {name: final_approach, kind: straight, to_m: [0, 0, 0], speed_m_s: 0.05}
+stack: # chosen, but for the push: "milli-g", as SpaceX has said
+  rest_s: 60
+  settling_m_s2: 0.0098
+  settle_s: 180
+  moved_kg: 100000 # what a tanker is said to bring
+  flow_kg_s: 100
+  ramp_s: 10
+  after_s: 120
+  bandwidth_rad_s: 0.05
+truth: {give_up_s: 1500}

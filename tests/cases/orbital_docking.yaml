@@ -1,0 +1,50 @@
+schema: talaria.orbital_docking/1
+name: orbital_docking
+description: The last two metres in orbit, contact, capture, and the ring drawn back.
+frame: LVLH_ROTATING
+orbit: {mu_m3_s2: 3.986004418e+14, radius_m: 6787000}
+chaser:
+  mass_kg: 12519
+  inertia_kg_m2: [29000, 56500, 56500]
+  port_m: 3.8
+  thrusters:
+    thrust_n: 400
+    isp_s: 300
+    window_ms: 500
+    tick_ms: 20
+    layout:
+      - {position_m: [1.85, 0.875, 1.516], exhaust: [0.766, 0.321, 0.557]}
+      - {position_m: [1.25, 0.875, 1.516], exhaust: [-0.766, 0.321, 0.557]}
+      - {position_m: [1.65, 0.875, 1.516], exhaust: [0.000, 0.985, 0.174]}
+      - {position_m: [1.85, -0.875, 1.516], exhaust: [0.766, -0.321, 0.557]}
+      - {position_m: [1.25, -0.875, 1.516], exhaust: [-0.766, -0.321, 0.557]}
+      - {position_m: [1.65, -0.875, 1.516], exhaust: [0.000, -0.985, 0.174]}
+      - {position_m: [1.85, 0.875, -1.516], exhaust: [0.766, 0.321, -0.557]}
+      - {position_m: [1.25, 0.875, -1.516], exhaust: [-0.766, 0.321, -0.557]}
+      - {position_m: [1.65, 0.875, -1.516], exhaust: [0.000, 0.985, -0.174]}
+      - {position_m: [1.85, -0.875, -1.516], exhaust: [0.766, -0.321, -0.557]}
+      - {position_m: [1.25, -0.875, -1.516], exhaust: [-0.766, -0.321, -0.557]}
+      - {position_m: [1.65, -0.875, -1.516], exhaust: [0.000, -0.985, -0.174]}
+target:
+  mass_kg: 419725
+  inertia_kg_m2: [1.02e+8, 0.91e+8, 1.64e+8]
+  cross_inertia_kg_m2: [6.96e+6, 5.48e+6, -5.9e+5]
+  port_m: [20.0, 0, 2.0]
+  attitude_hold: {bandwidth_rad_s: 0.01, max_torque_n_m: 1000}
+mechanism:
+  travel_m: 0.3
+  stiffness_n_m: 3000
+  damping_n_s_m: 6300
+  tilt_stiffness_n_m_rad: 20000
+  tilt_damping_n_m_s_rad: 50000
+  settle_s: 15
+  retracted_s: 35
+  peak_load_n: 3500
+flight:
+  acceleration_m_s2: 0.01
+  bandwidth_rad_s: 0.1
+  attitude_bandwidth_rad_s: 0.2
+  phases:
+    - {name: waiting, kind: hold, to_m: [2, 0, 0], duration_s: 5}
+    - {name: closing, kind: straight, to_m: [0, 0, 0], speed_m_s: 0.08}
+truth: {hooked_s: 5, parted_s: 10, give_up_s: 120}

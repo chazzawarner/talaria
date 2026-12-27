@@ -1,0 +1,76 @@
+schema: talaria.orbital_capture/1
+name: clearspace_1_proba_1
+description: >-
+  ClearSpace-1 catches ESA's PROBA-1 with four arms while it tumbles at 3 deg/s, the most that the
+  mission is designed for, and brings the pair to rest. Planned for 2030, not flown.
+  docs/clearspace-1.md says what is published, inferred and chosen.
+frame: LVLH_ROTATING
+orbit: {mu_m3_s2: 3.986004418e+14, radius_m: 6912490} # ESA's middle prediction, taken as a circle
+chaser:
+  visual: clearspace_1
+  mass_kg: 600 # OHB, July 2026, with propellant
+  inertia_kg_m2: [240, 215, 225] # inferred from its size
+  deck_m: 0.50 # chosen
+  deck_half_m: 0.55
+  pads_m: 0.20
+  friction: 0.3 # chosen
+  thrusters:
+    thrust_n: 5 # chosen: matching 3 deg/s needs about 4 N in all
+    isp_s: 220 # inferred: 350 m/s from 600 kg on 90 kg of propellant
+    window_ms: 500
+    tick_ms: 20
+    layout: # chosen: two at each corner of the hexagon
+      - {position_m: [0.300, 0.850, 0.000], exhaust: [0.760, 0.228, -0.608]}
+      - {position_m: [-0.450, 0.850, 0.000], exhaust: [-0.760, 0.228, 0.608]}
+      - {position_m: [0.300, 0.425, 0.736], exhaust: [0.760, -0.413, 0.502]}
+      - {position_m: [-0.450, 0.425, 0.736], exhaust: [-0.760, 0.641, -0.107]}
+      - {position_m: [0.300, -0.425, 0.736], exhaust: [0.760, 0.413, 0.502]}
+      - {position_m: [-0.450, -0.425, 0.736], exhaust: [-0.760, -0.641, -0.107]}
+      - {position_m: [0.300, -0.850, 0.000], exhaust: [0.760, -0.228, -0.608]}
+      - {position_m: [-0.450, -0.850, 0.000], exhaust: [-0.760, -0.228, 0.608]}
+      - {position_m: [0.300, -0.425, -0.736], exhaust: [0.760, -0.641, 0.107]}
+      - {position_m: [-0.450, -0.425, -0.736], exhaust: [-0.760, 0.413, -0.502]}
+      - {position_m: [0.300, 0.425, -0.736], exhaust: [0.760, 0.641, 0.107]}
+      - {position_m: [-0.450, 0.425, -0.736], exhaust: [-0.760, -0.413, -0.502]}
+  arms:
+    - name: capture
+      around_deg: [0, 180]
+      forward_m: 0.56
+      outward_m: 0.68
+      hooks: true
+      links:
+        - {length_m: 0.65, width_m: 0.20, thick_m: 0.08, mass_kg: 6.0, stiffness_n_m_rad: 400, damping_n_m_s_rad: 60, torque_n_m: 40, open_deg: 20, caged_deg: 9.1, closed_deg: 18}
+        - {length_m: 0.58, width_m: 0.20, thick_m: 0.08, mass_kg: 4.0, stiffness_n_m_rad: 300, damping_n_m_s_rad: 12, torque_n_m: 8, open_deg: -15, caged_deg: -45.3, closed_deg: -85}
+        - {length_m: 0.25, width_m: 0.16, thick_m: 0.08, mass_kg: 1.5, stiffness_n_m_rad: 60, damping_n_m_s_rad: 1.5, torque_n_m: 4, open_deg: 0, caged_deg: -53.8, closed_deg: -65}
+    - name: blocker
+      around_deg: [90, 270]
+      forward_m: 0.56
+      outward_m: 0.68
+      links:
+        - {length_m: 0.60, width_m: 0.16, thick_m: 0.08, mass_kg: 4.0, stiffness_n_m_rad: 150, damping_n_m_s_rad: 20, torque_n_m: 10, open_deg: 30, caged_deg: -25, closed_deg: -42}
+target:
+  visual: proba_1
+  size_m: [0.805, 0.60, 0.60]
+  mass_kg: 95.18
+  inertia_kg_m2: [5.9, 8.3, 7.7] # inferred: an even box of this size and mass, made a little uneven
+  cross_inertia_kg_m2: [0.15, -0.1, 0.2] # chosen
+  centre_of_mass_m: [0.02, -0.015, 0.01] # chosen
+  turned_deg: [15, 40, -60] # chosen
+  tumble_deg_s: [0.6, -2.4, 1.7] # 3 deg/s in all, OHB's limit; the line it turns about is chosen
+believed: # by the flight software: an even box, a tenth too heavy
+  mass_kg: 105
+  inertia_kg_m2: [6.3, 8.8, 8.8]
+flight:
+  hold_m: [-10, 0, 0] # 10 m behind, where the mission holds before going in
+  hold_s: 20
+  meeting: {earliest_s: 80, latest_s: 200, keep_out_m: 1.9, acceleration_m_s2: 0.03}
+  final_m: 1.2
+  trigger_m: 0.20
+  envelope_m: 0.15
+  speed_m_s: 0.03
+  acceleration_m_s2: 0.002
+  bandwidth_rad_s: 0.25
+  attitude_bandwidth_rad_s: 0.4
+closing: {enclosing_s: 5, gripping_s: 8, settle_s: 12}
+stop: {rest_s: 2, slowing_deg_s2: 0.05, bandwidth_rad_s: 0.15, steady_s: 40}
+truth: {give_up_s: 400, step_ms: 10, contact_step_us: 2000}

@@ -19,6 +19,7 @@ from talaria_contracts import (
 )
 
 from .config import Control, Navigation
+from .turning import cross
 
 Vector = NDArray[np.float64]
 
@@ -74,15 +75,19 @@ def ideal_rigid_navigation(truth: RigidTruth) -> RigidNavigation:
     )
 
 
+def lvlh(position_m: Vector, velocity_m_s: Vector) -> tuple[Vector, Vector]:
+    """LVLH_ROTATING at a craft in orbit: its axes, one a row, and their turn rate, in ICRF."""
+    r, v = position_m, velocity_m_s
+    momentum = cross(r, v)
+    down, across = -r / np.linalg.norm(r), -momentum / np.linalg.norm(momentum)
+    return np.array([cross(across, down), across, down]), np.asarray(momentum / (r @ r))
+
+
 def ideal_relative_navigation(chaser: RigidTruth, target: RigidTruth) -> RelativeNavigation:
     """The chaser as seen from the target, in LVLH_ROTATING, without error."""
-    r, v = target.position_m, target.velocity_m_s
-    momentum = np.cross(r, v)
-    down, across = -r / np.linalg.norm(r), -momentum / np.linalg.norm(momentum)
-    axes = np.array([np.cross(across, down), across, down])
-    turning = momentum / (r @ r)
-    apart = chaser.position_m - r
-    seen = chaser.velocity_m_s - v - np.cross(turning, apart)
+    axes, turning = lvlh(target.position_m, target.velocity_m_s)
+    apart = chaser.position_m - target.position_m
+    seen = chaser.velocity_m_s - target.velocity_m_s - cross(turning, apart)
     return RelativeNavigation(chaser.time_ns, axes @ apart, axes @ seen, source="ideal")
 
 

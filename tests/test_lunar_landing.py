@@ -6,7 +6,7 @@ import math
 import numpy as np
 import pytest
 import yaml
-from conftest import ROOT, document
+from conftest import ROOT, document, fly_once
 from pydantic import ValidationError
 from scipy.integrate import solve_ivp
 from talaria_contracts import MOON_SITE_ENU, RigidTruth
@@ -22,6 +22,11 @@ SITE = Site(18.5623, 1733750.1, 4.9028001e12)
 
 def case(**changes):
     return document("lunar_landing", **changes)
+
+
+@pytest.fixture(autouse=True)
+def _once(request, monkeypatch):
+    fly_once(request, monkeypatch, ll._Descent)
 
 
 @pytest.fixture(scope="module")
@@ -278,6 +283,7 @@ def test_touches_down_as_gently_as_the_real_one(blue_ghost):
 
 
 @pytest.mark.example
+@pytest.mark.half_step
 def test_a_different_time_to_go_misses_the_real_curve():
     d = whole()
     d["flight"]["phases"][2]["duration_s"] = 75

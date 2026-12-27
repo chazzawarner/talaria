@@ -60,6 +60,12 @@ Each is checked against something we did not produce:
 | Landing with attitude | Szmuk and Açıkmeşe 2018, and a second solver |
 | Rendezvous | Carter 1991, two cases within its rounding |
 | [Landing on the Moon](docs/blue-ghost.md) | Blue Ghost Mission 1's real altimeter from 48 m down, 0.22 m rms, partly by construction |
+| [Docking with the station](docs/crew-dragon.md) | Ranges read from NASA's video of Crew Dragon Demo-2, mostly by construction, and the docking standard's limits |
+| [Caught by a tower](docs/starship.md) | Altitudes and engine changes read from SpaceX's webcast of Starship flight 15, 13 m rms, partly by construction |
+| [Filling a Starship in orbit](docs/starship-refuelling.md) | No flight: none has done it yet. Conservation of mass and momentum, Euler's turbine equation, and settling times seen on Centaur, loosely |
+| [Orion docking with Starship](docs/artemis-iii.md) | No flight: planned for 2027. NASA's plan and studies, the docking standard's limits, and sums by hand |
+| [ClearSpace-1 catching PROBA-1](docs/clearspace-1.md) | No flight: planned for 2030. The 3°/s it is designed for, Euler's equations, and sums by hand |
+| [Landing Perseverance](docs/perseverance.md) | Mars 2020's reconstructed path, 8.5 m rms, partly by construction, and its propellant, to 3.6% |
 
 [Results](docs/test-results.md) has the numbers and their caveats. Some of the 2018 paper's inputs are not
 printed and had to be inferred, so part of that match is by construction.
@@ -98,7 +104,7 @@ uv run talaria verify scenarios/mars_descent.yaml    # all the evidence, formal 
 ```
 
 `run` exits 0 only if every check passes, 1 if the plan or the flight failed, and 2 for bad input. There
-are 15 [scenarios](scenarios); three are meant to fail.
+are 28 [scenarios](scenarios); nine are meant to fail.
 
 `verify` uses two optional tools, a model checker and a proof checker. `talaria verify --setup` fetches them, a 700 MB download that takes 3.3 GB, into
 `~/.cache/talaria`. Without them it says which checks were not run. [More](formal/README.md)
@@ -145,7 +151,7 @@ summary. An export adds a readable report and CSV files.
 | `scenarios`, `assets/vehicles`, `campaigns` | What to fly |
 | `examples` | A craft, a scenario and an algorithm to copy |
 | `formal` | The model and the proofs behind `talaria verify` |
-| `assets/sites` | Real landing places |
+| `assets/sites` | Real places |
 
 Guidance packages never import the lab or a simulator. They plug in through entry points:
 `talaria.guidance`, `talaria.attitude_guidance` and `talaria.impulsive_guidance`.

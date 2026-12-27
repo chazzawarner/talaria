@@ -78,9 +78,12 @@ jobs:
           cache: npm
           cache-dependency-path: ui/package-lock.json
       - run: npm ci
-      # The machine has Chrome, so it already has what Chromium needs.
+      # The machine has Chrome, so it already has what Chromium needs to start.
       - if: matrix.browser == 'webkit'
         run: npx playwright install --with-deps webkit
       - if: matrix.browser == 'chromium'
         run: npx playwright install chromium-headless-shell
+      # Without Mesa's EGL, which the machine lacks, Chromium quietly draws with SwiftShader instead.
+      - if: matrix.browser == 'chromium' && runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libegl1 libegl-mesa0
       - run: npm run test:ui -- --project ${{ matrix.browser }} --reporter list

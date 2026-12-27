@@ -80,7 +80,7 @@ export function ProblemScene({ of: d, lit: paths }: { of: Drawing; lit: string[]
           <View of={d} />
           <ambientLight intensity={1.3} /><directionalLight position={[-1, -2 * d.up, 3 * d.up]} intensity={2.4} />
           {d.world !== undefined && <World radius={d.world} size={d.size} />}
-          {d.slope !== undefined && <group rotation={[0, d.slope, 0]}><Grid size={d.size} color={lit('slope') ? 'focus' : 'line'} /></group>}
+          {d.slope !== undefined && <group rotation={[0, d.slope, d.downhill ?? 0, 'ZYX']}><Grid size={d.size} color={lit('slope') ? 'focus' : 'line'} /></group>}
           {d.orbitPlane && <group rotation={[Math.PI / 2, 0, 0]}><Grid size={d.size * 1.4} /></group>}
           {d.glideHalfAngleDeg !== undefined && <GlideSlope angle={d.glideHalfAngleDeg} size={d.size} top={d.start[2]} lit={lit('glide')} />}
           {d.tiltDeg !== undefined && <Cone at={d.start} angle={d.tiltDeg} long={d.size * 0.16} lit={lit('tilt')} />}

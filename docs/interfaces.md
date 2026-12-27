@@ -39,6 +39,11 @@ One YAML file says what is asked. Its `schema` picks the problem:
 | `talaria.docking/1` | Docking of two free craft | `target_start_inertial` | [docking](../scenarios/docking.yaml) |
 | `talaria.rendezvous/1` | Meeting a target in orbit | `LVLH_ROTATING` | [carter1991_case1](../scenarios/carter1991_case1.yaml) |
 | `talaria.lunar_landing/1` | Orbit to rest on the Moon | `moon_site_enu` | [blue_ghost_m1](../scenarios/blue_ghost_m1.yaml) |
+| `talaria.orbital_docking/1` | Hold to hooks closed, in orbit | `LVLH_ROTATING` | [crew_dragon_demo2](../scenarios/crew_dragon_demo2.yaml) |
+| `talaria.tower_catch/1` | Belly fall to rest on a tower's arms | `earth_site_enu` | [starship_flight15](../scenarios/starship_flight15.yaml) |
+| `talaria.orbital_refuelling/1` | Docking, then propellant moved across | `LVLH_ROTATING` | [starship_refuelling](../scenarios/starship_refuelling.yaml) |
+| `talaria.orbital_capture/1` | Arms catch a tumbling craft | `LVLH_ROTATING` | [clearspace_1_proba_1](../scenarios/clearspace_1_proba_1.yaml) |
+| `talaria.sky_crane/1` | A rover lowered on ropes from a hovering stage | `mars_local_enu` | [perseverance](../scenarios/perseverance.yaml) |
 
 [Input fields](scenario-fields.md) lists every field of each. Most have the same groups:
 
@@ -151,7 +156,9 @@ When to plan again is the algorithm's choice, not the scenario's. One that wants
 
 ```python
 class InFlightGuidance(GuidanceAlgorithm, Protocol):
-    def update(self, problem: PoweredDescentProblem, plan: Trajectory) -> GuidanceSolution | None: ...
+    def update(
+        self, problem: PoweredDescentProblem, plan: Trajectory
+    ) -> GuidanceSolution | None: ...
 ```
 
 Talaria calls `update` once every control period. `problem` is as it now stands, from where navigation says the craft is, with
